@@ -22,8 +22,10 @@ export interface RunnerDeps<C = CreateTransferInput> {
   now?: () => number;
   /** Delay between polls of the draft while the server encrypts (default 1500 ms). */
   pollIntervalMs?: number;
-  /** Minimum interval between progress events (default 100 ms). */
+  /** Minimum interval between progress events of one file (default 100 ms). */
   progressIntervalMs?: number;
+  /** Files sent at the same time (default `UPLOAD_CONCURRENCY`). */
+  concurrency?: number;
 }
 
 /** A file of the transfer: `file` is null when the server already has it (resumed drafts). */
@@ -44,19 +46,31 @@ export interface RunParams<C = CreateTransferInput> {
   chunkSize: number;
 }
 
+/**
+ * Files uploaded in parallel. Browsers open at most 6 HTTP/1.1 connections per host: 3 uploads
+ * leave room for the API calls, and keep the load predictable on a small server.
+ */
+export const UPLOAD_CONCURRENCY = 3;
+
 const MAX_FINALIZE_ATTEMPTS = 20;
+/** Longest wait for the other uploads to stop before an error is shown. */
+const STOP_TIMEOUT_MS = 5000;
 
 function isBusy(detail: { uploads: { status: string }[] }): boolean {
   return detail.uploads.some((u) => u.status === 'in_progress' || u.status === 'processing');
 }
 
 /**
- * Sequential upload orchestration: create the draft, send every file with tus, wait until the
- * server finished encrypting, finalize. Emits `RunnerEvent`s consumed by `sessionReducer`.
+ * Upload orchestration: create the draft, send the files with tus (`UPLOAD_CONCURRENCY` at a
+ * time), wait until the server finished encrypting, finalize. Emits `RunnerEvent`s consumed by
+ * `sessionReducer`.
  * Framework independent so it can be unit tested with fake dependencies.
  */
 export class TransferRunner<C = CreateTransferInput> {
-  private current: FileUploadHandle | null = null;
+  /** Uploads in flight, by file index. */
+  private readonly active = new Map<number, FileUploadHandle>();
+  /** A file failed: no new file starts and the others are being stopped. */
+  private stopped = false;
   private paused = false;
   private cancelled = false;
   private gate: { promise: Promise<void>; open: () => void } | null = null;
@@ -83,29 +97,29 @@ export class TransferRunner<C = CreateTransferInput> {
   }
 
   pause(): void {
-    if (this.paused || this.cancelled) return;
+    if (this.paused || this.cancelled || this.stopped) return;
     this.paused = true;
-    this.current?.pause();
+    for (const handle of this.active.values()) void handle.pause();
     this.tracker.reset();
     this.emit({ type: 'phase', phase: 'paused' });
   }
 
   resume(): void {
-    if (!this.paused) return;
+    if (!this.paused || this.stopped) return;
     this.paused = false;
     this.emit({ type: 'phase', phase: 'uploading' });
-    this.current?.resume();
+    for (const handle of this.active.values()) handle.resume();
     this.gate?.open();
     this.gate = null;
   }
 
-  /** Cancels the running upload and deletes the draft (best effort). */
+  /** Cancels the running uploads and deletes the draft (best effort). */
   async cancel(): Promise<void> {
     this.cancelled = true;
     this.paused = false;
     this.gate?.open();
     this.gate = null;
-    await this.current?.cancel();
+    await Promise.all([...this.active.values()].map((handle) => handle.cancel()));
     if (this.transferId) {
       try {
         await this.deps.deleteTransfer(this.transferId);
@@ -137,6 +151,111 @@ export class TransferRunner<C = CreateTransferInput> {
     }
   }
 
+  /** Sends every file that has one, a few at a time; the first failure stops them all. */
+  private async uploadFiles(
+    files: UploadItem[],
+    transferId: string,
+    chunkSize: number,
+  ): Promise<void> {
+    const queue = files.flatMap((item, index) => (item.file ? [index] : []));
+    const completed = files.map((item) => (item.file ? 0 : item.size));
+    /** Files that already waited for the server to free disk space. */
+    const waitedForSpace = new Set<number>();
+    let failedIndex: number | undefined;
+
+    const send = async (index: number, item: UploadItem, file: File): Promise<void> => {
+      let lastEmit = Number.NEGATIVE_INFINITY;
+      this.emit({ type: 'fileStatus', index, status: 'uploading' });
+      const handle = this.deps.createUpload({
+        file,
+        path: item.path,
+        transferId,
+        chunkSize,
+        onProgress: (sent) => {
+          if (this.stopped) return;
+          completed[index] = sent;
+          const now = this.now();
+          const speed = this.tracker.add(
+            now,
+            completed.reduce((a, b) => a + b, 0),
+          );
+          if (now - lastEmit >= (this.deps.progressIntervalMs ?? 100) || sent >= file.size) {
+            lastEmit = now;
+            this.emit({ type: 'progress', index, sent, speed });
+          }
+        },
+      });
+      this.active.set(index, handle);
+      try {
+        await handle.promise;
+      } finally {
+        this.active.delete(index);
+      }
+      completed[index] = file.size;
+      this.emit({ type: 'fileStatus', index, status: 'uploaded' });
+    };
+
+    const lane = async (): Promise<void> => {
+      for (;;) {
+        await this.waitWhilePaused();
+        if (this.cancelled) throw new UploadCancelledError();
+        if (this.stopped) return;
+        const index = queue.shift();
+        if (index === undefined) return;
+        const item = files[index];
+        if (!item?.file) continue;
+        try {
+          await send(index, item, item.file);
+        } catch (error) {
+          const alone = this.active.size === 0;
+          if (
+            !this.stopped &&
+            hasErrorCode(error, 'INSUFFICIENT_DISK_SPACE') &&
+            !(alone && waitedForSpace.has(index))
+          ) {
+            // Files sent together need more temporary space than one by one: put this one back
+            // and go on with fewer uploads. The last lane waits for the encryption to free space.
+            queue.unshift(index);
+            completed[index] = 0;
+            this.emit({ type: 'fileStatus', index, status: 'queued' });
+            if (!alone) return;
+            waitedForSpace.add(index);
+            await this.waitForEncryption(transferId);
+            continue;
+          }
+          if (!this.stopped) failedIndex = index;
+          this.stopped = true;
+          throw error;
+        }
+      }
+    };
+
+    const lanes = Math.min(this.deps.concurrency ?? UPLOAD_CONCURRENCY, queue.length);
+    try {
+      await Promise.all(Array.from({ length: lanes }, lane));
+    } catch (error) {
+      this.stopped = true;
+      if (this.cancelled || isCancelled(error)) throw error;
+      // Paused, not deleted: a retry continues them. Wait until they are quiet, so that the retry
+      // does not race a request still in flight.
+      await Promise.race([
+        Promise.all([...this.active.values()].map((handle) => handle.pause())),
+        this.sleep(STOP_TIMEOUT_MS),
+      ]);
+      if (!this.cancelled) this.emit({ type: 'error', error, index: failedIndex });
+      throw error;
+    }
+  }
+
+  /** Waits until the server has no received file left to encrypt. */
+  private async waitForEncryption(transferId: string): Promise<void> {
+    for (;;) {
+      const detail = await this.deps.getTransfer(transferId);
+      if (this.cancelled || !detail.uploads.some((u) => u.status === 'processing')) return;
+      await this.sleep(this.deps.pollIntervalMs ?? 1500);
+    }
+  }
+
   private async execute(params: RunParams<C>): Promise<void> {
     const { files, chunkSize } = params;
     this.emit({
@@ -162,47 +281,7 @@ export class TransferRunner<C = CreateTransferInput> {
     this.emit({ type: 'transfer', transferId });
     this.emit({ type: 'phase', phase: 'uploading' });
 
-    const completed = files.map((item) => (item.file ? 0 : item.size));
-    let lastEmit = Number.NEGATIVE_INFINITY;
-
-    for (const [index, item] of files.entries()) {
-      const file = item.file;
-      if (!file) continue;
-      await this.waitWhilePaused();
-      if (this.cancelled) throw new UploadCancelledError();
-
-      this.emit({ type: 'fileStatus', index, status: 'uploading' });
-      const handle = this.deps.createUpload({
-        file,
-        path: item.path,
-        transferId,
-        chunkSize,
-        onProgress: (sent) => {
-          completed[index] = sent;
-          const now = this.now();
-          const speed = this.tracker.add(
-            now,
-            completed.reduce((a, b) => a + b, 0),
-          );
-          if (now - lastEmit >= (this.deps.progressIntervalMs ?? 100) || sent >= file.size) {
-            lastEmit = now;
-            this.emit({ type: 'progress', index, sent, speed });
-          }
-        },
-      });
-      this.current = handle;
-      if (this.paused) handle.pause();
-      try {
-        await handle.promise;
-      } catch (error) {
-        if (!isCancelled(error)) this.emit({ type: 'error', error, index });
-        throw error;
-      } finally {
-        this.current = null;
-      }
-      completed[index] = file.size;
-      this.emit({ type: 'fileStatus', index, status: 'uploaded' });
-    }
+    await this.uploadFiles(files, transferId, chunkSize);
 
     // The server encrypts one file at a time after the last byte: wait for it.
     this.emit({ type: 'phase', phase: 'processing' });

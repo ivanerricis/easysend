@@ -19,7 +19,7 @@ paths:
 - Flusso: bozza `POST /transfers`, upload tus con `transferId` nei metadati, `POST /transfers/:id/finalize` che attiva e invia le email; `finalize` ricalcola la scadenza da quel momento con la stessa durata.
 - Cifratura asincrona: il PATCH tus finale risponde 204, l'upload passa a `processing`, un worker (uno alla volta) calcola SHA-256 e cifra. `finalize` = `UPLOAD_INCOMPLETE` finché c'è un upload `in_progress`/`processing`; HEAD su `processing`/`completed` risponde `Upload-Offset = Upload-Length`; al riavvio il worker riprende i `processing` e cancella i `*.part`.
 - Formato v1: AES-256-GCM a segmenti da 64 KiB, record `ciphertext ‖ tag`, nonce = prefisso casuale 7 byte ‖ indice uint32 ‖ flag ultimo (STREAM); chiave dati per file wrapped con la chiave `file` in formato `v1:`.
-- `used_bytes` = somma in chiaro dei file completati. Quota: `used_bytes + upload in volo + Upload-Length ≤ quota`; spazio: su disco locale `libero − riserva ≥ 2 × dimensione`, con S3 `libero(TMP_UPLOAD_DIR) − riserva ≥ 1 × dimensione` (vedi `storage.md`).
+- `used_bytes` = somma in chiaro dei file completati. Quota: `used_bytes + upload in volo + Upload-Length ≤ quota`; spazio: su disco locale `libero − riserva ≥ 2 × dimensione`, con S3 `libero(TMP_UPLOAD_DIR) − riserva ≥ 1 × dimensione` (vedi `storage.md`), sottraendo ciò che gli altri upload dello stesso trasferimento devono ancora scrivere (controllo nella transazione di `registerUpload`).
 - Id degli upload tus validati con lo schema Zod prima di ogni accesso al DB. Non si usa `cleanUpExpiredUploads` di tus (cancellerebbe upload in elaborazione).
 - Migrazioni all'avvio: backup `sqlite.backup()` prima di ogni migrazione su DB non vuoto (ultimi 5).
 
@@ -46,4 +46,5 @@ paths:
 
 ## Frontend dell'upload
 
-- Un file alla volta, attesa della cifratura (polling) e `finalize`; bozza in localStorage `easysend-draft` (senza password) da riprendere riselezionando i file; blocco nel form oltre la quota residua.
+- Tre file alla volta (`UPLOAD_CONCURRENCY` in `features/upload/runner.ts`: il browser apre al massimo 6 connessioni HTTP/1.1 per host), poi attesa della cifratura (polling) e `finalize`; bozza in localStorage `easysend-draft` (senza password) da riprendere riselezionando i file (quelli in `processing` contano come già sul server); blocco nel form oltre la quota residua.
+- Il primo file che fallisce ferma gli altri senza cancellarli (il nuovo tentativo riprende dall'offset). La pausa non interrompe mai la richiesta di creazione tus: il server avrebbe una riga `in_progress` di cui il client non conosce l'URL, che blocca `finalize` fino alla scadenza. Con `INSUFFICIENT_DISK_SPACE` il file torna in coda e si prosegue con meno upload insieme; l'errore si mostra solo se non c'è spazio nemmeno da solo, a cifratura finita.

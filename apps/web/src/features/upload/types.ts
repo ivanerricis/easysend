@@ -44,7 +44,7 @@ export type RunnerEvent =
   | { type: 'fileStatus'; index: number; status: FileStatus }
   | { type: 'progress'; index: number; sent: number; speed: number }
   | { type: 'done'; result: RunResult }
-  | { type: 'error'; error: unknown; index?: number }
+  | { type: 'error'; error: unknown; index?: number | undefined }
   | { type: 'reset' };
 
 export const initialSessionState: UploadSessionState = {
@@ -133,11 +133,14 @@ export function sessionReducer(state: UploadSessionState, event: RunnerEvent): U
         error: event.error,
         failedPhase: state.phase === 'error' ? state.failedPhase : state.phase,
         files:
-          event.index === undefined
-            ? state.files
-            : state.files.map((file, index) =>
-                index === event.index ? { ...file, status: 'error' } : file,
-              ),
+          // The other files in flight were stopped: they wait for the retry.
+          state.files.map((file, index) =>
+            index === event.index
+              ? { ...file, status: 'error' }
+              : file.status === 'uploading'
+                ? { ...file, status: 'queued' }
+                : file,
+          ),
       };
   }
 }

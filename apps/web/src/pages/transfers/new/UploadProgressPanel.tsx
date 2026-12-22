@@ -33,16 +33,18 @@ interface UploadProgressPanelProps {
 export function useProgressAnnouncement(state: UploadSessionState): string {
   const { t } = useTranslation();
   const [message, setMessage] = useState('');
-  const last = useRef({ step: -1, phase: state.phase, uploaded: 0 });
+  const last = useRef({ step: -1, phase: state.phase, uploaded: new Set<string>() });
   const total = totalBytes(state);
   const percent = percentOf(sentBytes(state), total);
-  const uploaded = state.files.filter((f) => f.status === 'uploaded' || f.status === 'ready');
-  const lastUploadedName = uploaded[uploaded.length - 1]?.name;
+  const { phase, files } = state;
 
   useEffect(() => {
     const prev = last.current;
+    const uploaded = files.filter((f) => f.status === 'uploaded' || f.status === 'ready');
+    // Files are sent in parallel and may complete in any order.
+    const justUploaded = uploaded.filter((f) => !prev.uploaded.has(f.key)).at(-1);
     let next: string | null = null;
-    if (state.phase !== prev.phase) {
+    if (phase !== prev.phase) {
       const key = {
         creating: 'creating',
         uploading: 'resumed',
@@ -52,23 +54,23 @@ export function useProgressAnnouncement(state: UploadSessionState): string {
         done: 'done',
         error: 'error',
         idle: null,
-      }[state.phase];
-      if (key && !(state.phase === 'uploading' && prev.phase !== 'paused')) {
+      }[phase];
+      if (key && !(phase === 'uploading' && prev.phase !== 'paused')) {
         next = t(`transfers.progress.announce.${key}`);
       }
-    } else if (uploaded.length > prev.uploaded && lastUploadedName) {
-      next = t('transfers.progress.announce.fileDone', { name: lastUploadedName });
-    } else if (state.phase === 'uploading') {
+    } else if (justUploaded) {
+      next = t('transfers.progress.announce.fileDone', { name: justUploaded.name });
+    } else if (phase === 'uploading') {
       const step = Math.floor(percent / 10);
       if (step > prev.step && step > 0 && step < 10) {
         next = t('transfers.progress.announce.percent', { percent: step * 10 });
       }
     }
-    if (state.phase === 'uploading') prev.step = Math.max(prev.step, Math.floor(percent / 10));
-    prev.phase = state.phase;
-    prev.uploaded = uploaded.length;
+    if (phase === 'uploading') prev.step = Math.max(prev.step, Math.floor(percent / 10));
+    prev.phase = phase;
+    prev.uploaded = new Set(uploaded.map((f) => f.key));
     if (next) setMessage(next);
-  }, [state.phase, percent, uploaded.length, lastUploadedName, t]);
+  }, [phase, files, percent, t]);
 
   return message;
 }

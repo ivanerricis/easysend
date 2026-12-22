@@ -19,8 +19,12 @@ export interface FileUploadOptions {
 /** Control surface of one file upload. `promise` settles when the file is fully received. */
 export interface FileUploadHandle {
   promise: Promise<void>;
-  /** Stops sending; the server keeps the offset so `resume` continues from it. */
-  pause: () => void;
+  /**
+   * Stops sending; the server keeps the offset so `resume` continues from it. Resolves once
+   * nothing is in flight: a creation request is never interrupted, because the server could have
+   * registered an upload whose URL we would not know (it would block `finalize`).
+   */
+  pause: () => Promise<void>;
   resume: () => void;
   /** Aborts and asks the server to delete the partial upload (tus termination). */
   cancel: () => Promise<void>;
@@ -38,12 +42,35 @@ export function createFileUpload(options: FileUploadOptions): FileUploadHandle {
   const { file, path = '', transferId, chunkSize, headers, onProgress } = options;
   let cancelled = false;
   let settled = false;
+  let paused = false;
+  /** The lookup of a previous upload is over: `begin` may run. */
+  let ready = false;
+  /** Started, but the upload URL is not confirmed yet: aborting now is not safe. */
+  let connecting = false;
+  let quietWaiters: (() => void)[] = [];
   let resolvePromise!: () => void;
   let rejectPromise!: (error: unknown) => void;
   const promise = new Promise<void>((resolve, reject) => {
     resolvePromise = resolve;
     rejectPromise = reject;
   });
+
+  const settleQuiet = () => {
+    const waiters = quietWaiters;
+    quietWaiters = [];
+    for (const resolve of waiters) resolve();
+  };
+  /** Runs the abort that `pause` had to postpone. */
+  const stopIfPaused = () => {
+    if (!paused || cancelled) return;
+    void upload.abort(false);
+    // An upload that turns out to be complete still reports success right after this.
+    setTimeout(settleQuiet, 0);
+  };
+  const begin = () => {
+    connecting = true;
+    upload.start();
+  };
 
   const upload = new Upload(file, {
     endpoint: TUS_ENDPOINT,
@@ -60,10 +87,19 @@ export function createFileUpload(options: FileUploadOptions): FileUploadHandle {
     removeFingerprintOnSuccess: true,
     fingerprint: (f) => Promise.resolve(uploadFingerprint(f, transferId, path)),
     onBeforeRequest: async (request) => {
+      // Also covers the creations that tus retries on its own.
+      if (upload.url === null) connecting = true;
       request.setHeader('X-CSRF-Token', await ensureCsrfToken());
       for (const [name, value] of Object.entries(headers ?? {})) request.setHeader(name, value);
     },
+    onUploadUrlAvailable: () => {
+      connecting = false;
+      stopIfPaused();
+    },
     onShouldRetry: (error: DetailedError, retryAttempt) => {
+      connecting = false;
+      // tus arms its retry timer after this callback: abort right after, to clear it.
+      if (paused) queueMicrotask(stopIfPaused);
       const response = error.originalResponse;
       const status = response ? response.getStatus() : 0;
       if (status === 403 && response && parseTusResponse(response).code === 'CSRF_INVALID') {
@@ -71,17 +107,24 @@ export function createFileUpload(options: FileUploadOptions): FileUploadHandle {
         setCsrfToken(null);
         return retryAttempt < 1;
       }
+      // A full disk rarely clears within the retry delays: tell the runner soon, it sends fewer
+      // files at a time. Two quick retries cover space that is just being freed.
+      if (status === 507) return retryAttempt < 2;
       return isRetryableStatus(status);
     },
     onProgress: (sent, total) => onProgress(sent, total),
     onSuccess: () => {
       settled = true;
+      connecting = false;
       resolvePromise();
+      settleQuiet();
     },
     onError: (error) => {
       if (settled) return;
       settled = true;
+      connecting = false;
       rejectPromise(cancelled ? new UploadCancelledError() : mapTusError(error));
+      settleQuiet();
     },
   });
 
@@ -93,16 +136,25 @@ export function createFileUpload(options: FileUploadOptions): FileUploadHandle {
     } catch {
       // Storage unavailable: start from scratch.
     }
-    if (!cancelled) upload.start();
+    ready = true;
+    if (!cancelled && !paused) begin();
   })();
 
   return {
     promise,
     pause: () => {
-      void upload.abort(false);
+      if (settled || cancelled) return Promise.resolve();
+      paused = true;
+      if (connecting) return new Promise<void>((resolve) => quietWaiters.push(resolve));
+      if (ready) void upload.abort(false);
+      return Promise.resolve();
     },
     resume: () => {
-      if (!cancelled) upload.start();
+      if (!paused || settled || cancelled) return;
+      paused = false;
+      settleQuiet();
+      // Still connecting: the postponed abort never ran, the upload simply goes on.
+      if (ready && !connecting) begin();
     },
     cancel: async () => {
       cancelled = true;
@@ -115,6 +167,7 @@ export function createFileUpload(options: FileUploadOptions): FileUploadHandle {
         settled = true;
         rejectPromise(new UploadCancelledError());
       }
+      settleQuiet();
     },
   };
 }

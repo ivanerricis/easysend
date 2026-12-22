@@ -13,6 +13,7 @@ type Options = Record<string, (...args: never[]) => unknown> & {
   onBeforeRequest: (request: { setHeader: (name: string, value: string) => void }) => Promise<void>;
   onShouldRetry: (error: unknown, attempt: number) => boolean;
   onProgress: (sent: number, total: number) => void;
+  onUploadUrlAvailable: () => void;
   onSuccess: () => void;
   onError: (error: unknown) => void;
 };
@@ -20,6 +21,7 @@ type Options = Record<string, (...args: never[]) => unknown> & {
 const tus = vi.hoisted(() => {
   const instances: {
     options: unknown;
+    url: string | null;
     start: ReturnType<typeof vi.fn>;
     abort: ReturnType<typeof vi.fn>;
     resumeFromPreviousUpload: ReturnType<typeof vi.fn>;
@@ -27,6 +29,7 @@ const tus = vi.hoisted(() => {
   const state = { previous: [] as unknown[] };
   class Upload {
     options: unknown;
+    url: string | null = null;
     start = vi.fn();
     abort = vi.fn(() => Promise.resolve());
     resumeFromPreviousUpload = vi.fn();
@@ -169,6 +172,16 @@ describe('createFileUpload', () => {
     expect(options.onShouldRetry({ originalResponse: null }, 0)).toBe(true);
   });
 
+  it('gives up soon on a full disk', () => {
+    const { options } = start();
+    const full = tusError(507, 'INSUFFICIENT_DISK_SPACE');
+    expect([0, 1, 2].map((attempt) => options.onShouldRetry(full, attempt))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
   it('reports progress and resolves on success', async () => {
     const onProgress = vi.fn();
     const { handle, options } = start(onProgress);
@@ -208,12 +221,58 @@ describe('createFileUpload', () => {
   });
 
   it('pauses without terminating and resumes with start', async () => {
-    const { handle, instance } = start();
+    const { handle, instance, options } = start();
     await vi.waitFor(() => expect(instance.start).toHaveBeenCalledTimes(1));
-    handle.pause();
+    options.onUploadUrlAvailable();
+    await handle.pause();
     expect(instance.abort).toHaveBeenCalledWith(false);
     handle.resume();
     expect(instance.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('postpones a pause until the server confirmed the creation', async () => {
+    const { handle, instance, options } = start();
+    await vi.waitFor(() => expect(instance.start).toHaveBeenCalledTimes(1));
+    let quiet = false;
+    const paused = handle.pause().then(() => {
+      quiet = true;
+    });
+    await Promise.resolve();
+    expect(instance.abort).not.toHaveBeenCalled(); // the server may already hold the upload
+    expect(quiet).toBe(false);
+    options.onUploadUrlAvailable();
+    expect(instance.abort).toHaveBeenCalledWith(false);
+    await paused;
+    handle.resume();
+    expect(instance.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not start twice when resumed before the creation is confirmed', async () => {
+    const { handle, instance, options } = start();
+    await vi.waitFor(() => expect(instance.start).toHaveBeenCalledTimes(1));
+    void handle.pause();
+    handle.resume();
+    options.onUploadUrlAvailable();
+    expect(instance.abort).not.toHaveBeenCalled();
+    expect(instance.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start while paused, and starts once on resume', async () => {
+    const { handle, instance } = start();
+    await handle.pause();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(instance.start).not.toHaveBeenCalled();
+    handle.resume();
+    expect(instance.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the retry timer when a creation fails while a pause is pending', async () => {
+    const { handle, instance, options } = start();
+    await vi.waitFor(() => expect(instance.start).toHaveBeenCalledTimes(1));
+    const paused = handle.pause();
+    expect(options.onShouldRetry(tusError(503, 'SERVICE_UNAVAILABLE'), 0)).toBe(true);
+    await paused;
+    expect(instance.abort).toHaveBeenCalledWith(false);
   });
 
   it('cancel terminates the upload and rejects', async () => {
