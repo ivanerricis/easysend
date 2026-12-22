@@ -22,6 +22,7 @@ interface ResumeBannerProps<T extends { files: DraftFile[] }> {
   load: () => Promise<{
     status: string;
     files: { name: string; path: string; sizeBytes: number }[];
+    uploads: { fileName: string; path: string; totalSize: number; status: string }[];
   }>;
   /** Deletes the draft on the server; `TRANSFER_NOT_FOUND` counts as done. */
   remove: () => Promise<unknown>;
@@ -80,10 +81,13 @@ export function ResumeBanner<T extends { files: DraftFile[] }>({
   const rows = useMemo(
     () =>
       query.data
-        ? splitDraftFiles(
-            draft.files,
-            query.data.files.map((f) => ({ name: f.name, size: f.sizeBytes, path: f.path })),
-          )
+        ? splitDraftFiles(draft.files, [
+            ...query.data.files.map((f) => ({ name: f.name, size: f.sizeBytes, path: f.path })),
+            // Fully received and waiting for encryption: sending them again would duplicate them.
+            ...query.data.uploads
+              .filter((u) => u.status === 'processing')
+              .map((u) => ({ name: u.fileName, size: u.totalSize, path: u.path })),
+          ])
         : [],
     [draft.files, query.data],
   );
