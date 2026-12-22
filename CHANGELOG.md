@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.6.0](https://github.com/ivanerricis/easysend/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* upload up to three files of a transfer in parallel ([#85](https://github.com/ivanerricis/easysend/issues/85)) ([3ff9dd6](https://github.com/ivanerricis/easysend/commit/3ff9dd62524efdeb230f3336013abc1700a5ddf9))
+
+
+### Bug Fixes
+
+* **docker:** update nginx to 1.30.7 and patch vulnerable dependencies ([#86](https://github.com/ivanerricis/easysend/issues/86)) ([33b337a](https://github.com/ivanerricis/easysend/commit/33b337a73cb810e82bd8c9b4b44093bdea242f98))
+* stop losing files that fail to be stored and raise the guest upload limit ([#87](https://github.com/ivanerricis/easysend/issues/87)) ([1be202c](https://github.com/ivanerricis/easysend/commit/1be202cb9429c536a4592d05326997cb771d8cf3))
+* **web:** equal-height filled and outline buttons, faster button hover; fix local:up ([#66](https://github.com/ivanerricis/easysend/issues/66)) ([e74727e](https://github.com/ivanerricis/easysend/commit/e74727efadc8e40ed099a3f214e2ab7af443ceff))
+* **web:** list theme and language inline in the user menu on mobile and repair corrupted separators ([#67](https://github.com/ivanerricis/easysend/issues/67)) ([bf79378](https://github.com/ivanerricis/easysend/commit/bf793788d363245d8ea8206284c7f7357da66266))
+* **web:** make the corner radius setting work and even out sidebar and dialog controls ([#64](https://github.com/ivanerricis/easysend/issues/64)) ([635726d](https://github.com/ivanerricis/easysend/commit/635726d827f8dd17aee4f0a9011c8ea053c71ce8))
+
 ## [0.5.0](https://github.com/ivanerricis/easysend/compare/v0.4.0...v0.5.0) (2026-11-04)
 
 
