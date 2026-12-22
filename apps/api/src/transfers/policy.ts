@@ -1,3 +1,4 @@
+import { MAX_FILES_PER_TRANSFER_CAP } from '@easysend/shared';
 import type { LimitPolicy } from '../auth/policy.js';
 
 const MINUTE = 60;
@@ -26,8 +27,15 @@ export const TRANSFER_POLICY = {
     requestPasswordIp: { points: 10, durationSeconds: 15 * MINUTE, blockSeconds: 15 * MINUTE },
     /** Wrong request passwords from anywhere, per token. */
     requestPasswordToken: { points: 50, durationSeconds: HOUR, blockSeconds: HOUR },
-    /** tus upload creations authorized by a submission token (no session), per client IP. */
-    anonymousUploadCreate: { points: 200, durationSeconds: HOUR, blockSeconds: HOUR },
+    /**
+     * tus upload creations authorized by a submission token (no session), per client IP. Each
+     * creation costs `anonymousUploadCost` points, so the real limit follows the admin setting.
+     */
+    anonymousUploadCreate: {
+      points: 2 * MAX_FILES_PER_TRANSFER_CAP,
+      durationSeconds: HOUR,
+      blockSeconds: HOUR,
+    },
   } satisfies Record<string, LimitPolicy>,
   /** Validity of the `es_dl` cookie that unlocks a password-protected link. */
   unlockCookieSeconds: HOUR,
@@ -40,3 +48,15 @@ export const TRANSFER_POLICY = {
   /** Random bytes of a download token (43 base64url characters). */
   tokenBytes: 32,
 } as const;
+
+/** Anonymous upload creations per hour that are always allowed, however low the file limit is. */
+const MIN_ANONYMOUS_UPLOADS = 200;
+
+/**
+ * Points of one anonymous upload creation: an IP can send at least two full submissions of
+ * `maxFiles` files per hour (room for retries), and never fewer than `MIN_ANONYMOUS_UPLOADS` files.
+ */
+export function anonymousUploadCost(maxFiles: number): number {
+  const allowed = Math.max(MIN_ANONYMOUS_UPLOADS, 2 * maxFiles);
+  return Math.max(1, Math.floor(TRANSFER_POLICY.limits.anonymousUploadCreate.points / allowed));
+}

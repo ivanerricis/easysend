@@ -364,6 +364,61 @@ describe('TransferRunner with parallel uploads', () => {
     expect(stateOf(h).phase).toBe('done');
   });
 
+  it('does not finalize when the server could not store a file, and a retry sends it again', async () => {
+    const aborted = {
+      id: 'u1',
+      fileName: 'f1.txt',
+      path: 'folder',
+      totalSize: 2,
+      status: 'aborted' as const,
+      expiresAt: 4_100_000_000,
+    };
+    const h = setup({
+      getTransfer: vi.fn(() =>
+        Promise.resolve(makeTransferDetail({ status: 'uploading', uploads: [aborted] })),
+      ),
+    });
+    const files = items(3);
+    await h.runner.run({ create, chunkSize: 1, files });
+    expect(h.deps.finalizeTransfer).not.toHaveBeenCalled();
+    const state = stateOf(h);
+    expect((state.error as ApiError).code).toBe('UPLOAD_FAILED');
+    expect(state.files.map((f) => f.status)).toEqual(['uploaded', 'error', 'uploaded']);
+
+    const again = setup();
+    await again.runner.run({
+      transferId: 'draft1',
+      chunkSize: 1,
+      files: files.map((file, index) => ({ ...file, uploaded: index !== 1 })),
+    });
+    expect(names(again)).toEqual(['f1.txt']);
+    expect(stateOf(again).phase).toBe('done');
+  });
+
+  it('finds a failed file whose name was cleaned by the server, not another of the same size', async () => {
+    const aborted = {
+      id: 'u1',
+      fileName: 'a_b.txt',
+      path: '',
+      totalSize: 2,
+      status: 'aborted' as const,
+      expiresAt: 4_100_000_000,
+    };
+    const h = setup({
+      getTransfer: vi.fn(() =>
+        Promise.resolve(makeTransferDetail({ status: 'uploading', uploads: [aborted] })),
+      ),
+    });
+    const files = ['other.txt', 'a:b.txt'].map((name) => ({
+      name,
+      size: 2,
+      path: '',
+      file: new File(['xx'], name),
+    }));
+    await h.runner.run({ create, chunkSize: 1, files });
+    expect(stateOf(h).files.map((f) => f.status)).toEqual(['uploaded', 'error']);
+  });
+
   it('reports a full disk when a file does not fit on its own either', async () => {
     const h = setup();
     h.deps.createUpload = vi.fn(() => ({

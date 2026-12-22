@@ -456,20 +456,24 @@ export function listTransfersPage(
 
 /**
  * Number of completed files of a draft that is ready to finalize. Throws `UPLOAD_INCOMPLETE`
- * while an upload is still running and `TRANSFER_EMPTY` when there is no file at all.
+ * while an upload is still running, `UPLOAD_FAILED` when the server could not store a file that was
+ * not sent again (the transfer would silently miss it) and `TRANSFER_EMPTY` without any file.
  */
 export function finalizableFileCount(db: Db, transferId: string): number {
-  const pending = db
-    .select({ n: count() })
+  const statuses = db
+    .select({ status: uploads.status })
     .from(uploads)
     .where(
       and(
         eq(uploads.transferId, transferId),
-        inArray(uploads.status, ['in_progress', 'processing']),
+        inArray(uploads.status, ['in_progress', 'processing', 'aborted']),
       ),
     )
-    .get()!.n;
-  if (pending > 0) throw new AppError('UPLOAD_INCOMPLETE', 'Some uploads are not finished yet');
+    .all();
+  if (statuses.some(({ status }) => status !== 'aborted')) {
+    throw new AppError('UPLOAD_INCOMPLETE', 'Some uploads are not finished yet');
+  }
+  if (statuses.length > 0) throw new AppError('UPLOAD_FAILED', 'Some files could not be stored');
   const fileCount = db
     .select({ n: count() })
     .from(transferFiles)

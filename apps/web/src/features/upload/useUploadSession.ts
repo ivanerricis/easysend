@@ -80,7 +80,7 @@ export function useUploadSession<C = CreateTransferInput>(options: Options<C> = 
     const current = stateRef.current;
     const items: UploadItem[] = params.files.map((item, index) => {
       const status = current.files[index]?.status;
-      return status === 'uploaded' || status === 'ready' ? { ...item, file: null } : item;
+      return { ...item, uploaded: status === 'uploaded' || status === 'ready' };
     });
     launch({ ...params, transferId: current.transferId ?? params.transferId, files: items });
   }, [launch]);

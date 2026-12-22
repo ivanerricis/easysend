@@ -9,7 +9,7 @@ import {
 import { audit } from '../audit.js';
 import { nowSeconds } from '../clock.js';
 import type { AppContext } from '../context.js';
-import { transferFiles, transfers, uploadRequests, uploads, users } from '../db/schema/index.js';
+import { transferFiles, transfers, uploadRequests, users } from '../db/schema/index.js';
 import { endpointGuards } from '../http/endpoint-guards.js';
 import { AppError } from '../http/errors.js';
 import { verifyLinkPassword } from '../http/link-password.js';
@@ -222,9 +222,6 @@ export function submissionsRouter(ctx: AppContext): Router {
           .returning({ id: uploadRequests.id })
           .get();
         if (!claimed) return null;
-        tx.delete(uploads)
-          .where(and(eq(uploads.transferId, row.id), eq(uploads.status, 'aborted')))
-          .run();
         tx.update(transfers)
           .set({
             status: 'active',

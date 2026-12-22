@@ -74,6 +74,7 @@
 | `TRANSFER_NOT_UPLOADABLE` | 409 | The transfer is not a draft: files can no longer be added or removed. |
 | `TRANSFER_EMPTY` | 409 | The draft has no completed file. |
 | `UPLOAD_INCOMPLETE` | 409 | Some uploads of the draft are still in progress. |
+| `UPLOAD_FAILED` | 409 | The server could not store some files of the draft: they must be uploaded again. |
 | `FILE_NOT_FOUND` | 404 | No such file in the transfer. |
 | `INVALID_UPLOAD_METADATA` | 400 | tus `Upload-Metadata` missing or invalid. |
 | `QUOTA_EXCEEDED` | 413 | The upload would exceed the user quota. |
@@ -1705,10 +1706,11 @@ Activate a draft: make the link valid and send the emails
 - `409` `TRANSFER_NOT_UPLOADABLE`: The transfer is not a draft: files can no longer be added or removed.
 - `409` `TRANSFER_EMPTY`: The draft has no completed file.
 - `409` `UPLOAD_INCOMPLETE`: Some uploads of the draft are still in progress.
+- `409` `UPLOAD_FAILED`: The server could not store some files of the draft: they must be uploaded again.
 
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
 
-**Notes:** Needs at least one completed file and no upload in progress. The expiry is counted from the moment of finalization. In email mode the recipients are notified (see `recipients[].notifiedAt`). Available to the owner and to admins; any other user receives 404 `TRANSFER_NOT_FOUND`.
+**Notes:** Needs at least one completed file, no upload in progress and no `aborted` one. The expiry is counted from the moment of finalization. In email mode the recipients are notified (see `recipients[].notifiedAt`). Available to the owner and to admins; any other user receives 404 `TRANSFER_NOT_FOUND`.
 
 ### `GET /api/transfers`
 
@@ -2392,7 +2394,7 @@ Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_IN
 - The file is always attached to a draft transfer created beforehand with `POST /api/transfers`: the `transferId` metadata key is mandatory.
 - Chunks are sent with `PATCH` and `Content-Type: application/offset+octet-stream`. The client chunk size comes from `GET /api/config` (`chunkSizeBytes`, default 25 MB, never above 50 MB because of the Cloudflare 100 MB request limit).
 - The PATCH carrying the last byte answers 204 immediately: SHA-256 and encryption run afterwards in a background queue and the upload status becomes `processing`. The file appears in the transfer `files` (and leaves `uploads`) once processed; poll `GET /api/transfers/:id`. `finalize` answers `UPLOAD_INCOMPLETE` while any upload is `in_progress` or `processing`.
-- A `HEAD` on an upload that is `processing` or `completed` answers `Upload-Offset` equal to `Upload-Length`, so clients do not restart it. If processing fails the upload becomes `aborted` and the file must be uploaded again.
+- A `HEAD` on an upload that is `processing` or `completed` answers `Upload-Offset` equal to `Upload-Length`, so clients do not restart it. If processing fails the upload becomes `aborted`: `finalize` answers `UPLOAD_FAILED` until the file (same name, path and size) is uploaded again.
 - Interrupted uploads resume with `HEAD` (reads `Upload-Offset`) followed by `PATCH` from that offset. Incomplete uploads expire after 24 hours (`Upload-Expires` header, `expiration` extension) and are cleaned up by the periodic job.
 - Only the owner of the draft transfer can create or continue an upload; uploads of other users answer 404.
 - A transfer accepts at most `limits.maxFilesPerTransfer` files (see `GET /api/config`): creating more answers 400 `VALIDATION_ERROR` with `details.limit`.
@@ -3200,6 +3202,7 @@ Complete the submission and notify the owner
 - `409` `TRANSFER_NOT_UPLOADABLE`: The transfer is not a draft: files can no longer be added or removed.
 - `409` `TRANSFER_EMPTY`: The draft has no completed file.
 - `409` `UPLOAD_INCOMPLETE`: Some uploads of the draft are still in progress.
+- `409` `UPLOAD_FAILED`: The server could not store some files of the draft: they must be uploaded again.
 - `404` `REQUEST_NOT_FOUND`: No such upload request, or not visible to the caller (existence is never revealed).
 - `410` `REQUEST_EXPIRED`: The upload request is expired.
 - `410` `REQUEST_REVOKED`: The upload request was revoked by its owner or an admin.
@@ -3207,7 +3210,7 @@ Complete the submission and notify the owner
 
 Also possible: `400` `VALIDATION_ERROR`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
 
-**Notes:** Needs at least one completed file and no upload in progress. Activates the received transfer (its expiry is the request duration counted from now), updates the request counters and emails the owner. Needs the pre-login CSRF token.
+**Notes:** Needs at least one completed file, no upload in progress and no `aborted` one. Activates the received transfer (its expiry is the request duration counted from now), updates the request counters and emails the owner. Needs the pre-login CSRF token.
 
 ### `DELETE /api/r/:token/submissions/:id`
 

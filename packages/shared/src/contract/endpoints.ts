@@ -640,8 +640,9 @@ export const endpoints: readonly EndpointDef[] = [
       'TRANSFER_NOT_UPLOADABLE',
       'TRANSFER_EMPTY',
       'UPLOAD_INCOMPLETE',
+      'UPLOAD_FAILED',
     ],
-    notes: `Needs at least one completed file and no upload in progress. The expiry is counted from the moment of finalization. In email mode the recipients are notified (see \`recipients[].notifiedAt\`). ${OWNER_NOTE}`,
+    notes: `Needs at least one completed file, no upload in progress and no \`aborted\` one. The expiry is counted from the moment of finalization. In email mode the recipients are notified (see \`recipients[].notifiedAt\`). ${OWNER_NOTE}`,
   }),
   defineEndpoint({
     id: 'transfers.list',
@@ -928,9 +929,10 @@ export const endpoints: readonly EndpointDef[] = [
       'TRANSFER_NOT_UPLOADABLE',
       'TRANSFER_EMPTY',
       'UPLOAD_INCOMPLETE',
+      'UPLOAD_FAILED',
     ],
     notes:
-      'Needs at least one completed file and no upload in progress. Activates the received transfer (its expiry is the request duration counted from now), updates the request counters and emails the owner. Needs the pre-login CSRF token.',
+      'Needs at least one completed file, no upload in progress and no `aborted` one. Activates the received transfer (its expiry is the request duration counted from now), updates the request counters and emails the owner. Needs the pre-login CSRF token.',
   }),
   defineEndpoint({
     id: 'submissions.cancel',

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { and, eq } from 'drizzle-orm';
+import { describe, expect, it, vi } from 'vitest';
+import { MAX_FILES_PER_TRANSFER_CAP } from '@easysend/shared';
 import type {
   CreateSubmissionResponse,
   RequestInfoResponse,
@@ -8,9 +9,10 @@ import type {
   UploadRequestDetail,
   UploadRequestSummary,
 } from '@easysend/shared';
-import { transfers, uploadRequests, users } from '../src/db/schema/index.js';
+import { transfers, uploadRequests, uploads, users } from '../src/db/schema/index.js';
 import { runCleanup } from '../src/jobs/cleanup.js';
 import { csrfClient } from './auth-flow.js';
+import { TRANSFER_POLICY, anonymousUploadCost } from '../src/transfers/policy.js';
 import { bodyAs, errorCode, type TestApp, type TestClient } from './helpers.js';
 import { loginAs } from './session-helpers.js';
 import { createUploadApp, settle, uploadMetadata, userWithClient } from './upload-helpers.js';
@@ -471,6 +473,46 @@ describe('upload requests: public API', () => {
     }
     expect(last).toBe(429);
   });
+});
+
+describe('upload requests: anonymous upload limit', () => {
+  it('leaves room for two full submissions per hour, and never less than 200 files', () => {
+    const { points } = TRANSFER_POLICY.limits.anonymousUploadCreate;
+    for (const maxFiles of [1, 99, 100, 101, 1000, 1500, 3333, MAX_FILES_PER_TRANSFER_CAP]) {
+      const allowed = Math.floor(points / anonymousUploadCost(maxFiles));
+      expect(allowed).toBeGreaterThanOrEqual(Math.max(200, 2 * maxFiles));
+    }
+    expect(Math.floor(points / anonymousUploadCost(1))).toBe(200);
+    expect(Math.floor(points / anonymousUploadCost(1000))).toBe(2000);
+  });
+
+  it(
+    'lets a guest send more than 200 files, and refuses a submission that misses one',
+    { timeout: 60_000 },
+    async () => {
+      const { t, client } = await setup();
+      const req = await createRequest(client);
+      const s = await startSubmission(t, req.token);
+      await upload(s, randomBytes(10));
+      await settle(t);
+      // The route charges the cost that follows the admin setting (1000 files by default).
+      const consume = vi.spyOn(t.ctx.transferLimiters.anonymousUploadCreate, 'consume');
+      expect((await tusCreate(s, 1)).status).toBe(201);
+      expect(consume).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String),
+        anonymousUploadCost(1000),
+      );
+
+      t.db.db
+        .update(uploads)
+        .set({ status: 'aborted' })
+        .where(and(eq(uploads.transferId, s.transferId), eq(uploads.status, 'in_progress')))
+        .run();
+      const res = await s.anon.post(submissionPath(req.token, s, '/finalize'), withToken(s));
+      expect(res.status).toBe(409);
+      expect(errorCode(res)).toBe('UPLOAD_FAILED');
+    },
+  );
 });
 
 describe('upload requests: cleanup and deleted users', () => {

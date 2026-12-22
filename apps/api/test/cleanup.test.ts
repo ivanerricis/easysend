@@ -135,6 +135,21 @@ describe('cleanup: uploads and orphan files', () => {
     expect(exists(aborted.data)).toBe(false);
   });
 
+  it('keeps the aborted uploads of a draft that is still active', async () => {
+    const { t, owner } = await setup({ INCOMPLETE_UPLOAD_TTL_HOURS: '24' });
+    const draft = insertTransfer(t, {
+      ownerId: owner.id,
+      status: 'uploading',
+      createdAgo: 30 * HOUR,
+    });
+    const common = { ownerId: owner.id, transferId: draft };
+    const aborted = insertUpload(t, { ...common, status: 'aborted', activityAgo: 30 * HOUR });
+    insertUpload(t, { ...common, status: 'in_progress', activityAgo: HOUR, expiresIn: DAY });
+    expect((await runCleanup(t.ctx)).abortedUploads).toBe(0);
+    const ids = t.db.db.select({ id: uploads.id }).from(uploads).all();
+    expect(ids.map((u) => u.id)).toContain(aborted.id);
+  });
+
   it('sweeps tus files with no upload row once older than the TTL', async () => {
     const { t } = await setup({ INCOMPLETE_UPLOAD_TTL_HOURS: '24' });
     const data = path.join(t.config.tmpUploadDir, randomUUID());

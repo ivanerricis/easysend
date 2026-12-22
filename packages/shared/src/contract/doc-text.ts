@@ -31,6 +31,7 @@ export const ERROR_MEANINGS: Record<ErrorCode, string> = {
   TRANSFER_NOT_UPLOADABLE: 'The transfer is not a draft: files can no longer be added or removed.',
   TRANSFER_EMPTY: 'The draft has no completed file.',
   UPLOAD_INCOMPLETE: 'Some uploads of the draft are still in progress.',
+  UPLOAD_FAILED: 'The server could not store some files of the draft: they must be uploaded again.',
   FILE_NOT_FOUND: 'No such file in the transfer.',
   INVALID_UPLOAD_METADATA: 'tus `Upload-Metadata` missing or invalid.',
   QUOTA_EXCEEDED: 'The upload would exceed the user quota.',

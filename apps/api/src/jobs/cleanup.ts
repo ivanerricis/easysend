@@ -128,8 +128,10 @@ async function cleanTransfers(ctx: AppContext, now: number): Promise<number> {
 
 /**
  * `in_progress` uploads past their expiry and `aborted` ones idle past the TTL: tus files and
- * row go. `processing` rows and their files are never touched. (@tus/server's own
- * `cleanUpExpiredUploads` is deliberately not used: it would not know about `processing`.)
+ * row go. The `aborted` ones of a draft stay as long as it does: they stop `finalize` from
+ * activating a transfer that misses a file. `processing` rows and their files are never touched.
+ * (@tus/server's own `cleanUpExpiredUploads` is deliberately not used: it would not know about
+ * `processing`.)
  */
 async function cleanUploads(ctx: AppContext, now: number): Promise<number> {
   const { db } = ctx;
@@ -140,7 +142,11 @@ async function cleanUploads(ctx: AppContext, now: number): Promise<number> {
     .where(
       or(
         and(eq(uploads.status, 'in_progress'), lte(uploads.expiresAt, now)),
-        and(eq(uploads.status, 'aborted'), lte(uploads.lastActivityAt, abortedCutoff)),
+        and(
+          eq(uploads.status, 'aborted'),
+          lte(uploads.lastActivityAt, abortedCutoff),
+          sql`NOT EXISTS (SELECT 1 FROM transfers t WHERE t.id = ${uploads.transferId} AND t.status = 'uploading')`,
+        ),
       ),
     )
     .all();

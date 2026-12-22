@@ -1,4 +1,5 @@
 import type { TransferDetail } from '@easysend/shared';
+import { ApiError } from '@/lib/api/client';
 import type { CreateTransferInput } from '@/lib/api/transfers';
 import { hasErrorCode } from '@/lib/errors';
 import { UploadCancelledError, isCancelled } from './errors';
@@ -6,16 +7,22 @@ import { SpeedTracker } from './metrics';
 import type { FileUploadHandle, FileUploadOptions } from './tus-file';
 import type { RunnerEvent, RunResult } from './types';
 
+type PendingUpload = Pick<
+  TransferDetail['uploads'][number],
+  'status' | 'fileName' | 'path' | 'totalSize'
+>;
+
 /**
  * Operations the runner needs. `C` is the body that creates the draft: a transfer for signed-in
  * users, a submission for people who upload through a request link (see `submission-deps.ts`).
  */
 export interface RunnerDeps<C = CreateTransferInput> {
   createTransfer: (body: C) => Promise<Pick<TransferDetail, 'id'>>;
-  /** Only the uploads are read: the runner waits until none is `in_progress` or `processing`. */
-  getTransfer: (
-    id: string,
-  ) => Promise<{ uploads: Pick<TransferDetail['uploads'][number], 'status'>[] }>;
+  /**
+   * Only the uploads are read: the runner waits until none is `in_progress` or `processing`, then
+   * checks that none is `aborted`.
+   */
+  getTransfer: (id: string) => Promise<{ uploads: PendingUpload[] }>;
   finalizeTransfer: (id: string) => Promise<RunResult>;
   deleteTransfer: (id: string) => Promise<void>;
   createUpload: (options: FileUploadOptions) => FileUploadHandle;
@@ -35,13 +42,15 @@ export interface UploadItem {
   /** Folder inside the transfer ("" for the root). */
   path: string;
   file: File | null;
+  /** Already received in a previous attempt: skipped, but it can be sent again if storing it failed. */
+  uploaded?: boolean;
 }
 
 export interface RunParams<C = CreateTransferInput> {
   /** Draft to continue; when missing a new draft is created with `create`. */
   transferId?: string | undefined;
   create?: C | undefined;
-  /** Every file of the transfer, in order; items with `file: null` are skipped. */
+  /** Every file of the transfer, in order; items without a file or already uploaded are skipped. */
   files: UploadItem[];
   chunkSize: number;
 }
@@ -58,6 +67,35 @@ const STOP_TIMEOUT_MS = 5000;
 
 function isBusy(detail: { uploads: { status: string }[] }): boolean {
   return detail.uploads.some((u) => u.status === 'in_progress' || u.status === 'processing');
+}
+
+const mustSend = (item: UploadItem): boolean => item.file !== null && !item.uploaded;
+
+/** Letters and digits only: equal for a name and the version of it cleaned by the server. */
+const looseKey = (path: string, name: string): string =>
+  `${path}/${name}`.normalize('NFC').replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * Indexes of the files whose upload the server could not store. Exact names go first; a file that
+ * matches nothing is left out, because sending the wrong one would duplicate it.
+ */
+function indexesOfFailed(files: UploadItem[], failed: PendingUpload[]): number[] {
+  const found = new Set<number>();
+  const take = (upload: PendingUpload, same: (item: UploadItem) => boolean): boolean => {
+    const index = files.findIndex(
+      (item, i) => !found.has(i) && item.size === upload.totalSize && same(item),
+    );
+    if (index >= 0) found.add(index);
+    return index >= 0;
+  };
+  const renamed = failed.filter(
+    (u) => !take(u, (item) => item.name === u.fileName && item.path === u.path),
+  );
+  for (const u of renamed) {
+    const key = looseKey(u.path, u.fileName);
+    take(u, (item) => looseKey(item.path, item.name) === key);
+  }
+  return [...found];
 }
 
 /**
@@ -157,8 +195,8 @@ export class TransferRunner<C = CreateTransferInput> {
     transferId: string,
     chunkSize: number,
   ): Promise<void> {
-    const queue = files.flatMap((item, index) => (item.file ? [index] : []));
-    const completed = files.map((item) => (item.file ? 0 : item.size));
+    const queue = files.flatMap((item, index) => (mustSend(item) ? [index] : []));
+    const completed = files.map((item) => (mustSend(item) ? 0 : item.size));
     /** Files that already waited for the server to free disk space. */
     const waitedForSpace = new Set<number>();
     let failedIndex: number | undefined;
@@ -263,7 +301,7 @@ export class TransferRunner<C = CreateTransferInput> {
       files: files.map((item) => ({ name: item.name, size: item.size, path: item.path })),
     });
     for (const [index, item] of files.entries()) {
-      if (!item.file) this.emit({ type: 'fileStatus', index, status: 'uploaded' });
+      if (!mustSend(item)) this.emit({ type: 'fileStatus', index, status: 'uploaded' });
     }
 
     this.transferId = params.transferId ?? null;
@@ -289,7 +327,18 @@ export class TransferRunner<C = CreateTransferInput> {
     for (;;) {
       const detail = await this.deps.getTransfer(transferId);
       if (this.cancelled) return;
-      if (!isBusy(detail)) break;
+      if (!isBusy(detail)) {
+        const failed = detail.uploads.filter((u) => u.status === 'aborted');
+        if (failed.length === 0) break;
+        for (const index of indexesOfFailed(files, failed)) {
+          this.emit({ type: 'fileStatus', index, status: 'error' });
+        }
+        throw new ApiError({
+          status: 409,
+          code: 'UPLOAD_FAILED',
+          message: 'Some files could not be stored',
+        });
+      }
       await this.sleep(interval);
     }
 
