@@ -34,6 +34,7 @@ import {
   SUBMISSION_TOKEN_HEADER,
   verifySubmissionToken,
 } from '../requests/service.js';
+import { anonymousUploadCost } from '../transfers/policy.js';
 import { createByteCounter } from '../storage/byte-counter.js';
 import { uploadFits, uploadRoom, type UploadRoom } from '../storage/disk.js';
 import { maxFilesPerTransfer } from './limits.js';
@@ -447,9 +448,10 @@ export function uploadsRouter(ctx: AppContext): Router {
       }
       const scope = scopeFor(node, metadata.transferId);
       if (scope.requestId !== null) {
+        const cost = anonymousUploadCost(maxFilesPerTransfer(ctx));
         assertNotLimited(
           node.res!,
-          await ctx.transferLimiters.anonymousUploadCreate.consume(ctx.ipHashOf(node)),
+          await ctx.transferLimiters.anonymousUploadCreate.consume(ctx.ipHashOf(node), cost),
         );
       }
       uploadableDraft(db, scope, metadata.transferId);
