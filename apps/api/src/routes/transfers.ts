@@ -17,7 +17,6 @@ import {
   transferFiles,
   transferRecipients,
   transfers,
-  uploads,
   users,
 } from '../db/schema/index.js';
 import { endpointGuards } from '../http/endpoint-guards.js';
@@ -126,9 +125,6 @@ export function transfersRouter(ctx: AppContext): Router {
     const expiresAt =
       row.expiresAt >= NEVER_EXPIRES_AT ? NEVER_EXPIRES_AT : now + (row.expiresAt - row.createdAt);
     const activated = db.transaction((tx) => {
-      tx.delete(uploads)
-        .where(and(eq(uploads.transferId, row.id), eq(uploads.status, 'aborted')))
-        .run();
       const updated = tx
         .update(transfers)
         .set({ status: 'active', expiresAt })

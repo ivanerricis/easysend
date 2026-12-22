@@ -27,6 +27,7 @@
   "TRANSFER_NOT_UPLOADABLE": "Files can no longer be added to this transfer.",
   "TRANSFER_EMPTY": "Add at least one file before sending the transfer.",
   "UPLOAD_INCOMPLETE": "Some files are still uploading or being processed. Wait and try again.",
+  "UPLOAD_FAILED": "The server could not save some files. Try again to send them once more; if the problem persists, reload the page and select them again.",
   "FILE_NOT_FOUND": "File not found.",
   "INVALID_UPLOAD_METADATA": "The file information is not valid.",
   "QUOTA_EXCEEDED": "Not enough space: you have reached your quota.",

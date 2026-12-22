@@ -381,13 +381,31 @@ export function uploadsRouter(ctx: AppContext): Router {
         }
       }
 
+      const fileName = sanitizeFileName(metadata.filename);
+      const filePath = sanitizeRelativeDir(metadata.relativePath ?? '');
+      // Sending a file again replaces its failed attempt, which would block `finalize`.
+      const failed = tx
+        .select({ id: uploads.id })
+        .from(uploads)
+        .where(
+          and(
+            eq(uploads.transferId, metadata.transferId),
+            eq(uploads.status, 'aborted'),
+            eq(uploads.fileName, fileName),
+            eq(uploads.path, filePath),
+            eq(uploads.totalSize, size),
+          ),
+        )
+        .get();
+      if (failed) tx.delete(uploads).where(eq(uploads.id, failed.id)).run();
+
       tx.insert(uploads)
         .values({
           id: uploadId,
           ownerId: userId,
           transferId: metadata.transferId,
-          fileName: sanitizeFileName(metadata.filename),
-          path: sanitizeRelativeDir(metadata.relativePath ?? ''),
+          fileName,
+          path: filePath,
           totalSize: size,
           status: 'in_progress',
           createdAt: now,

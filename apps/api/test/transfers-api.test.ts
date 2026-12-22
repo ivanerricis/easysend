@@ -179,6 +179,42 @@ describe('POST /api/transfers/:id/finalize', () => {
     }
   });
 
+  it('refuses to activate a transfer that misses a file, until it is sent again', async () => {
+    const t = await createUploadApp();
+    const { client } = await userWithClient(t);
+    const draft = await transferWithFile(t, client);
+    const failed = { transferId: draft.id, filename: 'broken.txt', relativePath: 'docs' };
+    t.db.db
+      .insert(uploads)
+      .values({
+        id: randomUUID(),
+        ownerId: draft.ownerId,
+        transferId: draft.id,
+        fileName: failed.filename,
+        path: failed.relativePath,
+        totalSize: 3,
+        status: 'aborted',
+        lastActivityAt: 0,
+        expiresAt: 0,
+      })
+      .run();
+    const finalize = () => client.post(`/api/transfers/${draft.id}/finalize`);
+    const refused = await finalize();
+    expect(refused.status).toBe(409);
+    expect(errorCode(refused)).toBe('UPLOAD_FAILED');
+
+    // The same name in another folder is another file.
+    await uploadBytes(t, client, { ...failed, relativePath: '', data: Buffer.from('abc') });
+    await settle(t);
+    expect(errorCode(await finalize())).toBe('UPLOAD_FAILED');
+
+    await uploadBytes(t, client, { ...failed, data: Buffer.from('abc') });
+    await settle(t);
+    const done = await finalize();
+    expect(done.status).toBe(200);
+    expect(detail(done).files.map((f) => f.path)).toContain('docs');
+  });
+
   it('refuses a draft without files', async () => {
     const t = await createUploadApp();
     const { client } = await userWithClient(t);
@@ -194,20 +230,6 @@ describe('POST /api/transfers/:id/finalize', () => {
     const draft = await transferWithFile(t, client, {
       body: { mode: 'email', recipients: ['anna@example.com', 'bob@example.com'], title: 'Docs' },
     });
-    // An aborted upload is cleaned up when the draft is finalized.
-    t.db.db
-      .insert(uploads)
-      .values({
-        id: randomUUID(),
-        ownerId: draft.ownerId,
-        transferId: draft.id,
-        fileName: 'broken',
-        totalSize: 1,
-        status: 'aborted',
-        lastActivityAt: 0,
-        expiresAt: 0,
-      })
-      .run();
     t.clock.advance(600);
 
     const res = await client.post(`/api/transfers/${draft.id}/finalize`);
