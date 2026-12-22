@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { StorageResponse } from '@easysend/shared';
 import { MAX_DELETION_ATTEMPTS, runCleanup } from '../src/jobs/cleanup.js';
 import { storageDeletions, transferFiles, transfers } from '../src/db/schema/index.js';
-import { reserveBytes, uploadFits } from '../src/storage/disk.js';
+import { reserveBytes, uploadFits, uploadRoom } from '../src/storage/disk.js';
 import { createStorageRegistry } from '../src/storage/registry.js';
 import { StorageObjectNotFoundError, type StorageDriver } from '../src/storage/types.js';
 import { deleteTransfer } from '../src/transfers/service.js';
@@ -244,14 +244,15 @@ describe('uploads and downloads on a non-local driver', () => {
     const usable = 50 * MB - reserve;
     expect(usable).toBeGreaterThan(0);
 
-    expect(await uploadFits(t.ctx, usable)).toBe(true); // 1x
-    expect(await uploadFits(t.ctx, usable + 1)).toBe(false);
+    const fits = async (size: number) => uploadFits(await uploadRoom(t.ctx), size);
+    expect(await fits(usable)).toBe(true); // 1x
+    expect(await fits(usable + 1)).toBe(false);
     expect(new Set(probes)).toEqual(new Set([t.config.tmpUploadDir]));
 
     probes.length = 0;
     t.ctx.settings.set('storage', { driver: 'local', s3: TEST_S3_CONFIG, source: 'panel' });
-    expect(await uploadFits(t.ctx, Math.floor(usable / 2))).toBe(true); // 2x
-    expect(await uploadFits(t.ctx, Math.floor(usable / 2) + 1)).toBe(false);
+    expect(await fits(Math.floor(usable / 2))).toBe(true); // 2x
+    expect(await fits(Math.floor(usable / 2) + 1)).toBe(false);
     expect(new Set(probes)).toEqual(new Set([t.config.storageDir]));
   });
 

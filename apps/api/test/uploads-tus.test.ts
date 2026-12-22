@@ -406,6 +406,34 @@ describe('tus limits', () => {
     expect((await tusCreate(t, client, { transferId: draft.id, size: MB })).status).toBe(201);
   });
 
+  it('counts the files of the same transfer still arriving in the space check', async () => {
+    const reserve = 10 * MB;
+    let free = reserve + 6 * MB;
+    const t = await createUploadApp({
+      deps: { diskSpace: () => Promise.resolve({ totalBytes: 100 * MB, freeBytes: free }) },
+    });
+    t.ctx.settings.set('general', { defaultLocale: 'it', diskReserveMb: 10, chunkSizeMb: 25 });
+    const { client } = await userWithClient(t);
+    const draft = await createDraft(client);
+
+    // Each one fits alone (4 MB of 6), not both: exactly one of two simultaneous creations passes.
+    const create = () => tusCreate(t, client, { transferId: draft.id, size: 2 * MB });
+    const results = await Promise.all([create(), create()]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 507]);
+
+    // Bytes already received are on disk: they are not counted a second time.
+    const location = String(results.find((r) => r.status === 201)!.headers.location);
+    expect((await tusPatch(t, client, location, 0, randomBytes(MB))).status).toBe(204);
+    free = reserve + 5 * MB; // 3 MB still to write for the first file
+    const over = await tusCreate(t, client, { transferId: draft.id, size: MB + 1 });
+    expect(errorCode(over)).toBe('INSUFFICIENT_DISK_SPACE');
+    expect((await tusCreate(t, client, { transferId: draft.id, size: MB })).status).toBe(201);
+
+    // Another transfer is not blocked by an unfinished one.
+    const other = await createDraft(client);
+    expect((await tusCreate(t, client, { transferId: other.id, size: 2 * MB })).status).toBe(201);
+  });
+
   it('limits the number of files per transfer with the general setting', async () => {
     const t = await createUploadApp();
     t.ctx.settings.set('general', {
