@@ -14,7 +14,7 @@ import { createFileUpload } from './tus-file';
 
 /**
  * Binds the runner to one upload request: the same sequencing as a normal transfer (draft, tus
- * one file at a time, wait for encryption, finalize) with the submission endpoints, and the
+ * a few files at a time, wait for encryption, finalize) with the submission endpoints, and the
  * `X-Submission-Token` header on status, finalize, cancel and every tus request.
  * `tokenRef` holds the submission token: it is set when the draft is created, or by the page when
  * a stored draft is resumed.

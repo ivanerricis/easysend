@@ -27,7 +27,7 @@ Documento di riferimento completo. Le regole di lavoro sono in `CLAUDE.md`, le f
 - Se una dipendenza nativa dà problemi su Alpine (musl), usa alternative pure JS o con binari precompilati e spiegami la scelta.
 
 ## 3. Trasferimento file
-- Upload con protocollo tus tramite `tus-js-client` nel browser: chunk da 25 MB di default (configurabile, mai oltre 50 MB per il limite di 100 MB per richiesta di Cloudflare free), ripresa dopo interruzione, refresh o cambio di rete. Barra di progresso con velocità e tempo stimato.
+- Upload con protocollo tus tramite `tus-js-client` nel browser: chunk da 25 MB di default (configurabile, mai oltre 50 MB per il limite di 100 MB per richiesta di Cloudflare free), ripresa dopo interruzione, refresh o cambio di rete. Fino a 3 file dello stesso trasferimento caricati in parallelo. Barra di progresso con velocità e tempo stimato.
 - Hook di tus:
   - onIncomingRequest: verifica sessione autenticata e CSRF.
   - onUploadCreate: valida i metadati con Zod, controlla quota utente e spazio disco, crea la riga in `uploads`.

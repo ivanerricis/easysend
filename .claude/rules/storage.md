@@ -28,7 +28,7 @@ paths:
 
 ## Spazio
 
-- Locale: `libero(STORAGE_DIR) − riserva ≥ 2 × dimensione` (file tus più copia cifrata). S3: `libero(TMP_UPLOAD_DIR) − riserva ≥ 1 × dimensione` (la copia cifrata esce dal server); sul bucket non si controlla nulla (`storage/disk.ts`, `uploadFits`). La pagina Spazio mostra la cartella che gli upload consumano davvero (`spaceProbeDir`).
+- Locale: `libero(STORAGE_DIR) − riserva ≥ 2 × dimensione` (file tus più copia cifrata). S3: `libero(TMP_UPLOAD_DIR) − riserva ≥ 1 × dimensione` (la copia cifrata esce dal server); sul bucket non si controlla nulla (`storage/disk.ts`, `uploadRoom` e `uploadFits`). Si aggiunge ciò che gli altri upload non finiti dello stesso trasferimento devono ancora scrivere; non quelli di altri trasferimenti, altrimenti le bozze abbandonate bloccherebbero spazio per 24 ore. La pagina Spazio mostra la cartella che gli upload consumano davvero (`spaceProbeDir`).
 
 ## Eliminazioni
 

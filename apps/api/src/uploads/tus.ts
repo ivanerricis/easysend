@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createWriteStream, mkdirSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -34,9 +35,10 @@ import {
   verifySubmissionToken,
 } from '../requests/service.js';
 import { createByteCounter } from '../storage/byte-counter.js';
-import { uploadFits } from '../storage/disk.js';
+import { uploadFits, uploadRoom, type UploadRoom } from '../storage/disk.js';
 import { maxFilesPerTransfer } from './limits.js';
 import { sanitizeFileName, sanitizeRelativeDir } from '../storage/filenames.js';
+import { tusFilePaths } from '../storage/paths.js';
 
 type TusRequest = Parameters<NonNullable<ServerOptions['onIncomingRequest']>>[0];
 type ResponseMapping = { status_code: number; body: string };
@@ -257,15 +259,35 @@ export function uploadsRouter(ctx: AppContext): Router {
     return parsed.data;
   }
 
+  /** Bytes on disk of the uploads of a transfer that are still being received, by upload id. */
+  async function receivedBytesOf(transferId: string): Promise<Map<string, number>> {
+    const rows = db
+      .select({ id: uploads.id })
+      .from(uploads)
+      .where(and(eq(uploads.transferId, transferId), eq(uploads.status, 'in_progress')))
+      .all();
+    const sizes = await Promise.all(
+      rows.map(async ({ id }): Promise<[string, number]> => {
+        try {
+          return [id, (await stat(tusFilePaths(config, id).data)).size];
+        } catch {
+          return [id, 0]; // Not created yet.
+        }
+      }),
+    );
+    return new Map(sizes);
+  }
+
   /**
-   * Checks the file limit and the quota and inserts the `uploads` row, synchronously in one
-   * transaction: two creations racing each other cannot both pass the checks.
+   * Checks the disk space, the file limit and the quota and inserts the `uploads` row,
+   * synchronously in one transaction: two creations racing each other cannot both pass the checks.
    */
   function registerUpload(
     scope: UploaderScope,
     uploadId: string,
     size: number,
     metadata: TusUploadMetadata,
+    space: { room: UploadRoom; received: Map<string, number> },
   ): void {
     const now = nowSeconds(ctx.clock);
     const userId = scope.userId;
@@ -277,7 +299,7 @@ export function uploadsRouter(ctx: AppContext): Router {
         .where(eq(transferFiles.transferId, metadata.transferId))
         .get()!.n;
       const pending = tx
-        .select({ n: count() })
+        .select({ id: uploads.id, status: uploads.status, totalSize: uploads.totalSize })
         .from(uploads)
         .where(
           and(
@@ -285,9 +307,19 @@ export function uploadsRouter(ctx: AppContext): Router {
             inArray(uploads.status, ACTIVE_UPLOAD_STATUSES),
           ),
         )
-        .get()!.n;
+        .all();
+      // Files of a transfer arrive in parallel: count what the others still have to write. Only
+      // this transfer, so that abandoned drafts do not hold space until they expire.
+      const unfinished = pending.map((upload) => ({
+        totalSize: upload.totalSize,
+        receivedBytes:
+          upload.status === 'processing' ? upload.totalSize : (space.received.get(upload.id) ?? 0),
+      }));
+      if (!uploadFits(space.room, size, unfinished)) {
+        throw new AppError('INSUFFICIENT_DISK_SPACE', 'Not enough free disk space');
+      }
       const maxFiles = maxFilesPerTransfer(ctx);
-      if (files + pending >= maxFiles) {
+      if (files + pending.length >= maxFiles) {
         throw new AppError('VALIDATION_ERROR', 'Too many files in this transfer', {
           limit: maxFiles,
         });
@@ -422,10 +454,10 @@ export function uploadsRouter(ctx: AppContext): Router {
       }
       uploadableDraft(db, scope, metadata.transferId);
 
-      if (!(await uploadFits(ctx, upload.size))) {
-        throw new AppError('INSUFFICIENT_DISK_SPACE', 'Not enough free disk space');
-      }
-      registerUpload(scope, upload.id, upload.size, metadata);
+      // Sizes first: bytes written in between then count twice, never zero times.
+      const received = await receivedBytesOf(metadata.transferId);
+      const room = await uploadRoom(ctx);
+      registerUpload(scope, upload.id, upload.size, metadata, { room, received });
       return {};
     },
 

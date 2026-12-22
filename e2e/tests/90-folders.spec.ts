@@ -72,7 +72,21 @@ test('a picked folder is grouped, system files are skipped, and it uploads', asy
   await page.getByLabel('Titolo').fill('Cartella E2E');
   await checkA11y(page, 'new-transfer-folder');
 
+  // The three files are sent together: hold every creation until all of them were requested.
+  let creations = 0;
+  let release!: () => void;
+  const allRequested = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/uploads', async (route) => {
+    creations += 1;
+    if (creations === sent.length) release();
+    await allRequested;
+    await route.continue();
+  });
   const url = await submitTransfer(page);
+  expect(creations).toBe(sent.length);
+  await page.unroute('**/api/uploads');
   remember('shareFolder', url);
   await checkA11y(page, 'folder-upload-success');
 

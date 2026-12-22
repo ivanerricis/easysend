@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
 import { makeTransferDetail } from './fixtures';
-import { TransferRunner, type RunnerDeps } from './runner';
+import { TransferRunner, UPLOAD_CONCURRENCY, type RunnerDeps } from './runner';
 import type { FileUploadHandle, FileUploadOptions } from './tus-file';
 import {
   initialSessionState,
@@ -39,7 +39,7 @@ function setup(overrides: Partial<RunnerDeps> = {}, autoFinish = true): Harness 
       });
       const handle: FileUploadHandle = {
         promise,
-        pause: vi.fn(),
+        pause: vi.fn(() => Promise.resolve()),
         resume: vi.fn(),
         cancel: vi.fn(() => Promise.resolve()),
       };
@@ -140,10 +140,11 @@ describe('TransferRunner', () => {
       {
         createUpload: vi.fn(() => ({
           promise: Promise.reject(error),
-          pause: vi.fn(),
+          pause: vi.fn(() => Promise.resolve()),
           resume: vi.fn(),
           cancel: vi.fn(() => Promise.resolve()),
         })),
+        concurrency: 1,
       },
       false,
     );
@@ -196,7 +197,7 @@ describe('TransferRunner', () => {
   });
 
   it('pauses between and during files and resumes', async () => {
-    const h = setup({}, false);
+    const h = setup({ concurrency: 1 }, false);
     const run = h.runner.run({
       create,
       chunkSize: 1,
@@ -235,6 +236,146 @@ describe('TransferRunner', () => {
     h.uploads[0]?.finish(); // let the pending run settle
     await run;
     expect(h.events.some((e) => e.type === 'error')).toBe(false);
+  });
+});
+
+describe('TransferRunner with parallel uploads', () => {
+  const items = (count: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const name = `f${i}.txt`;
+      return { name, size: 2, path: 'folder', file: makeFile(name, 2) };
+    });
+  const names = (h: Harness) => h.uploads.map((u) => u.options.file.name);
+  const stateOf = (h: Harness) => h.events.reduce(sessionReducer, initialSessionState);
+  const tick = () => new Promise((r) => setTimeout(r, 5));
+  const failing = (h: Harness, at: number, error: Error): void => {
+    const original = h.deps.createUpload;
+    let calls = 0;
+    h.deps.createUpload = (options) => {
+      const handle = original(options);
+      calls += 1;
+      return calls === at ? { ...handle, promise: Promise.reject(error) } : handle;
+    };
+  };
+  const noSpace = new ApiError({
+    status: 507,
+    code: 'INSUFFICIENT_DISK_SPACE',
+    message: 'disk full',
+  });
+
+  it('sends a few files at a time and starts the next one when any finishes', async () => {
+    const h = setup({}, false);
+    const run = h.runner.run({ create, chunkSize: 1, files: items(UPLOAD_CONCURRENCY + 2) });
+    await vi.waitFor(() => expect(h.uploads).toHaveLength(UPLOAD_CONCURRENCY));
+    await tick();
+    expect(h.uploads).toHaveLength(UPLOAD_CONCURRENCY);
+
+    h.uploads[1]?.finish(); // not the first: completion order is free
+    await vi.waitFor(() => expect(h.uploads).toHaveLength(UPLOAD_CONCURRENCY + 1));
+    expect(stateOf(h).files.map((f) => f.status)).toEqual([
+      'uploading',
+      'uploaded',
+      'uploading',
+      'uploading',
+      'queued',
+    ]);
+    h.uploads[0]?.finish();
+    await vi.waitFor(() => expect(h.uploads).toHaveLength(UPLOAD_CONCURRENCY + 2));
+    expect(h.deps.finalizeTransfer).not.toHaveBeenCalled();
+    for (const upload of h.uploads) upload.finish();
+    await run;
+    expect(names(h)).toEqual(['f0.txt', 'f1.txt', 'f2.txt', 'f3.txt', 'f4.txt']);
+    expect(stateOf(h).phase).toBe('done');
+  });
+
+  it('pauses, resumes and cancels every upload in flight', async () => {
+    const h = setup({}, false);
+    const run = h.runner.run({ create, chunkSize: 1, files: items(3) });
+    await vi.waitFor(() => expect(h.uploads).toHaveLength(3));
+    h.runner.pause();
+    h.runner.resume();
+    await h.runner.cancel();
+    for (const { handle } of h.uploads) {
+      expect(handle.pause).toHaveBeenCalledTimes(1);
+      expect(handle.resume).toHaveBeenCalledTimes(1);
+      expect(handle.cancel).toHaveBeenCalledTimes(1);
+    }
+    expect(h.deps.deleteTransfer).toHaveBeenCalledWith('draft1');
+    for (const upload of h.uploads) upload.finish();
+    await run;
+  });
+
+  it('stops the other uploads, without deleting them, before reporting a failure', async () => {
+    const quota = new ApiError({ status: 413, code: 'QUOTA_EXCEEDED', message: 'no space' });
+    const h = setup({}, false);
+    failing(h, 2, quota);
+    await h.runner.run({ create, chunkSize: 1, files: items(5) });
+    expect(h.uploads).toHaveLength(3); // the queue stops
+    expect(h.uploads[0]?.handle.pause).toHaveBeenCalled();
+    expect(h.uploads[2]?.handle.pause).toHaveBeenCalled();
+    expect(h.uploads[0]?.handle.cancel).not.toHaveBeenCalled();
+    const state = stateOf(h);
+    expect(state.phase).toBe('error');
+    expect(state.files.map((f) => f.status)).toEqual([
+      'queued',
+      'error',
+      'queued',
+      'queued',
+      'queued',
+    ]);
+    const seen = h.events.length;
+    h.uploads[0]?.options.onProgress(1, 2);
+    expect(h.events).toHaveLength(seen); // late events are ignored
+  });
+
+  it('keeps a file that completes while the others are being stopped', async () => {
+    const quota = new ApiError({ status: 413, code: 'QUOTA_EXCEEDED', message: 'no space' });
+    const h = setup({}, false);
+    failing(h, 2, quota);
+    const createUpload = h.deps.createUpload;
+    h.deps.createUpload = (options) => {
+      const handle = createUpload(options);
+      if (options.file.name !== 'f0.txt') return handle;
+      const upload = h.uploads[0];
+      return {
+        ...handle,
+        pause: async () => {
+          upload?.finish();
+          await tick();
+        },
+      };
+    };
+    await h.runner.run({ create, chunkSize: 1, files: items(3) });
+    expect(stateOf(h).files.map((f) => f.status)).toEqual(['uploaded', 'error', 'queued']);
+  });
+
+  it('goes on with fewer uploads when the files do not fit on the disk together', async () => {
+    const h = setup({}, false);
+    failing(h, 2, noSpace);
+    const run = h.runner.run({ create, chunkSize: 1, files: items(2) });
+    await vi.waitFor(() => expect(stateOf(h).files[1]?.status).toBe('queued'));
+    await tick();
+    expect(h.uploads).toHaveLength(2);
+    h.uploads[0]?.finish();
+    await vi.waitFor(() => expect(h.uploads).toHaveLength(3));
+    expect(names(h)[2]).toBe('f1.txt');
+    h.uploads[2]?.finish();
+    await run;
+    expect(stateOf(h).phase).toBe('done');
+  });
+
+  it('reports a full disk when a file does not fit on its own either', async () => {
+    const h = setup();
+    h.deps.createUpload = vi.fn(() => ({
+      promise: Promise.reject(noSpace),
+      pause: () => Promise.resolve(),
+      resume: vi.fn(),
+      cancel: () => Promise.resolve(),
+    }));
+    await h.runner.run({ create, chunkSize: 1, files: items(1) });
+    expect(h.deps.createUpload).toHaveBeenCalledTimes(2); // retried once the server is idle
+    expect(stateOf(h).files[0]?.status).toBe('error');
+    expect(stateOf(h).error).toBe(noSpace);
   });
 });
 

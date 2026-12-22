@@ -22,21 +22,48 @@ export function reserveBytes(ctx: Pick<AppContext, 'settings' | 'config'>): numb
   return megabytes * BYTES_PER_MB;
 }
 
+/** Disk space that uploads may use, and how many copies of each file need it. */
+export interface UploadRoom {
+  /** Free space minus the reserve. */
+  availableBytes: number;
+  copies: 1 | 2;
+}
+
 /**
- * Whether an upload of `size` plaintext bytes fits. With the local driver the encrypted copy is
- * written next to the tus file, so both must fit: `free(STORAGE_DIR) - reserve >= 2 x size`. With
- * any other driver the ciphertext leaves the server and only the tus file stays on disk:
- * `free(TMP_UPLOAD_DIR) - reserve >= 1 x size`.
+ * Room for new uploads. With the local driver the encrypted copy is written next to the tus file,
+ * so 2 copies must fit in `STORAGE_DIR`. With any other driver the ciphertext leaves the server
+ * and only the tus file stays on disk: 1 copy in `TMP_UPLOAD_DIR`.
  */
-export async function uploadFits(
+export async function uploadRoom(
   ctx: Pick<AppContext, 'settings' | 'config' | 'storage' | 'diskSpace'>,
-  size: number,
-): Promise<boolean> {
+): Promise<UploadRoom> {
   const driver = ctx.storage.current();
   const capacity = driver.kind === 'local' ? await driver.capacity() : null;
-  if (capacity) return capacity.freeBytes - reserveBytes(ctx) >= 2 * size;
+  if (capacity) return { availableBytes: capacity.freeBytes - reserveBytes(ctx), copies: 2 };
   const { freeBytes } = await ctx.diskSpace(ctx.config.tmpUploadDir);
-  return freeBytes - reserveBytes(ctx) >= size;
+  return { availableBytes: freeBytes - reserveBytes(ctx), copies: 1 };
+}
+
+/** An unfinished upload and the bytes of it already on disk. */
+export interface PendingUpload {
+  totalSize: number;
+  receivedBytes: number;
+}
+
+/**
+ * Whether an upload of `size` plaintext bytes fits next to the `pending` ones, which still have
+ * to write the rest of their copies.
+ */
+export function uploadFits(
+  room: UploadRoom,
+  size: number,
+  pending: readonly PendingUpload[] = [],
+): boolean {
+  const outstanding = pending.reduce(
+    (sum, upload) => sum + Math.max(0, room.copies * upload.totalSize - upload.receivedBytes),
+    0,
+  );
+  return room.availableBytes >= room.copies * size + outstanding;
 }
 
 /** Directory whose free space the admin storage page shows: the one uploads actually consume. */

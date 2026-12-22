@@ -2397,7 +2397,7 @@ Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_IN
 - Only the owner of the draft transfer can create or continue an upload; uploads of other users answer 404.
 - A transfer accepts at most `limits.maxFilesPerTransfer` files (see `GET /api/config`): creating more answers 400 `VALIDATION_ERROR` with `details.limit`.
 - Hook errors are returned in the standard error shape (`{ error: { code, message, requestId, details? } }`), not as plain text.
-- Space check at creation: the free space minus the reserve must be at least twice the file size (encryption needs temporary room), otherwise 507 `INSUFFICIENT_DISK_SPACE`; the user quota is checked against `Upload-Length`, otherwise 413 `QUOTA_EXCEEDED`.
+- Space check at creation: the free space minus the reserve must be at least twice the file size (encryption needs temporary room), plus what the other unfinished uploads of the same transfer still have to write, otherwise 507 `INSUFFICIENT_DISK_SPACE`; the user quota is checked against `Upload-Length`, otherwise 413 `QUOTA_EXCEEDED`.
 
 **Upload-Metadata** (decoded; protocol `Tus-Resumable: 1.0.0`, base path `/api/uploads`)
 

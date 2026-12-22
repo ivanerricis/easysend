@@ -312,6 +312,26 @@ describe('NewTransferPage interrupted upload', () => {
     expect(loadDraft()).toBeNull();
   });
 
+  it('does not ask again for a file the server is still encrypting', async () => {
+    saveDraft(draft);
+    await renderPage({
+      'GET /api/transfers/draft1': {
+        ...serverDraft,
+        uploads: [
+          {
+            id: 'u1',
+            fileName: 'photo.jpg',
+            path: '',
+            totalSize: 11,
+            status: 'processing',
+            expiresAt: 4_100_000_000,
+          },
+        ],
+      },
+    });
+    expect(await screen.findAllByText('— already uploaded')).toHaveLength(2);
+  });
+
   it('discards the draft after confirmation', async () => {
     saveDraft(draft);
     const { api } = await renderPage({
