@@ -14,7 +14,7 @@ paths:
 
 ## Immagini e produzione
 
-- nginx `nginx:1.30.6-alpine3.24-slim`, non-root, porta 8080, `proxy_pass` con variabile e `resolver 127.0.0.11`. Health `/health` → `/api/health`; healthcheck del web su una location statica. Su `/api/*` nasconde gli header di helmet che imposta già; COOP e CORP `same-origin`. `log_format` senza IP, referer, user agent, token mascherati.
+- nginx `nginx:1.30.7-alpine3.24-slim`, non-root, porta 8080, `proxy_pass` con variabile e `resolver 127.0.0.11`. Health `/health` → `/api/health`; healthcheck del web su una location statica. Su `/api/*` nasconde gli header di helmet che imposta già; COOP e CORP `same-origin`. `log_format` senza IP, referer, user agent, token mascherati.
 - cloudflared: immagine wrapper (alpine + binario statico + `entrypoint.sh` che attende il token), pubblicata come `easysend-cloudflared`.
 - API: bundle tsdown, esterne solo `better-sqlite3`, `sharp`, `@node-rs/argon2` (una nuova nativa va in `NATIVE`); licenze in `dist/THIRD-PARTY-LICENSES.txt`; binario node senza simboli, solo prebuild musl, niente sourcemap.
 - Produzione: porta web solo su 127.0.0.1; `.env.example` imposta `COMPOSE_FILE=docker-compose.yml` (mai l'override di build). Limiti: api 768m (`--max-old-space-size=384`), web 128m, cloudflared 128m; Mailpit locale 128m. Log json-file 3×10 MB.
