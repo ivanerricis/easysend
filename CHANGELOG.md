@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/ivanerricis/easysend/compare/v0.6.0...v0.6.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **api:** never delete stored files that are in use or belong to another instance ([#89](https://github.com/ivanerricis/easysend/issues/89)) ([e56383d](https://github.com/ivanerricis/easysend/commit/e56383df1826733b24de919a2fae1f577d42adfa))
+* **deploy:** keep the database when a deploy fails early and make restores work ([#92](https://github.com/ivanerricis/easysend/issues/92)) ([04990c2](https://github.com/ivanerricis/easysend/commit/04990c292b1c75cf86b699147eafbf8ca491fa8a))
+* keep uploads and their confirmation reliable when S3, email or navigation get in the way ([#94](https://github.com/ivanerricis/easysend/issues/94)) ([3578455](https://github.com/ivanerricis/easysend/commit/35784554256262d4918f32bcf9b0093d87f44c4c))
+
 ## [0.6.0](https://github.com/ivanerricis/easysend/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 
