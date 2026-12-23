@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests for the one-click update scripts (update-runner.sh, update-service.sh, status helpers).
+# Tests for the deploy and one-click update scripts (deploy.sh failures, update-runner.sh,
+# update-service.sh, status and file helpers).
 # Pure bash, no dependencies: bash scripts/tests/run.sh
 # The runner is pointed at a stub instead of deploy.sh through EASYSEND_DEPLOY_CMD; FAKE_RC is the
 # stub's exit code and FAKE_STEPS the update_step calls it makes.
@@ -285,6 +286,89 @@ printf 'volumes:\n  - easysend-data:/data\n' >"$TMP/old-compose.yml"
 printf 'volumes:\n  - ${DATA_PATH:-easysend-data}:/data\n' >"$TMP/new-compose.yml"
 if (source "$E/scripts/lib/common.sh"; compose_supports_data_path "$TMP/old-compose.yml"); then fail "old compose detected as supporting DATA_PATH"; else pass "old compose lacks DATA_PATH support"; fi
 if (source "$E/scripts/lib/common.sh"; compose_supports_data_path "$TMP/new-compose.yml"); then pass "new compose supports DATA_PATH"; else fail "new compose not detected"; fi
+
+# A deploy that fails must undo only what it did. The stub keeps the api container id and what ran.
+echo "deploy failures"
+mkdir -p "$TMP/dbin"
+cat >"$TMP/dbin/docker" <<'DOCKER'
+#!/usr/bin/env bash
+echo "$*" >>"$FAKE_DOCKER/calls"
+case "$*" in
+  *" pull "*) exit "${FAKE_PULL:-0}" ;;
+  *" up -d"*)
+    n="$(cat "$FAKE_DOCKER/ups" 2>/dev/null || echo 0)"
+    echo $((n + 1)) >"$FAKE_DOCKER/ups"
+    if ((n == 0)); then # the new version; later calls are the rollback
+      [[ -z "${FAKE_NEW_API:-}" ]] || echo "$FAKE_NEW_API" >"$FAKE_DOCKER/api"
+      exit 1
+    fi
+    ;;
+  *" ps "*) cat "$FAKE_DOCKER/api" ;;
+  "inspect "*) echo "${FAKE_STARTED:-2026-01-01T00:00:00Z}" ;;
+  *backup-db.js*) echo manual-20260101T000000.sqlite ;;
+  *" exec "*wget*) echo '{"status":"ok","db":"ok","version":"0.1.0"}' ;;
+esac
+exit 0
+DOCKER
+cp "$TMP/bin/curl" "$TMP/dbin/curl"
+chmod +x "$TMP/dbin/docker"
+export FAKE_DOCKER="$TMP/fake-docker"
+deploy_case() { # runs a 0.1.0 -> 0.2.0 deploy; the FAKE_* variables choose the failure
+  reset
+  cp "$SRC/deploy.sh" "$E/scripts/"
+  echo "services: {}" >"$E/docker-compose.yml"
+  rm -rf "$FAKE_DOCKER"
+  mkdir -p "$FAKE_DOCKER"
+  echo old-api >"$FAKE_DOCKER/api"
+  RC=0
+  PATH="$TMP/dbin:$PATH" EASYSEND_DIR="$E" EASYSEND_SKIP_DOWNLOADS=1 bash "$E/scripts/deploy.sh" 0.2.0 --yes >"$TMP/deploy.out" 2>&1 || RC=$?
+}
+called() { if grep -q -- "$1" "$FAKE_DOCKER/calls"; then echo yes; else echo no; fi; }
+
+FAKE_PULL=1 deploy_case
+check "failed pull: exit 30" 30 "$RC"
+check "failed pull: .env back to the running version" "APP_VERSION=0.1.0" "$(cat "$E/.env")"
+check "failed pull: database not restored" no "$(called restore-db)"
+check "failed pull: api not stopped" no "$(called 'stop api')"
+check "failed pull: containers not recreated" no "$(called ' up -d')"
+
+FAKE_NEW_API=new-api deploy_case
+check "new api ran and failed: exit 30" 30 "$RC"
+check "new api ran and failed: database restored" yes "$(called 'restore-db.js manual-20260101T000000.sqlite')"
+check "new api ran and failed: .env restored" "APP_VERSION=0.1.0" "$(cat "$E/.env")"
+
+deploy_case
+check "api never replaced: exit 30" 30 "$RC"
+check "api never replaced: database not restored" no "$(called restore-db)"
+
+FAKE_NEW_API=new-api FAKE_STARTED=0001-01-01T00:00:00Z deploy_case
+check "new api created but never started: database not restored" no "$(called restore-db)"
+
+echo "full disk"
+for tool in sed cp; do
+  reset
+  printf 'APP_VERSION=0.1.0\nAPP_SECRET_KEY=keep\n' >"$E/.env"
+  rc=0
+  # Called in an `if`, where `set -e` is off, like deploy.sh does; the tool writes a bit and fails.
+  bash -c '
+    set -Eeuo pipefail
+    source "$1/scripts/lib/common.sh"
+    EASYSEND_DIR="$1"
+    eval "$2() { printf trunc; return 1; }"
+    if set_env_var APP_VERSION 0.2.0; then exit 0; else exit 9; fi' _ "$E" "$tool" >/dev/null 2>&1 || rc=$?
+  check "set_env_var reports a failing $tool" 9 "$rc"
+  check "set_env_var with a failing $tool keeps .env" "APP_VERSION=0.1.0 APP_SECRET_KEY=keep" "$(tr '\n' ' ' <"$E/.env" | sed 's/ $//')"
+  check "set_env_var with a failing $tool leaves no temp file" "" "$(find "$E" -maxdepth 1 -name '.env.*')"
+done
+echo original >"$E/dst"
+echo new >"$E/src"
+rc=0
+bash -c '
+  source "$1/scripts/lib/common.sh"
+  cp() { printf trunc >"$2"; return 1; }
+  if install_file "$1/src" "$1/dst" 644; then exit 0; else exit 9; fi' _ "$E" >/dev/null 2>&1 || rc=$?
+check "install_file reports a failing cp" 9 "$rc"
+check "install_file with a failing cp keeps the file" original "$(cat "$E/dst")"
 
 echo
 echo "passed: $PASS  failed: $FAIL  skipped: $SKIP"

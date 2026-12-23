@@ -36,7 +36,7 @@ Restore on a clean or broken installation (same or newer version). The same step
 ```sh
 # 1. recreate the install directory with .env, docker-compose.yml and scripts/ from the release
 mkdir /opt/easysend && cd /opt/easysend
-tar xzf <archive> .env docker-compose.yml
+tar xzf <archive> ./.env ./docker-compose.yml
 chmod 600 .env
 #    (download scripts/ from the release as in the Installation page)
 
@@ -44,11 +44,11 @@ chmod 600 .env
 #    (with DATA_PATH: create the folder first, owned by uid/gid 1000)
 docker compose create
 
-# 3. copy the data into the volume (<project> is the Compose project name,
+# 3. copy the data into the volume and give it to the api user, uid 1000 (<project> is the Compose project name,
 #    by default the install directory name: see `docker volume ls`;
 #    with DATA_PATH use that folder instead of <project>_easysend-data)
 docker run --rm -i -v <project>_easysend-data:/data alpine:3.24.2 \
-  sh -c 'tar xzf - -C /tmp data && cp -a /tmp/data/. /data/' < <archive>
+  sh -c 'tar xzf - -C /tmp ./data && cp -a /tmp/data/. /data/ && chown -R 1000:1000 /data' < <archive>
 
 # 4. restore the database (file name from: tar tzf <archive> | grep sqlite)
 docker compose run --rm --no-deps api node dist/cli/restore-db.js manual-<timestamp>.sqlite

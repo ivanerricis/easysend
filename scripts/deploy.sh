@@ -25,8 +25,10 @@ What it does:
      ones of the release tag: they are downloaded, validated (`bash -n`), the current copies are
      saved in .deploy/previous-scripts/ and replaced atomically. A failure here only prints a
      warning with the manual command: it never fails or rolls back the deploy.
-If anything fails after the switch, the previous version, compose file and database are
-restored automatically and the script exits with an error.
+If anything fails after the switch, the previous version and compose file are restored
+automatically and the script exits with an error. The database is restored too, but only if the new
+api was started (it may have migrated it): when the images cannot be pulled, for example, the
+running stack is never touched and no data is lost.
 
 Options:
   --force   redeploy even if VERSION is already the current one
@@ -116,7 +118,11 @@ update_scripts() {
     fi
   done
   snapshot_scripts "$DEPLOY_DIR/previous-scripts" || { rm -rf "$tmp"; return 1; }
-  install_scripts_from "$tmp" || { rm -rf "$tmp"; return 1; }
+  if ! install_scripts_from "$tmp"; then
+    install_scripts_from "$DEPLOY_DIR/previous-scripts" || true
+    rm -rf "$tmp"
+    return 1
+  fi
   rm -rf "$tmp"
   ok "Scripts updated to the ones of v$version (previous copies in .deploy/previous-scripts/)."
 }
@@ -138,6 +144,20 @@ maybe_update_scripts() {
   return 0
 }
 
+# Set by switch_to: how far a failed deploy went (auto_rollback undoes only that much).
+STACK_TOUCHED=0  # `up` was attempted: containers may have changed
+API_BEFORE=''    # id of the api container before `up`
+
+# True unless it is certain that the new api never ran: same container as before `up`, none at
+# all, or one created but never started. When in doubt the database counts as touched.
+new_api_ran() {
+  local id started
+  id="$(dc ps -a -q api 2>/dev/null)" || return 0
+  [[ -n "$id" && "$id" != "$API_BEFORE" ]] || return 1
+  started="$(docker inspect -f '{{.State.StartedAt}}' "$id" 2>/dev/null)" || return 0
+  [[ "$started" != 0001-01-01* ]]
+}
+
 # Brings the stack to PREVIOUS after a failed deploy. Arguments: version, saved compose, db backup name.
 auto_rollback() {
   local prev="$1" prev_compose="$2" backup="$3"
@@ -151,10 +171,18 @@ auto_rollback() {
     err "Cannot roll back: v$prev ignores DATA_PATH and would start on an empty volume. The data is untouched in $(data_path)."
     return 1
   fi
-  [[ -f "$prev_compose" ]] && cp -f "$prev_compose" "$EASYSEND_DIR/docker-compose.yml"
-  set_env_var APP_VERSION "$prev"
-  dc stop api || true
-  if [[ -n "$backup" ]]; then
+  if [[ -f "$prev_compose" ]]; then
+    install_file "$prev_compose" "$EASYSEND_DIR/docker-compose.yml" 644 || return 1
+  fi
+  set_env_var APP_VERSION "$prev" || return 1
+  if ((!STACK_TOUCHED)); then
+    ok "The running stack was not touched: still on $prev, database unchanged."
+    return 0
+  fi
+  if ! new_api_ran; then
+    log "The new api never started: the database is kept as it is."
+  elif [[ -n "$backup" ]]; then
+    dc stop api || true
     log "Restoring database backup $backup..."
     dc run --rm --no-deps -T api node dist/cli/restore-db.js "$backup" ||
       { err "Database restore failed: restore $backup manually (see https://ivanerricis.github.io/easysend/guide/backup)."; return 1; }
@@ -169,9 +197,11 @@ switch_to() {
   local version="$1"
   update_step pull
   log "Pulling images for $version..."
-  set_env_var APP_VERSION "$version"
+  set_env_var APP_VERSION "$version" || return 1
   dc pull --quiet || return 1
   update_step restart
+  API_BEFORE="$(dc ps -a -q api 2>/dev/null || true)"
+  STACK_TOUCHED=1
   mkdir -p "$EASYSEND_DIR/updates" # so Docker never creates the bind mount source as root
   log "Starting the stack (waiting up to ${DEPLOY_WAIT_TIMEOUT:-180}s for healthy containers)..."
   dc up -d --wait --wait-timeout "${DEPLOY_WAIT_TIMEOUT:-180}" --remove-orphans || return 1
@@ -269,7 +299,7 @@ main() {
   history_add "deploy ${current:-none} -> $version FAILED backup=${backup:-none}"
   if auto_rollback "$previous_for_rollback" "$DEPLOY_DIR/compose-before.yml" "$backup"; then
     history_add "auto-rollback to $previous_for_rollback ok"
-    die_code "$EXIT_ROLLED_BACK" "Version $version did not start; the stack is back on $previous_for_rollback with its database."
+    die_code "$EXIT_ROLLED_BACK" "Version $version did not start; the stack is on $previous_for_rollback."
   fi
   history_add "auto-rollback to ${previous_for_rollback:-none} FAILED"
   die_code "$EXIT_ROLLBACK_FAILED" "Deploy failed and the automatic rollback did not complete. Check 'docker compose ps' and 'docker compose logs'."
