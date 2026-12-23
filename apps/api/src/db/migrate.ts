@@ -64,18 +64,23 @@ export function backupTimestamp(date: Date = new Date()): string {
   return date.toISOString().replace(/[-:]/g, '').replace(/\..+$/, '');
 }
 
-/** Deletes all but the newest `keep` files of `backupDir` whose name matches `pattern`. */
+/**
+ * Deletes all but the newest `keep` files of `backupDir` whose name matches `pattern`. `inUse` is a
+ * file that must survive whatever its age (the backup being restored).
+ */
 export function pruneBackups(
   backupDir: string,
   logger: Logger | undefined,
   pattern: RegExp = BACKUP_FILE,
   keep: number = BACKUPS_TO_KEEP,
+  inUse?: string,
 ): void {
   const files = readdirSync(backupDir)
     .filter((name) => pattern.test(name))
     .map((name) => ({ name, mtime: statSync(path.join(backupDir, name)).mtimeMs }))
     .sort((a, b) => b.mtime - a.mtime || b.name.localeCompare(a.name));
   for (const old of files.slice(keep)) {
+    if (old.name === inUse) continue;
     unlinkSync(path.join(backupDir, old.name));
     logger?.info({ file: old.name }, 'removed old database backup');
   }

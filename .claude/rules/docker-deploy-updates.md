@@ -25,6 +25,9 @@ paths:
 ## Deploy
 
 - Manuale: `deploy.sh`, `rollback.sh`, `backup.sh`, `uninstall.sh` (bash, `scripts/lib/common.sh`), stato in `.deploy/`, immagini `${IMAGE_PREFIX:-ghcr.io/ivanerricis/easysend}-<servizio>:${APP_VERSION}`; salute con `docker compose exec web wget /health`. Provati in simulazione (registry locale e container Debian 12). `deploy.sh` aggiorna anche gli script dell'LXC (copia precedente in `.deploy/`).
+- Rollback automatico proporzionato: se `docker compose up` non è stato tentato (pull fallito, `.env` non scrivibile) si ripristinano solo compose e `.env`, senza toccare i container; il database torna al backup solo se la nuova API è partita (`new_api_ran`), altrimenti si perderebbero i dati scritti nel frattempo. L'uscita resta 30.
+- Nelle funzioni chiamate dentro `if`/`||` `set -e` non vale: ogni passo che scrive un file va controllato e lascia intatto l'originale (`set_env_var`, `install_file`).
+- L'archivio di `backup.sh` ha i nomi con prefisso `./` (`tar xzf <archivio> ./.env`) e dopo la copia nel volume serve `chown -R 1000:1000 /data`.
 
 ## Aggiornamento con un clic (fase 7)
 

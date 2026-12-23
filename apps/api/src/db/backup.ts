@@ -97,7 +97,7 @@ export async function restoreBackup(
     } finally {
       current.close();
     }
-    pruneBackups(backupDir, logger);
+    pruneBackups(backupDir, logger, undefined, undefined, name);
   }
 
   const temp = `${dbPath}.restore-${process.pid}.tmp`;

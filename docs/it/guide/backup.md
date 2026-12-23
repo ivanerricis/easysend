@@ -40,17 +40,17 @@ Ripristino su un'installazione pulita o rotta (stessa versione o più recente). 
 ```sh
 # 1. ricrea la cartella di installazione con .env, docker-compose.yml e scripts/ della release
 mkdir /opt/easysend && cd /opt/easysend
-tar xzf <archivio> .env docker-compose.yml
+tar xzf <archivio> ./.env ./docker-compose.yml
 chmod 600 .env
 #    (scarica scripts/ dalla release come nella pagina Installazione)
 
 # 2. crea i volumi vuoti
 docker compose create
 
-# 3. copia i dati nel volume (<progetto> è il nome del progetto Compose,
+# 3. copia i dati nel volume e assegnali all'utente dell'api, uid 1000 (<progetto> è il nome del progetto Compose,
 #    di solito il nome della cartella di installazione: vedi `docker volume ls`)
 docker run --rm -i -v <progetto>_easysend-data:/data alpine:3.24.2 \
-  sh -c 'tar xzf - -C /tmp data && cp -a /tmp/data/. /data/' < <archivio>
+  sh -c 'tar xzf - -C /tmp ./data && cp -a /tmp/data/. /data/ && chown -R 1000:1000 /data' < <archivio>
 
 # 4. ripristina il database (nome del file con: tar tzf <archivio> | grep sqlite)
 docker compose run --rm --no-deps api node dist/cli/restore-db.js manual-<timestamp>.sqlite

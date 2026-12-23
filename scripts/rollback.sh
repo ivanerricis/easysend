@@ -71,8 +71,11 @@ main() {
     die "Cannot roll back to $previous: that release ignores DATA_PATH and would start on an empty volume. Your data is untouched in $(data_path)."
   fi
   cp -f "$EASYSEND_DIR/docker-compose.yml" "$DEPLOY_DIR/compose-before.yml"
-  cp -f "$DEPLOY_DIR/previous-compose.yml" "$EASYSEND_DIR/docker-compose.yml"
-  set_env_var APP_VERSION "$previous"
+  install_file "$DEPLOY_DIR/previous-compose.yml" "$EASYSEND_DIR/docker-compose.yml" 644 || die "Nothing was changed."
+  if ! set_env_var APP_VERSION "$previous"; then
+    install_file "$DEPLOY_DIR/compose-before.yml" "$EASYSEND_DIR/docker-compose.yml" 644 || true
+    die "Rollback aborted before touching the running stack."
+  fi
 
   log "Stopping the api..."
   dc stop api

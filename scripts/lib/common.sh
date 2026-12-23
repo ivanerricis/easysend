@@ -122,16 +122,24 @@ get_env_var() {
 }
 
 # set_env_var KEY VALUE: atomic rewrite (temp file + mv), keeps permissions and the other lines.
+# Every step is checked explicitly: callers may run it where `set -e` is off, and a full disk must
+# leave the old .env in place instead of a truncated one. Returns 1 on failure.
 set_env_var() {
   local key="$1" value="$2" tmp
-  tmp="$(mktemp "$EASYSEND_DIR/.env.XXXXXX")"
-  cp -p "$EASYSEND_DIR/.env" "$tmp"
-  if grep -q "^$key=" "$EASYSEND_DIR/.env"; then
-    sed "s|^$key=.*|$key=$value|" "$EASYSEND_DIR/.env" >"$tmp"
-  else
-    { cat "$EASYSEND_DIR/.env"; printf '%s=%s\n' "$key" "$value"; } >"$tmp"
+  tmp="$(mktemp "$EASYSEND_DIR/.env.XXXXXX")" || { err "Could not update .env (disk full?)."; return 1; }
+  if ! {
+    cp -p "$EASYSEND_DIR/.env" "$tmp" &&
+      if grep -q "^$key=" "$EASYSEND_DIR/.env"; then
+        sed "s|^$key=.*|$key=$value|" "$EASYSEND_DIR/.env" >"$tmp"
+      else
+        cat "$EASYSEND_DIR/.env" >"$tmp" && printf '%s=%s\n' "$key" "$value" >>"$tmp"
+      fi &&
+      mv "$tmp" "$EASYSEND_DIR/.env"
+  }; then
+    rm -f "$tmp"
+    err "Could not update .env (disk full?): the file was left as it was."
+    return 1
   fi
-  mv "$tmp" "$EASYSEND_DIR/.env"
 }
 
 # --- State (.deploy/) ------------------------------------------------------------
@@ -271,14 +279,17 @@ downloads_skipped() {
 }
 
 # install_file SRC DST MODE: copies next to DST then renames over it. A bash process that is
-# still reading the old file keeps its old inode, so replacing a running script is safe.
+# still reading the old file keeps its old inode, so replacing a running script is safe. On failure
+# (e.g. disk full) DST is left as it was and 1 is returned, also where `set -e` is off.
 install_file() {
   local src="$1" dst="$2" mode="$3" tmp
-  mkdir -p "$(dirname "$dst")"
-  tmp="$(mktemp "$dst.XXXXXX")"
-  cp "$src" "$tmp"
-  chmod "$mode" "$tmp"
-  mv -f "$tmp" "$dst"
+  mkdir -p "$(dirname "$dst")" || return 1
+  tmp="$(mktemp "$dst.XXXXXX")" || return 1
+  if ! { cp "$src" "$tmp" && chmod "$mode" "$tmp" && mv -f "$tmp" "$dst"; }; then
+    rm -f "$tmp"
+    err "Could not write $dst (disk full?): the file was left as it was."
+    return 1
+  fi
 }
 
 # script_mode FILE: 755 for the executables, 644 for the library.
@@ -289,8 +300,8 @@ snapshot_scripts() {
   local dir="$1" f
   rm -rf "$dir"
   for f in "${SCRIPT_FILES[@]}"; do
-    mkdir -p "$dir/$(dirname "$f")"
-    cp -p "$EASYSEND_DIR/$f" "$dir/$f"
+    mkdir -p "$dir/$(dirname "$f")" || return 1
+    cp -p "$EASYSEND_DIR/$f" "$dir/$f" || return 1
   done
 }
 
@@ -299,7 +310,7 @@ install_scripts_from() {
   local dir="$1" f
   for f in "${SCRIPT_FILES[@]}"; do
     [[ -f "$dir/$f" ]] || continue
-    install_file "$dir/$f" "$EASYSEND_DIR/$f" "$(script_mode "$f")"
+    install_file "$dir/$f" "$EASYSEND_DIR/$f" "$(script_mode "$f")" || return 1
   done
 }
 
