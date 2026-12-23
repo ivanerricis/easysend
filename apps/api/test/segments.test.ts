@@ -266,6 +266,20 @@ describe('segmented encryption', () => {
     }
   });
 
+  it('fails instead of hanging when the driver gives up before reading', async () => {
+    // Bigger than the stream buffers, so that reading stops while nobody consumes the output.
+    const size = 40 * S;
+    const driver = {
+      ...createFakeStorage(),
+      put: () => Promise.reject(new Error('bucket down')),
+    };
+    const source = Readable.from(Array.from({ length: 40 }, () => Buffer.alloc(S)));
+    await expect(
+      encryptToDriver({ source, driver, name: randomUUID(), size, fileKey: FILE_KEY }),
+    ).rejects.toThrow('bucket down');
+    expect(source.destroyed).toBe(true);
+  }, 5000);
+
   it('refuses to overwrite an existing object', async () => {
     const dir = makeTempDir();
     const driver = localDriverAt(dir);

@@ -13,7 +13,13 @@ const defaultDeps: RunnerDeps<CreateTransferInput> = {
   createUpload: createFileUpload,
 };
 
-const ACTIVE_PHASES = new Set(['creating', 'uploading', 'paused', 'processing', 'finalizing']);
+export const ACTIVE_PHASES: ReadonlySet<string> = new Set([
+  'creating',
+  'uploading',
+  'paused',
+  'processing',
+  'finalizing',
+]);
 
 interface Options<C> {
   /** Receives every runner event (the page persists the draft on `transfer`). */
@@ -38,6 +44,9 @@ export function useUploadSession<C = CreateTransferInput>(options: Options<C> = 
     stateRef.current = state;
     optionsRef.current = options;
   });
+
+  // Nobody can see, pause or cancel an upload whose page is gone: it must not go on.
+  useEffect(() => () => runnerRef.current?.suspend(), []);
 
   const launch = useCallback((params: RunParams<C>) => {
     paramsRef.current = params;

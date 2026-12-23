@@ -238,6 +238,31 @@ describe('SubmitPage', () => {
     expect(await screen.findByLabelText(/Your name/)).toHaveValue('');
   }, 15000);
 
+  it('keeps the confirmation after the last allowed submission', async () => {
+    let full = false;
+    const { api } = renderPage(
+      happyRoutes({
+        [INFO]: () => (full ? apiError(410, 'REQUEST_FULL') : openInfo()),
+        [`POST ${BASE}/submissions/tr1/finalize`]: () => {
+          full = true;
+          return { transferId: 'tr1', fileCount: 1, totalBytes: 11 };
+        },
+      }),
+    );
+    await screen.findByLabelText(/Your name/);
+    pickFiles([photo]);
+    fireEvent.click(screen.getByRole('button', { name: 'Send files' }));
+    await screen.findByRole('heading', { level: 2, name: 'Files sent' }, { timeout: 8000 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByRole('heading', { level: 2, name: 'Files sent' })).toBeVisible();
+    expect(api.callsTo(INFO)).toHaveLength(1);
+
+    // Only asking to send more shows that the request is full.
+    fireEvent.click(screen.getByRole('button', { name: 'Send more files' }));
+    await waitFor(() => expect(screen.queryByLabelText(/Your name/)).toBeNull());
+    expect(api.callsTo(INFO)).toHaveLength(2);
+  }, 15000);
+
   it('stores a draft while uploading and discards it when the request is gone', async () => {
     let closed = false;
     renderPage(

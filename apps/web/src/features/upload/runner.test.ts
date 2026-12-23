@@ -237,6 +237,23 @@ describe('TransferRunner', () => {
     await run;
     expect(h.events.some((e) => e.type === 'error')).toBe(false);
   });
+
+  it('suspend stops the uploads, keeps the draft and never finalizes', async () => {
+    const h = setup({}, false);
+    const run = h.runner.run({
+      create,
+      chunkSize: 1,
+      files: [{ name: 'a.txt', size: 2, path: '', file: makeFile('a.txt', 2) }],
+    });
+    await vi.waitFor(() => expect(h.uploads).toHaveLength(1));
+    h.runner.suspend();
+    expect(h.uploads[0]?.handle.pause).toHaveBeenCalled();
+    h.uploads[0]?.finish(); // the last request was already in flight
+    await run;
+    expect(h.deps.deleteTransfer).not.toHaveBeenCalled();
+    expect(h.deps.finalizeTransfer).not.toHaveBeenCalled();
+    expect(h.events.some((e) => e.type === 'error')).toBe(false);
+  });
 });
 
 describe('TransferRunner with parallel uploads', () => {

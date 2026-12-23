@@ -1710,7 +1710,7 @@ Activate a draft: make the link valid and send the emails
 
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
 
-**Notes:** Needs at least one completed file, no upload in progress and no `aborted` one. The expiry is counted from the moment of finalization. In email mode the recipients are notified (see `recipients[].notifiedAt`). Available to the owner and to admins; any other user receives 404 `TRANSFER_NOT_FOUND`.
+**Notes:** Needs at least one completed file, no upload in progress and no `aborted` one. The expiry is counted from the moment of finalization. In email mode the recipients are notified (see `recipients[].notifiedAt`); the answer waits at most 10 seconds for the emails, which then go on in the background. Idempotent: on an active transfer it returns the transfer and sends nothing. Available to the owner and to admins; any other user receives 404 `TRANSFER_NOT_FOUND`.
 
 ### `GET /api/transfers`
 
@@ -2067,7 +2067,7 @@ Send the notification email again (email mode)
 
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
 
-**Notes:** `CONFLICT` when the transfer is in link mode or still a draft. Available to the owner and to admins; any other user receives 404 `TRANSFER_NOT_FOUND`.
+**Notes:** `CONFLICT` when the transfer is in link mode or still a draft. The answer waits at most 10 seconds for the emails, which then go on in the background. Available to the owner and to admins; any other user receives 404 `TRANSFER_NOT_FOUND`.
 
 ### `DELETE /api/transfers/:id`
 

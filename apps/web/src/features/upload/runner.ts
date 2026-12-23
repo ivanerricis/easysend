@@ -111,6 +111,7 @@ export class TransferRunner<C = CreateTransferInput> {
   private stopped = false;
   private paused = false;
   private cancelled = false;
+  private finalizing = false;
   private gate: { promise: Promise<void>; open: () => void } | null = null;
   private transferId: string | null = null;
   private readonly tracker = new SpeedTracker();
@@ -165,6 +166,18 @@ export class TransferRunner<C = CreateTransferInput> {
         // The cleanup job removes abandoned drafts.
       }
     }
+  }
+
+  /**
+   * Stops without deleting anything, when the page that controls the upload goes away: the draft
+   * stays on the server and can be resumed. Once finalizing there is nothing left to stop.
+   */
+  suspend(): void {
+    if (this.cancelled || this.finalizing) return;
+    this.cancelled = true;
+    this.gate?.open();
+    this.gate = null;
+    for (const handle of this.active.values()) void handle.pause();
   }
 
   async run(params: RunParams<C>): Promise<void> {
@@ -340,8 +353,10 @@ export class TransferRunner<C = CreateTransferInput> {
         });
       }
       await this.sleep(interval);
+      if (this.cancelled) return;
     }
 
+    this.finalizing = true;
     this.emit({ type: 'phase', phase: 'finalizing' });
     for (let attempt = 1; ; attempt += 1) {
       try {

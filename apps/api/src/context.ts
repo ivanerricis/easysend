@@ -10,6 +10,7 @@ import { createClientIpResolver, ipHash, type ClientIpResolver } from './http/cl
 import { createCsrf, type CsrfService } from './http/csrf.js';
 import type { Logger } from './logger.js';
 import { createMailer, type MailTransport, type Mailer } from './mail/mailer.js';
+import { EMAIL_WAIT_MS } from './mail/request-wait.js';
 import type { Secrets } from './secrets.js';
 import { createSettingsRepo, type SettingsRepo } from './settings/repo.js';
 import { createSmtpVerification, type SmtpVerification } from './settings/smtp-verification.js';
@@ -39,6 +40,8 @@ export interface AppDeps {
   mailer?: Mailer;
   /** Replaces the SMTP connection of the default mailer (tests record messages with it). */
   mailTransport?: MailTransport;
+  /** Longest wait of a request for its emails. Default `EMAIL_WAIT_MS`; tests shorten it. */
+  emailWaitMs?: number;
   /** Free-space probe of the storage disk. Default: `fs.statfs`. Tests fake a full disk with it. */
   diskSpace?: DiskSpace;
   /** Ready-made storage drivers that win over the built ones (tests inject an in-memory fake). */
@@ -69,6 +72,8 @@ export interface AppContext {
   passwordHasher: PasswordHasher;
   settings: SettingsRepo;
   mailer: Mailer;
+  /** Longest wait of a request for its emails, in ms (see `waitForEmails`). */
+  emailWaitMs: number;
   /** Remembers the last SMTP configuration that passed a test email (wizard and admin panel). */
   smtpVerification: SmtpVerification;
   /** Remembers the last S3 configuration that passed a connection test (wizard and panel). */
@@ -138,6 +143,7 @@ export function createContext(deps: AppDeps): AppContext {
     passwordHasher: deps.passwordHasher ?? createPasswordHasher(),
     settings,
     mailer,
+    emailWaitMs: deps.emailWaitMs ?? EMAIL_WAIT_MS,
     smtpVerification: createSmtpVerification(clock),
     storageVerification: createStorageVerification(clock),
     cloudflareFetch: deps.cloudflareFetch ?? globalThis.fetch,

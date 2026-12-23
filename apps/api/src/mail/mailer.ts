@@ -139,9 +139,12 @@ function formatFrom(smtp: SmtpSettings): string {
 function createSmtpTransport(
   smtp: SmtpSettings,
   password: string | undefined,
-  timeoutMs: number = TIMEOUT_MS,
+  options: { timeoutMs?: number; pool?: boolean } = {},
 ): MailTransport {
+  const { timeoutMs = TIMEOUT_MS, pool = false } = options;
   const transporter = nodemailer.createTransport({
+    // Pooled: one connection, reused by every message until `close()`.
+    ...(pool ? { pool: true as const, maxConnections: 1 } : {}),
     host: smtp.host,
     port: smtp.port,
     secure: smtp.security === 'tls',
@@ -190,12 +193,12 @@ export function createMailer(deps: {
   const { config, settingsRepo, logger } = deps;
   const publicUrl = deps.publicUrl ?? (() => config.publicUrl);
 
-  function resolve(): ResolvedSmtp | undefined {
+  function resolve(options: { pool?: boolean } = {}): ResolvedSmtp | undefined {
     const smtp = settingsRepo.get('smtp');
     const from = smtp ? formatFrom(smtp) : LOCAL_FROM;
     if (deps.transport) return { transport: deps.transport, from, owned: false };
     if (smtp) {
-      return { transport: createSmtpTransport(smtp, smtp.password), from, owned: true };
+      return { transport: createSmtpTransport(smtp, smtp.password, options), from, owned: true };
     }
     if (config.mode === 'local' && config.smtpDevHost && config.smtpDevPort) {
       const dev: SmtpSettings = {
@@ -204,7 +207,11 @@ export function createMailer(deps: {
         security: 'none',
         fromEmail: 'no-reply@localhost',
       };
-      return { transport: createSmtpTransport(dev, undefined), from: LOCAL_FROM, owned: true };
+      return {
+        transport: createSmtpTransport(dev, undefined, options),
+        from: LOCAL_FROM,
+        owned: true,
+      };
     }
     return undefined;
   }
@@ -367,7 +374,8 @@ export function createMailer(deps: {
 
       async sendTest(smtp, to, locale) {
         const transport =
-          deps.transport ?? createSmtpTransport(smtp, smtp.password, TEST_TIMEOUT_MS);
+          deps.transport ??
+          createSmtpTransport(smtp, smtp.password, { timeoutMs: TEST_TIMEOUT_MS });
         try {
           const { subject, text, html } = smtpTestEmail({
             locale: localeOf(locale),
@@ -402,11 +410,11 @@ export function createMailer(deps: {
     };
   }
 
-  const root = mailerOver(resolve);
+  const root = mailerOver(() => resolve());
   return {
     ...root,
     async batch(task) {
-      const resolved = resolve();
+      const resolved = resolve({ pool: true });
       try {
         const shared = mailerOver(() => (resolved ? { ...resolved, owned: false } : undefined));
         return await task(shared);

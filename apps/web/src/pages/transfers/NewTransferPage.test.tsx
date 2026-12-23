@@ -1,10 +1,10 @@
 import { staticConfig } from '@easysend/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DRAFT_STORAGE_KEY, loadDraft, saveDraft } from '@/features/upload/draft';
 import { makeTransferDetail } from '@/features/upload/fixtures';
 import type { FileUploadOptions } from '@/features/upload/tus-file';
-import { apiError, makeUser, renderWithProviders } from '@/test/render';
+import { apiError, makeUser, renderApp, renderWithProviders } from '@/test/render';
 import NewTransferPage from './NewTransferPage';
 
 const uploads = vi.hoisted(() => ({ calls: [] as FileUploadOptions[] }));
@@ -187,6 +187,56 @@ describe('NewTransferPage upload flow', () => {
     expect(api.callsTo('POST /api/transfers/draft1/finalize')).toHaveLength(1);
     expect(window.localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
   });
+
+  it('asks before leaving a running upload; leaving stops it and keeps the draft', async () => {
+    const { api, router } = renderApp({
+      route: '/',
+      session: makeUser(),
+      routes: baseRoutes({
+        'POST /api/transfers': { status: 201, body: draftTransfer },
+        'GET /api/transfers/draft1': makeTransferDetail({
+          id: 'draft1',
+          status: 'uploading',
+          uploads: [
+            {
+              id: 'u1',
+              fileName: 'photo.jpg',
+              path: '',
+              totalSize: 11,
+              status: 'processing',
+              expiresAt: 4_100_000_000,
+            },
+          ],
+        }),
+        'GET /api/transfers': { items: [], total: 0, page: 1, pageSize: 20 },
+      }),
+    });
+    await screen.findByRole('button', { name: 'Choose files' });
+    pickFiles([photo]);
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+    await screen.findByRole('heading', { name: 'Encrypting files…' });
+
+    act(() => void router.navigate('/transfers'));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Keep uploading',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(router.state.location.pathname).toBe('/');
+
+    act(() => void router.navigate('/transfers'));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Leave' }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/transfers'));
+    expect(loadDraft()?.transferId).toBe('draft1');
+    // The runner no longer polls (interval 1.5 s) and never deletes the draft.
+    const polls = api.callsTo('GET /api/transfers/draft1').length;
+    await new Promise((resolve) => setTimeout(resolve, 1800));
+    expect(api.callsTo('GET /api/transfers/draft1')).toHaveLength(polls);
+    expect(api.callsTo('DELETE /api/transfers/draft1')).toHaveLength(0);
+  }, 15_000);
 
   it('stores the draft (without the password) while the upload runs', async () => {
     let storedDuringUpload: string | null = null;

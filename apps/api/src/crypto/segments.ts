@@ -182,7 +182,12 @@ export async function encryptToDriver(input: EncryptToDriverInput): Promise<Encr
   const storedSize = storedSizeOf(size, segmentSize);
 
   const feeding = pipeline(source, encryptor);
-  const putting = driver.put(name, encryptor, storedSize);
+  // A driver that fails before reading (S3 refusing the multipart upload) leaves the stream open:
+  // without this, `feeding` would wait for a reader forever and block the upload worker.
+  const putting = driver.put(name, encryptor, storedSize).catch((error: unknown) => {
+    encryptor.destroy(error instanceof Error ? error : new Error('Storage write failed'));
+    throw error;
+  });
   const [fed, put] = await Promise.allSettled([feeding, putting]);
   const failures = [fed, put]
     .filter((r): r is PromiseRejectedResult => r.status === 'rejected')

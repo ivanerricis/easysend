@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APPEARANCE } from '@easysend/shared';
 import { firstDownloadEmail, transferLinkEmail } from '../src/mail/content.js';
-import { createTestApp } from './helpers.js';
+import { createMailer } from '../src/mail/mailer.js';
+import { createTestApp, silentLogger } from './helpers.js';
 
 const EXPIRES_AT = Date.UTC(2030, 0, 15, 22, 30) / 1000; // 23:30 in Europe/Rome
 
@@ -117,5 +119,94 @@ describe('transfer emails', () => {
       expect(subject).not.toMatch(/[\r\n]/);
       expect(subject).toContain('a b c');
     }
+  });
+});
+
+describe('batch of emails over SMTP', () => {
+  const sockets = new Set<Socket>();
+  const servers: ReturnType<typeof createServer>[] = [];
+  afterEach(() => {
+    for (const socket of sockets) socket.destroy();
+    for (const server of servers.splice(0)) server.close();
+  });
+
+  /** Minimal SMTP server: counts connections and accepted messages. */
+  async function smtpServer() {
+    const stats = { connections: 0, messages: 0 };
+    const server = createServer((socket) => {
+      stats.connections += 1;
+      sockets.add(socket);
+      let inData = false;
+      let buffer = '';
+      socket.write('220 test\r\n');
+      socket.on('error', () => undefined);
+      socket.on('data', (chunk) => {
+        buffer += chunk.toString('latin1');
+        for (let end = buffer.indexOf('\r\n'); end >= 0; end = buffer.indexOf('\r\n')) {
+          const line = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          if (inData) {
+            if (line !== '.') continue;
+            inData = false;
+            stats.messages += 1;
+            socket.write('250 ok\r\n');
+          } else if (line === 'DATA') {
+            inData = true;
+            socket.write('354 go\r\n');
+          } else {
+            socket.write(line === 'QUIT' ? '221 bye\r\n' : '250 ok\r\n');
+          }
+        }
+      });
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return { stats, port: (server.address() as AddressInfo).port };
+  }
+
+  it('sends every message of a batch over one connection, and closes it', async () => {
+    const app = await createTestApp();
+    const { stats, port } = await smtpServer();
+    app.ctx.settings.set('smtp', {
+      host: '127.0.0.1',
+      port,
+      security: 'none',
+      fromEmail: 'from@example.com',
+    });
+    const mailer = createMailer({
+      config: app.config,
+      settingsRepo: app.ctx.settings,
+      logger: silentLogger,
+    });
+    const send = (m: typeof mailer) => m.send({ to: 'r@example.com', subject: 's', text: 't' });
+    const results = await mailer.batch(async (shared) => [
+      await send(shared),
+      await send(shared),
+      await send(shared),
+    ]);
+    expect(results).toEqual([true, true, true]);
+    expect(stats).toEqual({ connections: 1, messages: 3 });
+    const [socket] = sockets;
+    await expect.poll(() => socket!.destroyed).toBe(true);
+  });
+
+  it('reports a failure when the server refuses the connection', async () => {
+    const app = await createTestApp();
+    const { port } = await smtpServer();
+    await new Promise((resolve) => servers.pop()!.close(resolve));
+    app.ctx.settings.set('smtp', {
+      host: '127.0.0.1',
+      port,
+      security: 'none',
+      fromEmail: 'from@example.com',
+    });
+    const mailer = createMailer({
+      config: app.config,
+      settingsRepo: app.ctx.settings,
+      logger: silentLogger,
+    });
+    const send = () =>
+      mailer.batch((shared) => shared.send({ to: 'r@example.com', subject: 's', text: 't' }));
+    expect(await send()).toBe(false);
   });
 });
