@@ -21,6 +21,7 @@ import {
 } from '../db/schema/index.js';
 import { endpointGuards } from '../http/endpoint-guards.js';
 import { AppError } from '../http/errors.js';
+import { waitForEmails } from '../mail/request-wait.js';
 import { assertNotLimited } from '../http/rate-limit.js';
 import { sendJson, validBody, validParams, validQuery } from '../http/validate.js';
 import { reserveBytes, spaceProbeDir } from '../storage/disk.js';
@@ -116,6 +117,11 @@ export function transfersRouter(ctx: AppContext): Router {
   router.post('/transfers/:id/finalize', ...guards('transfers.finalize'), async (req, res) => {
     const row = loadTransferForUser(ctx, validParams<IdParams>(req).id, req.auth!);
     // A received draft is finalized by the person who uploads, through the submissions API.
+    // Repeating a call whose answer got lost is not an error, and sends no second email.
+    if (row.status === 'active' && row.source !== 'received') {
+      sendJson(res, 'transfers.finalize', 200, detailOf(row.id));
+      return;
+    }
     if (row.status !== 'uploading' || row.source === 'received') {
       throw new AppError('TRANSFER_NOT_UPLOADABLE', 'The transfer is not a draft');
     }
@@ -134,7 +140,9 @@ export function transfersRouter(ctx: AppContext): Router {
       auditTransfer(req, 'transfer.finalized', row, { mode: row.mode, files: fileCount }, tx);
       return updated;
     });
-    if (activated.mode === 'email') await notifyRecipients(ctx, activated, senderNameOf(req));
+    if (activated.mode === 'email') {
+      await waitForEmails(ctx, notifyRecipients(ctx, activated, senderNameOf(req)));
+    }
     sendJson(res, 'transfers.finalize', 200, detailOf(row.id));
   });
 
@@ -261,8 +269,12 @@ export function transfersRouter(ctx: AppContext): Router {
     if (row.source === 'received' || row.mode !== 'email' || status === 'uploading') {
       throw new AppError('CONFLICT', 'Only active email transfers can be sent again');
     }
-    const sent = await notifyRecipients(ctx, row, senderNameOf(req));
-    auditTransfer(req, 'transfer.resent', row, { sent });
+    await waitForEmails(
+      ctx,
+      notifyRecipients(ctx, row, senderNameOf(req)).then((sent) => {
+        auditTransfer(req, 'transfer.resent', row, { sent });
+      }),
+    );
     sendJson(res, 'transfers.resend', 200, detailOf(row.id));
   });
 

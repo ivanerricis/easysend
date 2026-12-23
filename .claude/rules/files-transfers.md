@@ -16,7 +16,8 @@ paths:
 
 ## Upload e cifratura
 
-- Flusso: bozza `POST /transfers`, upload tus con `transferId` nei metadati, `POST /transfers/:id/finalize` che attiva e invia le email; `finalize` ricalcola la scadenza da quel momento con la stessa durata.
+- Flusso: bozza `POST /transfers`, upload tus con `transferId` nei metadati, `POST /transfers/:id/finalize` che attiva e invia le email; `finalize` ricalcola la scadenza da quel momento con la stessa durata. È idempotente: su un trasferimento già attivo restituisce il trasferimento e non rimanda nulla (la prima risposta può essersi persa).
+- Email di una richiesta (`finalize`, `resend`, invio di un ospite): `waitForEmails` attende al massimo 10 s (`EMAIL_WAIT_MS`, nginx chiude a 60), poi si risponde e l'invio continua in background; si ferma se il trasferimento viene revocato. Chi non è stato avvisato resta con `notified_at` nullo.
 - Cifratura asincrona: il PATCH tus finale risponde 204, l'upload passa a `processing`, un worker (uno alla volta) calcola SHA-256 e cifra. `finalize` = `UPLOAD_INCOMPLETE` finché c'è un upload `in_progress`/`processing`; HEAD su `processing`/`completed` risponde `Upload-Offset = Upload-Length`; al riavvio il worker riprende i `processing` e cancella i `*.part`.
 - Cifratura fallita = upload `aborted`: `finalize` risponde `UPLOAD_FAILED` finché il file non si rimanda (stesso nome, percorso e dimensione: la nuova creazione sostituisce la riga `aborted`). La pulizia non tocca le righe `aborted` di una bozza ancora viva. Il runner segna i file in errore e "Riprova" rimanda solo quelli.
 - Formato v1: AES-256-GCM a segmenti da 64 KiB, record `ciphertext ‖ tag`, nonce = prefisso casuale 7 byte ‖ indice uint32 ‖ flag ultimo (STREAM); chiave dati per file wrapped con la chiave `file` in formato `v1:`.
@@ -48,4 +49,5 @@ paths:
 ## Frontend dell'upload
 
 - Tre file alla volta (`UPLOAD_CONCURRENCY` in `features/upload/runner.ts`: il browser apre al massimo 6 connessioni HTTP/1.1 per host), poi attesa della cifratura (polling) e `finalize`; bozza in localStorage `easysend-draft` (senza password) da riprendere riselezionando i file (quelli in `processing` contano come già sul server); blocco nel form oltre la quota residua.
+- L'upload vive nella pagina: cambiarla mentre è in corso chiede conferma (`LeaveUploadGuard`, `useBlocker`), e allo smontaggio il runner si sospende (`suspend`) senza cancellare la bozza, che si riprende dal banner. Con tutti i file già inviati non chiede nulla e il trasferimento si completa da solo. Un gestore globale con indicatore resta una proposta.
 - Il primo file che fallisce ferma gli altri senza cancellarli (il nuovo tentativo riprende dall'offset). La pausa non interrompe mai la richiesta di creazione tus: il server avrebbe una riga `in_progress` di cui il client non conosce l'URL, che blocca `finalize` fino alla scadenza. Con `INSUFFICIENT_DISK_SPACE` il file torna in coda e si prosegue con meno upload insieme; l'errore si mostra solo se non c'è spazio nemmeno da solo, a cifratura finita.

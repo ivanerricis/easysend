@@ -161,7 +161,8 @@ export function SubmitView({ token, info }: SubmitViewProps) {
     if (event.type === 'done') {
       clearSubmissionDraft(token);
       tokenRef.current = null;
-      void refreshInfo();
+      // The info is not read again here: after the last allowed submission it answers
+      // REQUEST_FULL, which would replace the confirmation (see `sendMore`).
     }
     if (event.type === 'error' && isApiError(event.error)) {
       if (DRAFT_GONE_CODES.has(event.error.code)) clearSubmissionDraft(token);
@@ -231,6 +232,11 @@ export function SubmitView({ token, info }: SubmitViewProps) {
     setFileNotice('');
   };
 
+  const sendMore = () => {
+    resetAll();
+    void refreshInfo(); // the space left changed, or the request is full now
+  };
+
   const submit = form.handleSubmit((values) => {
     if (files.length === 0) {
       setFilesError(t('submit.form.errors.noFiles'));
@@ -290,7 +296,7 @@ export function SubmitView({ token, info }: SubmitViewProps) {
         <SuccessView
           fileCount={result.fileCount}
           totalBytes={result.totalBytes}
-          onMore={resetAll}
+          onMore={sendMore}
         />
       ) : !idle ? (
         <UploadProgressPanel

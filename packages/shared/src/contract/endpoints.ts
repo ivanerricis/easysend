@@ -642,7 +642,7 @@ export const endpoints: readonly EndpointDef[] = [
       'UPLOAD_INCOMPLETE',
       'UPLOAD_FAILED',
     ],
-    notes: `Needs at least one completed file, no upload in progress and no \`aborted\` one. The expiry is counted from the moment of finalization. In email mode the recipients are notified (see \`recipients[].notifiedAt\`). ${OWNER_NOTE}`,
+    notes: `Needs at least one completed file, no upload in progress and no \`aborted\` one. The expiry is counted from the moment of finalization. In email mode the recipients are notified (see \`recipients[].notifiedAt\`); the answer waits at most 10 seconds for the emails, which then go on in the background. Idempotent: on an active transfer it returns the transfer and sends nothing. ${OWNER_NOTE}`,
   }),
   defineEndpoint({
     id: 'transfers.list',
@@ -704,7 +704,7 @@ export const endpoints: readonly EndpointDef[] = [
     params: idParamsSchema,
     response: json(200, transferDetailSchema),
     errors: ['TRANSFER_NOT_FOUND', 'TRANSFER_EXPIRED', 'TRANSFER_REVOKED', 'CONFLICT'],
-    notes: `\`CONFLICT\` when the transfer is in link mode or still a draft. ${OWNER_NOTE}`,
+    notes: `\`CONFLICT\` when the transfer is in link mode or still a draft. The answer waits at most 10 seconds for the emails, which then go on in the background. ${OWNER_NOTE}`,
   }),
   defineEndpoint({
     id: 'transfers.delete',

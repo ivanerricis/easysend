@@ -24,6 +24,7 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
   }, []);
 
   const notified = transfer.recipients.filter((r) => r.notifiedAt !== null);
+  const pending = transfer.recipients.length - notified.length;
   return (
     <section aria-labelledby="success-heading" className="space-y-5">
       <div className="flex items-center gap-2">
@@ -80,6 +81,11 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
                 ? notified.map((r) => r.email).join(', ')
                 : t('transfers.success.notNotified')}
             </dd>
+            {notified.length > 0 && pending > 0 ? (
+              <dd className="text-muted-foreground">
+                {t('transfers.success.pending', { count: pending })}
+              </dd>
+            ) : null}
           </div>
         ) : null}
         {transfer.hasPassword ? (

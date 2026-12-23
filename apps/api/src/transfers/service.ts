@@ -510,6 +510,13 @@ export async function notifyRecipients(
   // One SMTP connection for the whole batch.
   await ctx.mailer.batch(async (mailer) => {
     for (const recipient of recipients) {
+      // The request may have been answered long ago: no link to a transfer revoked meanwhile.
+      const current = ctx.db
+        .select({ status: transfers.status })
+        .from(transfers)
+        .where(eq(transfers.id, row.id))
+        .get();
+      if (current?.status !== 'active') break;
       const ok = await mailer.sendTransferLink({
         to: recipient.email,
         transfer: {

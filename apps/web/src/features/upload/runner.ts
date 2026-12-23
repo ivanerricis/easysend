@@ -111,6 +111,8 @@ export class TransferRunner<C = CreateTransferInput> {
   private stopped = false;
   private paused = false;
   private cancelled = false;
+  /** Every file is on the server: the rest needs no page. */
+  private allSent = false;
   private gate: { promise: Promise<void>; open: () => void } | null = null;
   private transferId: string | null = null;
   private readonly tracker = new SpeedTracker();
@@ -165,6 +167,19 @@ export class TransferRunner<C = CreateTransferInput> {
         // The cleanup job removes abandoned drafts.
       }
     }
+  }
+
+  /**
+   * Stops without deleting anything, when the page that controls the upload goes away: the draft
+   * stays on the server and can be resumed. Once every file is sent it does nothing: the transfer
+   * is completed in the background.
+   */
+  suspend(): void {
+    if (this.cancelled || this.allSent) return;
+    this.cancelled = true;
+    this.gate?.open();
+    this.gate = null;
+    for (const handle of this.active.values()) void handle.pause();
   }
 
   async run(params: RunParams<C>): Promise<void> {
@@ -322,6 +337,7 @@ export class TransferRunner<C = CreateTransferInput> {
     await this.uploadFiles(files, transferId, chunkSize);
 
     // The server encrypts one file at a time after the last byte: wait for it.
+    this.allSent = true;
     this.emit({ type: 'phase', phase: 'processing' });
     const interval = this.deps.pollIntervalMs ?? 1500;
     for (;;) {
@@ -340,6 +356,7 @@ export class TransferRunner<C = CreateTransferInput> {
         });
       }
       await this.sleep(interval);
+      if (this.cancelled) return;
     }
 
     this.emit({ type: 'phase', phase: 'finalizing' });

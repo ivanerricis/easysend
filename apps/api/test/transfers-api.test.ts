@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type {
   ListDownloadLogsResponse,
   ListTransfersResponse,
@@ -247,7 +247,43 @@ describe('POST /api/transfers/:id/finalize', () => {
     expect(auditRows(t, 'transfer.finalized')).toHaveLength(1);
 
     const again = await client.post(`/api/transfers/${draft.id}/finalize`);
-    expect(errorCode(again)).toBe('TRANSFER_NOT_UPLOADABLE');
+    // The first answer may have been lost: same result, nothing sent or logged twice.
+    expect(again.status).toBe(200);
+    expect(detail(again).shareUrl).toBe(body.shareUrl);
+    expect(t.mailbox.sent).toHaveLength(2);
+    expect(auditRows(t, 'transfer.finalized')).toHaveLength(1);
+  });
+
+  it('answers without waiting for a slow mail server and goes on in the background', async () => {
+    const t = await createUploadApp({ deps: { emailWaitMs: 20 } });
+    const { client } = await userWithClient(t);
+    const recipients = ['a@example.com', 'b@example.com', 'c@example.com'];
+    const draft = await transferWithFile(t, client, { body: { mode: 'email', recipients } });
+    const release: (() => void)[] = [];
+    const send = t.mailbox.sendMail.bind(t.mailbox);
+    t.mailbox.sendMail = (message) =>
+      new Promise((resolve) => release.push(() => resolve(send(message))));
+
+    const res = await client.post(`/api/transfers/${draft.id}/finalize`);
+    expect(res.status).toBe(200);
+    expect(detail(res)).toMatchObject({ status: 'active' });
+    expect(detail(res).recipients.every((r) => r.notifiedAt === null)).toBe(true);
+
+    const notified = () =>
+      t.db.db
+        .select()
+        .from(transferRecipients)
+        .all()
+        .filter((r) => r.notifiedAt !== null).length;
+    release.shift()!();
+    await vi.waitFor(() => expect(release).toHaveLength(1));
+    expect(notified()).toBe(1);
+    // Revoked meanwhile: the message being sent goes out, the third recipient gets nothing.
+    await client.post(`/api/transfers/${draft.id}/revoke`);
+    release.shift()!();
+    await vi.waitFor(() => expect(notified()).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(release).toHaveLength(0);
   });
 
   it('sends no email in link mode and keeps notified_at empty when sending fails', async () => {

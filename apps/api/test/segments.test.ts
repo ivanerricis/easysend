@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DecryptError } from '../src/crypto/aead.js';
 import {
   createDecryptStream,
@@ -264,6 +264,39 @@ describe('segmented encryption', () => {
       ).rejects.toBeInstanceOf(SourceSizeError);
       expect(await readdir(dir)).toEqual([]);
     }
+  });
+
+  it('fails instead of hanging when the driver gives up before reading', async () => {
+    // Bigger than the stream buffers, so that reading stops while nobody consumes the output.
+    const size = 40 * S;
+    const driver = {
+      ...createFakeStorage(),
+      put: () => Promise.reject(new Error('bucket down')),
+    };
+    const source = Readable.from(Array.from({ length: 40 }, () => Buffer.alloc(S)));
+    await expect(
+      encryptToDriver({ source, driver, name: randomUUID(), size, fileKey: FILE_KEY }),
+    ).rejects.toThrow('bucket down');
+    expect(source.destroyed).toBe(true);
+  }, 5000);
+
+  it('a driver that fails after a small source was read leaves no uncaught stream error', async () => {
+    const uncaught = vi.fn();
+    process.on('uncaughtExceptionMonitor', uncaught);
+    const driver = {
+      ...createFakeStorage(),
+      put: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20)); // the source has ended by now
+        throw new Error('bucket down');
+      },
+    };
+    const source = Readable.from([Buffer.alloc(10)]);
+    await expect(
+      encryptToDriver({ source, driver, name: randomUUID(), size: 10, fileKey: FILE_KEY }),
+    ).rejects.toThrow('bucket down');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    process.off('uncaughtExceptionMonitor', uncaught);
+    expect(uncaught).not.toHaveBeenCalled();
   });
 
   it('refuses to overwrite an existing object', async () => {

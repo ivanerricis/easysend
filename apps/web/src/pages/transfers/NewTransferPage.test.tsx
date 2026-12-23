@@ -1,20 +1,25 @@
 import { staticConfig } from '@easysend/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DRAFT_STORAGE_KEY, loadDraft, saveDraft } from '@/features/upload/draft';
 import { makeTransferDetail } from '@/features/upload/fixtures';
 import type { FileUploadOptions } from '@/features/upload/tus-file';
-import { apiError, makeUser, renderWithProviders } from '@/test/render';
+import { apiError, makeUser, renderApp, renderWithProviders } from '@/test/render';
 import NewTransferPage from './NewTransferPage';
 
-const uploads = vi.hoisted(() => ({ calls: [] as FileUploadOptions[] }));
+const uploads = vi.hoisted(() => ({
+  calls: [] as FileUploadOptions[],
+  /** Uploads never end. */
+  hold: false,
+  pause: vi.fn(() => Promise.resolve()),
+}));
 vi.mock('@/features/upload/tus-file', () => ({
   createFileUpload: (options: FileUploadOptions) => {
     uploads.calls.push(options);
-    options.onProgress(options.file.size, options.file.size);
+    if (!uploads.hold) options.onProgress(options.file.size, options.file.size);
     return {
-      promise: Promise.resolve(),
-      pause: vi.fn(),
+      promise: uploads.hold ? new Promise<void>(() => undefined) : Promise.resolve(),
+      pause: uploads.pause,
       resume: vi.fn(),
       cancel: vi.fn(() => Promise.resolve()),
     };
@@ -54,6 +59,8 @@ const photo = new File(['hello world'], 'photo.jpg', { type: 'image/jpeg', lastM
 
 beforeEach(() => {
   uploads.calls.length = 0;
+  uploads.hold = false;
+  uploads.pause.mockClear();
 });
 
 describe('NewTransferPage form', () => {
@@ -186,6 +193,89 @@ describe('NewTransferPage upload flow', () => {
     expect(polls).toBeGreaterThanOrEqual(1);
     expect(api.callsTo('POST /api/transfers/draft1/finalize')).toHaveLength(1);
     expect(window.localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+  });
+
+  describe('leaving the page', () => {
+    const processing = makeTransferDetail({
+      id: 'draft1',
+      status: 'uploading',
+      uploads: [
+        {
+          id: 'u1',
+          fileName: 'photo.jpg',
+          path: '',
+          totalSize: 11,
+          status: 'processing',
+          expiresAt: 4_100_000_000,
+        },
+      ],
+    });
+    async function startUpload(extra: Record<string, unknown> = {}) {
+      const view = renderApp({
+        route: '/transfers',
+        session: makeUser(),
+        routes: baseRoutes({
+          'POST /api/transfers': { status: 201, body: draftTransfer },
+          'GET /api/transfers/draft1': draftTransfer,
+          'GET /api/transfers': { items: [], total: 0, page: 1, pageSize: 20 },
+          'POST /api/transfers/draft1/finalize': makeTransferDetail({ id: 'draft1' }),
+          ...extra,
+        }),
+      });
+      await waitFor(() => expect(view.router.state.navigation.state).toBe('idle'));
+      await act(() => view.router.navigate('/'));
+      await screen.findByRole('button', { name: 'Choose files' });
+      pickFiles([photo]);
+      fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+      return view;
+    }
+    const answer = async (name: string) =>
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));
+
+    it.each([
+      ['a link', '/transfers'],
+      ['the back button', -1],
+    ] as const)(
+      'asks first with %s; leaving stops the upload and keeps the draft',
+      async (_name, target) => {
+        uploads.hold = true;
+        const { api, router } = await startUpload();
+        await waitFor(() => expect(uploads.calls).toHaveLength(1));
+        const go = () => act(() => void router.navigate(target as string));
+
+        go();
+        await answer('Keep uploading');
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+        expect(router.state.location.pathname).toBe('/');
+        expect(uploads.pause).not.toHaveBeenCalled();
+
+        go();
+        await answer('Leave');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/transfers'));
+        await waitFor(() => expect(uploads.pause).toHaveBeenCalled()); // the page is gone
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(router.state.location.pathname).toBe('/transfers');
+        expect(loadDraft()?.transferId).toBe('draft1');
+        expect(api.callsTo('DELETE /api/transfers/draft1')).toHaveLength(0);
+      },
+      15_000,
+    );
+
+    it('does not ask once every file is sent, and completes the transfer', async () => {
+      let busy = true;
+      const { api, router } = await startUpload({
+        'GET /api/transfers/draft1': () => (busy ? processing : draftTransfer),
+      });
+      await screen.findByRole('heading', { name: 'Encrypting files…' });
+      act(() => void router.navigate('/transfers'));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/transfers'));
+      busy = false;
+      await waitFor(
+        () => expect(api.callsTo('POST /api/transfers/draft1/finalize')).toHaveLength(1),
+        { timeout: 4000 },
+      );
+      await waitFor(() => expect(loadDraft()).toBeNull());
+    }, 15_000);
   });
 
   it('stores the draft (without the password) while the upload runs', async () => {

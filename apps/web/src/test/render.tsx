@@ -2,7 +2,7 @@ import type { PublicSettingsResponse, User } from '@easysend/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router';
+import { RouterProvider, createMemoryRouter } from 'react-router';
 import { AppProviders } from '@/app/AppProviders';
 import { appRoutes } from '@/app/router';
 import { TEST_CSRF, makePublicSettings, mockApi, type MockApi, type MockRoutes } from './mock-api';
@@ -49,7 +49,7 @@ function newQueryClient(): QueryClient {
 
 /**
  * Renders `ui` inside the real providers (query client, appearance, session, theme, locale) and
- * a MemoryRouter, with `fetch` mocked by `mockApi`. Default API: CSRF, public settings, session
+ * a memory data router (any path renders `ui`), with `fetch` mocked by `mockApi`. Default API: CSRF, public settings, session
  * (from `options.session`) and `GET /api/me`; add or override routes with `options.routes`.
  *
  * @example
@@ -65,9 +65,12 @@ export function renderWithProviders(
 ): RenderResultWithApi {
   const api = setupApi(options);
   const queryClient = newQueryClient();
+  const router = createMemoryRouter([{ path: '*', element: ui }], {
+    initialEntries: [options.route ?? '/'],
+  });
   const result = render(
     <AppProviders queryClient={queryClient}>
-      <MemoryRouter initialEntries={[options.route ?? '/']}>{ui}</MemoryRouter>
+      <RouterProvider router={router} />
     </AppProviders>,
   );
   return { ...result, api, queryClient };

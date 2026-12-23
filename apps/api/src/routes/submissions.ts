@@ -12,6 +12,7 @@ import type { AppContext } from '../context.js';
 import { transferFiles, transfers, uploadRequests, users } from '../db/schema/index.js';
 import { endpointGuards } from '../http/endpoint-guards.js';
 import { AppError } from '../http/errors.js';
+import { waitForEmails } from '../mail/request-wait.js';
 import { verifyLinkPassword } from '../http/link-password.js';
 import { assertNotLimited } from '../http/rate-limit.js';
 import { sendJson, validBody, validParams } from '../http/validate.js';
@@ -259,8 +260,9 @@ export function submissionsRouter(ctx: AppContext): Router {
         .where(eq(users.id, request.ownerId))
         .get();
       if (owner) {
-        await ctx.mailer
-          .sendSubmissionReceived({
+        await waitForEmails(
+          ctx,
+          ctx.mailer.sendSubmissionReceived({
             to: owner.email,
             locale: owner.locale,
             transferId: row.id,
@@ -269,10 +271,8 @@ export function submissionsRouter(ctx: AppContext): Router {
             submitterEmail: row.senderEmail,
             fileCount,
             totalBytes,
-          })
-          .catch((error: unknown) => {
-            ctx.logger.warn({ transferId: row.id, err: error }, 'submission notice failed');
-          });
+          }),
+        );
       }
       sendJson(res, 'submissions.finalize', 200, { transferId: row.id, fileCount, totalBytes });
     },

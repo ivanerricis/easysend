@@ -63,6 +63,8 @@ export default function SubmitPage() {
     enabled: token !== '',
     retry: false,
     staleTime: 0,
+    // An answer that arrives by itself could replace a running upload or its confirmation.
+    refetchOnReconnect: false,
   });
 
   const refetch = () => queryClient.invalidateQueries({ queryKey: queryKeys.submitRequest(token) });

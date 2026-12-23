@@ -226,7 +226,8 @@ describe('PATCH /api/admin/users/:id', () => {
     const rows = auditRows(t, 'admin.user_updated');
     expect(rows).toHaveLength(2);
     expect(rows[0]!.metadata).toEqual({ fields: ['quotaBytes', 'locale', 'displayName'] });
-    expect(JSON.stringify(rows)).not.toContain('777');
+    // Only the metadata: the random ids of a row can contain any digits.
+    expect(JSON.stringify(rows.map((row) => row.metadata))).not.toContain('777');
   });
 
   it('disabling a user destroys their sessions and blocks them', async () => {
