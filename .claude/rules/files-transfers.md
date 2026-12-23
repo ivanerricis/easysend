@@ -41,9 +41,9 @@ paths:
 
 ## Pulizia ed eliminazioni
 
-- Job (`node-cron`) ogni ora e all'avvio, mai due in parallelo (`CLEANUP_CRON` non valido blocca l'avvio): trasferimenti scaduti/revocati e bozze inattive (poi `TRANSFER_NOT_FOUND`), upload scaduti, orfani (storage, su ogni driver, oltre 1 ora; tmp oltre il TTL), cancellazioni differite di `storage_deletions`, log oltre `LOG_RETENTION_DAYS`, token di reset e sessioni scadute, riallineamento di `used_bytes`, richieste di file scadute o revocate. Non tocca i `processing`; niente audit, una riga di log riassuntiva.
+- Job (`node-cron`) ogni ora e all'avvio, mai due in parallelo (`CLEANUP_CRON` non valido blocca l'avvio): trasferimenti scaduti/revocati e bozze inattive (poi `TRANSFER_NOT_FOUND`), upload scaduti, orfani (storage solo su disco locale, oltre 1 ora; tmp oltre il TTL), cancellazioni differite di `storage_deletions`, log oltre `LOG_RETENTION_DAYS`, token di reset e sessioni scadute, riallineamento di `used_bytes`, richieste di file scadute o revocate. Non tocca i `processing`; niente audit, una riga di log riassuntiva.
 - Stati `deleted` ed `expired` dei trasferimenti riservati nell'enum, mai scritti (`expired` si calcola).
-- Eliminazione file: prima le righe DB in transazione, poi cancellazione best effort tramite il driver del file (`storage` locale o S3); un fallimento va nella coda `storage_deletions` (riprovata dalla pulizia, al massimo 10 tentativi) e gli orfani li recupera comunque la scansione degli orfani (vedi `storage.md`).
+- Eliminazione file: prima le righe DB in transazione, poi cancellazione best effort tramite il driver del file (`storage` locale o S3); un fallimento va nella coda `storage_deletions` (riprovata dalla pulizia, dopo 10 tentativi una volta al giorno, mai scartata; vedi `storage.md`).
 
 ## Frontend dell'upload
 
