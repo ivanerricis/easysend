@@ -122,6 +122,27 @@ describe('db backup and restore CLIs', () => {
     }
   });
 
+  it('restores the oldest automatic backup without pruning it', async () => {
+    const { dbPath, backupDir, env } = cliEnv();
+    seed(dbPath, 'oldest');
+    const { sqlite } = openDatabase(dbPath);
+    const names = [1, 2, 3, 4, 5].map((n) => `app-pre-000${n}_x-2026010${n}T000000.sqlite`);
+    try {
+      for (const [i, name] of names.entries()) {
+        await createManualBackup(sqlite, backupDir, silentLogger);
+        await sqlite.backup(path.join(backupDir, name));
+        const at = new Date(Date.UTC(2026, 0, i + 1));
+        utimesSync(path.join(backupDir, name), at, at);
+      }
+    } finally {
+      sqlite.close();
+    }
+    seed(dbPath, 'changed later');
+    expect((await runRestoreDb(names[0], env)).restored).toBe(names[0]);
+    expect(read(dbPath)).toEqual(['oldest']);
+    expect(existsSync(path.join(backupDir, names[0]!))).toBe(true);
+  });
+
   it('rejects paths, odd names, missing and corrupt backups', async () => {
     const { dbPath, backupDir, env } = cliEnv();
     seed(dbPath, 'keep me');

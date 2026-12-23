@@ -15,6 +15,7 @@ import {
   uploadRequests,
   uploads,
 } from '../db/schema/index.js';
+import { liveObject, sizeOnDriver } from '../storage/deletions.js';
 import { isStorageName } from '../storage/paths.js';
 import { removeFileQuietly, removeTusFiles } from '../storage/remove.js';
 import type { StorageDriver } from '../storage/types.js';
@@ -30,14 +31,16 @@ export interface CleanupReport {
   abortedUploads: number;
   /** Files in `TMP_UPLOAD_DIR` with no `uploads` row, removed. */
   orphanTmpFiles: number;
-  /** Stored objects (any driver) not referenced by any transfer file, removed. */
+  /** Local encrypted files not referenced by any transfer file, removed. */
   orphanFiles: number;
+  /** Objects in the bucket this instance does not know: only counted, never deleted. */
+  unknownRemoteObjects: number;
   /** Queued storage deletions carried out (storage_deletions). */
   deletedQueued: number;
   /** Queued storage deletions that failed and stay queued for the next run. */
   retriedDeletions: number;
-  /** Queued storage deletions given up after too many failures. */
-  droppedDeletions: number;
+  /** Queued storage deletions that keep failing, now retried once a day. */
+  postponedDeletions: number;
   /** `download_logs` and `audit_log` rows past the retention. */
   purgedLogRows: number;
   /** Expired sessions plus expired or used password reset tokens. */
@@ -183,23 +186,23 @@ async function cleanTmpOrphans(ctx: AppContext, now: number): Promise<number> {
 }
 
 /**
- * Encrypted objects no `transfer_files` row points to, per driver: the retry path for failed
- * deletes and for users deleted with `transfers=delete`. For a driver the referenced names are the
- * rows with that `storage` plus the names waiting in `storage_deletions` (a migrated source keeps
- * its grace period). Leftovers (`.part`), names that are not UUIDs and objects younger than an
- * hour are skipped. The names are loaded as a set (36 bytes per file). A driver that cannot be
- * reached (S3 down or not configured) is skipped: this step counts as failed only when the
- * local sweep itself fails.
+ * Encrypted objects no `transfer_files` row points to. Only the local disk is swept: it belongs to
+ * this instance. A bucket may be shared with another one (a restored backup carries the production
+ * credentials), so unknown objects there are counted and never deleted; the ones this instance
+ * leaves behind are always in `storage_deletions` (see `reserveObject`). Leftovers (`.part`), names
+ * that are not UUIDs and objects younger than an hour are skipped. Names used by a row of any
+ * driver are kept: a migration may be about to reuse that copy. A driver that cannot be reached
+ * (S3 down or not configured) is skipped: this step counts as failed only when the local sweep
+ * itself fails.
  */
-async function cleanStorageOrphans(ctx: AppContext, now: number): Promise<number> {
+async function cleanStorageOrphans(
+  ctx: AppContext,
+  now: number,
+): Promise<{ removed: number; unknownRemote: number }> {
   const cutoff = now - ORPHAN_GRACE_SECONDS;
-  let removed = 0;
+  const outcome = { removed: 0, unknownRemote: 0 };
   for (const kind of STORAGE_DRIVERS) {
-    const rows = ctx.db
-      .select({ name: transferFiles.storageName })
-      .from(transferFiles)
-      .where(eq(transferFiles.storage, kind))
-      .all();
+    const rows = ctx.db.select({ name: transferFiles.storageName }).from(transferFiles).all();
     const queued = ctx.db
       .select({ name: storageDeletions.name })
       .from(storageDeletions)
@@ -216,7 +219,10 @@ async function cleanStorageOrphans(ctx: AppContext, now: number): Promise<number
     try {
       for await (const { name, mtimeSeconds } of driver.list()) {
         if (!isStorageName(name) || referenced.has(name) || mtimeSeconds > cutoff) continue;
-        if (await driver.delete(name)) removed += 1;
+        // The set is as old as the listing: ask the database again right before deleting.
+        if (liveObject(ctx.db, name) || queuedDeletion(ctx, kind, name)) continue;
+        if (kind !== 'local') outcome.unknownRemote += 1;
+        else if (await driver.delete(name)) outcome.removed += 1;
       }
     } catch (error) {
       // The local disk failing is a real failure; a remote driver being down is not.
@@ -224,25 +230,40 @@ async function cleanStorageOrphans(ctx: AppContext, now: number): Promise<number
       ctx.logger.warn({ storage: kind, err: errorId(error) }, 'orphan sweep skipped');
     }
   }
-  return removed;
+  if (outcome.unknownRemote > 0) {
+    ctx.logger.warn(
+      { objects: outcome.unknownRemote },
+      'the bucket holds objects this instance does not know: left untouched',
+    );
+  }
+  return outcome;
 }
 
-/** Deletions that failed this many times are given up (the orphan sweep still catches them). */
+function queuedDeletion(ctx: AppContext, storage: StorageDriverKind, name: string): boolean {
+  return (
+    ctx.db
+      .select({ id: storageDeletions.id })
+      .from(storageDeletions)
+      .where(and(eq(storageDeletions.storage, storage), eq(storageDeletions.name, name)))
+      .get() !== undefined
+  );
+}
+
+/** After this many failures a deletion is retried once a day instead of at every run. */
 export const MAX_DELETION_ATTEMPTS = 10;
+const SLOW_RETRY_SECONDS = 86_400;
 
 interface DeletionsOutcome {
   deleted: number;
   retried: number;
-  dropped: number;
+  postponed: number;
 }
 
 /**
- * Processes the `storage_deletions` queue: rows whose `delete_after` has passed are deleted
- * through their driver. Success removes the row; a failure increments `attempts` and the row
- * stays for the next run; after `MAX_DELETION_ATTEMPTS` it is dropped with a warning (the name is
- * not logged with any secret: it is just a UUID).
+ * One delete through the driver of storage; a driver that cannot be built counts as a failure.
+ * When a file uses the same name on another driver (a migrated source), its copy there must exist
+ * with the right size first: the last copy of a file is never deleted.
  */
-/** One delete through the driver of storage; a driver that cannot be built counts as a failure. */
 async function tryDelete(
   ctx: AppContext,
   storage: StorageDriverKind,
@@ -250,37 +271,64 @@ async function tryDelete(
 ): Promise<boolean> {
   if (!isStorageName(name)) return true;
   try {
+    const live = liveObject(ctx.db, name);
+    if (live) {
+      const size = await sizeOnDriver(ctx.storage.forFile(live.storage), name);
+      if (size !== live.storedSize) {
+        ctx.logger.error(
+          { storage, name, liveStorage: live.storage },
+          'storage deletion refused: the copy in use is missing or damaged',
+        );
+        return false;
+      }
+      // The check took time: the file may have moved back here meanwhile.
+      if (liveObject(ctx.db, name)?.storage === storage) return false;
+    }
     return await ctx.storage.forFile(storage).delete(name);
   } catch {
     return false;
   }
 }
 
+/**
+ * Processes the `storage_deletions` queue: rows whose `delete_after` has passed are deleted
+ * through their driver. Each row is read again right before its turn, because a migration may have
+ * deferred it or put the object back in use; a row naming the live copy of a file is dropped and
+ * the object stays. Success removes the row; a failure increments `attempts` and the row stays,
+ * retried at every run and, after `MAX_DELETION_ATTEMPTS`, once a day. It is never given up:
+ * nothing else would find an object left on S3.
+ */
 async function processDeletionQueue(ctx: AppContext, now: number): Promise<DeletionsOutcome> {
-  const outcome: DeletionsOutcome = { deleted: 0, retried: 0, dropped: 0 };
-  const due = ctx.db
-    .select()
-    .from(storageDeletions)
-    .where(lte(storageDeletions.deleteAfter, now))
-    .all();
-  for (const row of due) {
-    const ok = await tryDelete(ctx, row.storage, row.name);
-    if (ok) {
-      ctx.db.delete(storageDeletions).where(eq(storageDeletions.id, row.id)).run();
+  const outcome: DeletionsOutcome = { deleted: 0, retried: 0, postponed: 0 };
+  const isDue = lte(storageDeletions.deleteAfter, now);
+  const due = ctx.db.select({ id: storageDeletions.id }).from(storageDeletions).where(isDue).all();
+  for (const { id } of due) {
+    const byId = eq(storageDeletions.id, id);
+    const row = ctx.db.select().from(storageDeletions).where(and(byId, isDue)).get();
+    if (!row) continue;
+    if (liveObject(ctx.db, row.name)?.storage === row.storage) {
+      ctx.db.delete(storageDeletions).where(byId).run();
+      continue;
+    }
+    if (await tryDelete(ctx, row.storage, row.name)) {
+      ctx.db.delete(storageDeletions).where(byId).run();
       outcome.deleted += 1;
-    } else if (row.attempts + 1 >= MAX_DELETION_ATTEMPTS) {
-      ctx.db.delete(storageDeletions).where(eq(storageDeletions.id, row.id)).run();
-      outcome.dropped += 1;
+      continue;
+    }
+    const attempts = row.attempts + 1;
+    const slow = attempts >= MAX_DELETION_ATTEMPTS;
+    ctx.db
+      .update(storageDeletions)
+      .set({ attempts, ...(slow ? { deleteAfter: now + SLOW_RETRY_SECONDS } : {}) })
+      .where(and(byId, isDue))
+      .run();
+    if (slow) {
+      outcome.postponed += 1;
       ctx.logger.warn(
-        { storage: row.storage, name: row.name, attempts: row.attempts + 1 },
-        'storage deletion given up',
+        { storage: row.storage, name: row.name, attempts },
+        'storage deletion keeps failing: next attempt in a day',
       );
     } else {
-      ctx.db
-        .update(storageDeletions)
-        .set({ attempts: row.attempts + 1 })
-        .where(eq(storageDeletions.id, row.id))
-        .run();
       outcome.retried += 1;
     }
   }
@@ -332,9 +380,10 @@ export async function runCleanup(ctx: AppContext): Promise<CleanupReport> {
     abortedUploads: 0,
     orphanTmpFiles: 0,
     orphanFiles: 0,
+    unknownRemoteObjects: 0,
     deletedQueued: 0,
     retriedDeletions: 0,
-    droppedDeletions: 0,
+    postponedDeletions: 0,
     purgedLogRows: 0,
     purgedAuthRows: 0,
     usedBytesFixed: 0,
@@ -372,13 +421,15 @@ export async function runCleanup(ctx: AppContext): Promise<CleanupReport> {
     report.orphanTmpFiles = await cleanTmpOrphans(ctx, now);
   });
   await step('storage-orphans', async () => {
-    report.orphanFiles = await cleanStorageOrphans(ctx, now);
+    const result = await cleanStorageOrphans(ctx, now);
+    report.orphanFiles = result.removed;
+    report.unknownRemoteObjects = result.unknownRemote;
   });
   await step('storage-deletions', async () => {
     const result = await processDeletionQueue(ctx, now);
     report.deletedQueued = result.deleted;
     report.retriedDeletions = result.retried;
-    report.droppedDeletions = result.dropped;
+    report.postponedDeletions = result.postponed;
   });
   await step('storage-recover', () => recoverRemoteStorage(ctx));
   await step('logs', () => {

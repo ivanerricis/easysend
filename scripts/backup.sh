@@ -31,14 +31,14 @@ with the archive can decrypt every file. Store it encrypted or offline, never in
 
 Restore procedure (on a clean or broken installation, same or newer version):
   1. mkdir /opt/easysend && cd /opt/easysend
-     tar xzf <archive> .env docker-compose.yml   (plus scripts/ from the release); chmod 600 .env
+     tar xzf <archive> ./.env ./docker-compose.yml   (plus scripts/ from the release); chmod 600 .env
   2. docker compose create          # creates the empty volumes
      (with DATA_PATH set in .env: create the folder first, owned by uid/gid 1000)
-  3. restore the volume content (<project> = Compose project name, by default the install
+  3. restore the volume content and give it to the api user, uid 1000 (<project> = Compose project name, by default the install
      directory name; see `docker volume ls`; with DATA_PATH use that folder instead of
      <project>_easysend-data):
        docker run --rm -i -v <project>_easysend-data:/data alpine:3.24.2 \
-         sh -c 'tar xzf - -C /tmp data && cp -a /tmp/data/. /data/' < <archive>
+         sh -c 'tar xzf - -C /tmp ./data && cp -a /tmp/data/. /data/ && chown -R 1000:1000 /data' < <archive>
   4. docker compose run --rm --no-deps api node dist/cli/restore-db.js manual-<ts>.sqlite
      (the file name is shown by: tar tzf <archive> | grep sqlite)
   5. docker compose up -d

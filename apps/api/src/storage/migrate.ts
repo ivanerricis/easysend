@@ -12,8 +12,14 @@ import type { AppContext } from '../context.js';
 import { storageMigrations, transferFiles } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
 import { reserveBytes } from './disk.js';
-import { enqueueDeletion } from './deletions.js';
-import { StorageObjectNotFoundError, type StorageReader } from './types.js';
+import {
+  enqueueDeletion,
+  liveObject,
+  releaseObject,
+  reserveObject,
+  sizeOnDriver,
+} from './deletions.js';
+import type { StorageReader } from './types.js';
 
 /** The source object stays this long after a move, so downloads already reading it can finish. */
 export const SOURCE_GRACE_SECONDS = 3600;
@@ -406,30 +412,13 @@ async function* readBlocks(reader: StorageReader): AsyncGenerator<Buffer> {
   }
 }
 
-/** Size of an object on a driver, or null when it does not exist. */
-async function sizeOnDriver(
-  driver: ReturnType<MigrationContext['storage']['forFile']>,
-  name: string,
-): Promise<number | null> {
-  let reader: StorageReader;
-  try {
-    reader = await driver.openReader(name);
-  } catch (error) {
-    if (error instanceof StorageObjectNotFoundError) return null;
-    throw error;
-  }
-  try {
-    return reader.size;
-  } finally {
-    await reader.close();
-  }
-}
-
 /**
  * Copies one file's ciphertext as it is (no decryption, keys unchanged), checks the size on the
  * target, then switches the row in a transaction. A row deleted (or already switched) while the
  * copy ran gets its fresh copy removed again. The source goes to the deletion queue with a grace
  * period. A copy left by an interrupted run is reused when its size is right, replaced otherwise.
+ * The target copy may be waiting in the deletion queue (a move there and back within the grace
+ * period): the reservation defers that deletion, the switch cancels it.
  */
 async function moveFile(
   ctx: MigrationContext,
@@ -439,6 +428,8 @@ async function moveFile(
   const source = ctx.storage.forFile(file.storage);
   const destination = ctx.storage.forFile(target);
   const name = file.storageName;
+  const copy = { storage: target, name };
+  reserveObject(ctx.db, copy, nowSeconds(ctx.clock));
 
   const reader = await source.openReader(name);
   try {
@@ -462,18 +453,23 @@ async function moveFile(
     throw new Error('Stored size mismatch after copy');
   }
 
-  const switched = ctx.db.transaction((tx) =>
-    tx
+  const now = nowSeconds(ctx.clock);
+  const switched = ctx.db.transaction((tx) => {
+    const { changes } = tx
       .update(transferFiles)
       .set({ storage: target })
       .where(and(eq(transferFiles.id, file.id), eq(transferFiles.storage, file.storage)))
-      .run(),
-  ).changes;
-  const now = nowSeconds(ctx.clock);
-  if (switched === 0) {
-    // The file was deleted during the copy: nothing refers to the new object.
-    if (!(await destination.delete(name))) enqueueDeletion(ctx.db, { storage: target, name }, now);
-    return;
-  }
-  enqueueDeletion(ctx.db, { storage: file.storage, name }, now, now + SOURCE_GRACE_SECONDS);
+      .run();
+    if (changes === 0) return false;
+    releaseObject(tx, copy);
+    enqueueDeletion(tx, { storage: file.storage, name }, now, now + SOURCE_GRACE_SECONDS);
+    return true;
+  });
+  if (switched) return;
+  // Another process moved it first: the copy on the target is the live one.
+  if (liveObject(ctx.db, name)?.storage === target) return;
+  // The file was deleted during the copy: nothing refers to the new object.
+  const removed = await destination.delete(name);
+  releaseObject(ctx.db, copy);
+  if (!removed) enqueueDeletion(ctx.db, copy, now);
 }

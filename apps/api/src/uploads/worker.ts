@@ -7,7 +7,7 @@ import type { AppContext } from '../context.js';
 import { SEGMENT_SIZE, encryptToDriver } from '../crypto/segments.js';
 import { transferFiles, transfers, uploads, users } from '../db/schema/index.js';
 import { sanitizeFileName } from '../storage/filenames.js';
-import { deleteStoredObjects } from '../storage/deletions.js';
+import { deleteStoredObjects, releaseObject, reserveObject } from '../storage/deletions.js';
 import { tusFilePaths } from '../storage/paths.js';
 import { removeTusFiles } from '../storage/remove.js';
 
@@ -74,6 +74,9 @@ export function createUploadWorker(ctx: AppContext): UploadWorker {
     // New files go to the driver selected now; the row records which one holds this file.
     const driver = ctx.storage.current();
     const storageName = randomUUID();
+    const object = { storage: driver.kind, name: storageName };
+    // Until the row exists only this reservation knows the object (crash, failed transaction).
+    reserveObject(db, object, nowSeconds(ctx.clock));
     const encrypted = await encryptToDriver({
       source: createReadStream(tus.data, { highWaterMark: SEGMENT_SIZE }),
       driver,
@@ -107,6 +110,7 @@ export function createUploadWorker(ctx: AppContext): UploadWorker {
           createdAt: nowSeconds(ctx.clock),
         })
         .run();
+      releaseObject(tx, object);
       tx.update(uploads).set({ status: 'completed' }).where(eq(uploads.id, uploadId)).run();
       tx.update(transfers)
         .set({ totalBytes: sql`${transfers.totalBytes} + ${row.totalSize}` })
@@ -121,7 +125,8 @@ export function createUploadWorker(ctx: AppContext): UploadWorker {
 
     if (outcome === 'stale') {
       // The transfer or the upload disappeared while encrypting: nothing references the file.
-      await deleteStoredObjects(ctx, [{ storage: driver.kind, name: storageName }]);
+      releaseObject(db, object);
+      await deleteStoredObjects(ctx, [object]);
       const stale = db.select().from(uploads).where(eq(uploads.id, uploadId)).get();
       if (stale?.status === 'processing') {
         db.update(uploads).set({ status: 'aborted' }).where(eq(uploads.id, uploadId)).run();

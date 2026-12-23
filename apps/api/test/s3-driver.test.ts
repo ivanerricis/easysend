@@ -457,7 +457,7 @@ describe('app with the real S3 driver on the fake server', () => {
     expect(res.status).toBe(503);
   });
 
-  it('cleanup sweeps S3 orphans (old, unreferenced) and aborts stale multipart uploads', async () => {
+  it('cleanup leaves unknown bucket objects alone and aborts stale multipart uploads', async () => {
     const { t, fake, clock } = await s3App();
     const fx = await createTransferFixture(t, { storage: 's3', files: [{ name: 'k', size: 50 }] });
     const kept = filesOfFixture(t, fx.id);
@@ -478,7 +478,13 @@ describe('app with the real S3 driver on the fake server', () => {
     const report = await runCleanup(t.ctx);
     expect(report.failedSteps).toEqual([]);
     expect([...fake.objects.keys()].sort()).toEqual(
-      [`files/${kept}`, `files/${young}`, 'files/foreign.txt', 'outside/prefix'].sort(),
+      [
+        `files/${kept}`,
+        `files/${orphan}`,
+        `files/${young}`,
+        'files/foreign.txt',
+        'outside/prefix',
+      ].sort(),
     );
     expect(fake.uploads.size).toBe(0);
   });

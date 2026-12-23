@@ -180,6 +180,22 @@ describe('uploads and downloads on a non-local driver', () => {
     expect(fake.objects.has(file!.storageName)).toBe(true);
     expect(await readdir(t.config.storageDir)).toEqual([]);
     expect(await readStoredFile(t, file!)).toEqual(data);
+    expect(t.db.db.select().from(storageDeletions).all()).toEqual([]);
+  });
+
+  it('removes later an object whose row could not be written', async () => {
+    const { t, fake } = await createFakeS3App();
+    const { client } = await userWithClient(t);
+    const draft = await createDraft(client);
+    t.db.sqlite.exec(
+      "CREATE TRIGGER full BEFORE INSERT ON transfer_files BEGIN SELECT RAISE(ABORT, 'full'); END",
+    );
+    await uploadBytes(t, client, { transferId: draft.id, data: Buffer.from('x') });
+    await settle(t);
+    expect(fake.objects.size).toBe(1);
+    t.clock.advance(25 * HOUR);
+    await runCleanup(t.ctx);
+    expect(fake.objects.size).toBe(0);
   });
 
   it('keeps old files readable from the local disk after switching the driver', async () => {
@@ -322,7 +338,7 @@ describe('deleting stored files through the drivers', () => {
 });
 
 describe('cleanup per driver and the deletion queue', () => {
-  it('sweeps orphans of every driver, keeping referenced, young, queued and foreign objects', async () => {
+  it('sweeps local orphans only and never deletes unknown bucket objects, keeping referenced, young, queued and foreign objects', async () => {
     const { t, fake } = await createFakeS3App();
     const owner = await t.createUser();
     const transferId = insertTransfer(t, {
@@ -363,10 +379,13 @@ describe('cleanup per driver and the deletion queue', () => {
     utimesSync(localOrphan, old, old);
 
     const report = await runCleanup(t.ctx);
-    expect(report.orphanFiles).toBe(2); // one S3, one local
+    // A restored backup shares the production bucket: what it does not know is not its to delete.
+    expect(report.orphanFiles).toBe(1);
+    expect(report.unknownRemoteObjects).toBe(1);
+    expect(fake.deleteCalls).toEqual([]);
     expect(report.failedSteps).toEqual([]);
     expect([...fake.objects.keys()].sort()).toEqual(
-      [kept.name, young, queued, 'foreign.txt'].sort(),
+      [kept.name, orphan, young, queued, 'foreign.txt'].sort(),
     );
     expect(existsSync(localOrphan)).toBe(false);
   });
@@ -394,7 +413,7 @@ describe('cleanup per driver and the deletion queue', () => {
     expect((await runCleanup(t.ctx)).failedSteps).toEqual([]);
   });
 
-  it('processes only due deletions, retries failures and gives up after too many attempts', async () => {
+  it('processes only due deletions, retries failures and slows down after too many attempts', async () => {
     const { t, fake } = await createFakeS3App();
     const now = nowSec(t);
     const due = randomUUID();
@@ -428,7 +447,7 @@ describe('cleanup per driver and the deletion queue', () => {
     expect((await runCleanup(t.ctx)).deletedQueued).toBe(1);
     expect(fake.objects.has(later)).toBe(false);
 
-    // A failing backend: attempts go up, the row stays, then it is dropped.
+    // A failing backend: attempts go up, the row stays and is never given up.
     fake.failDelete = true;
     fake.objects.set(stuck, { data: Buffer.from('x'), mtimeSeconds: nowSec(t) });
     insert(stuck, 0);
@@ -440,10 +459,16 @@ describe('cleanup per driver and the deletion queue', () => {
       .update(storageDeletions)
       .set({ attempts: MAX_DELETION_ATTEMPTS - 1 })
       .run();
-    const drop = await runCleanup(t.ctx);
-    expect(drop.droppedDeletions).toBe(1);
-    expect(t.db.db.select().from(storageDeletions).all()).toHaveLength(0);
-    expect(fake.objects.has(stuck)).toBe(true); // the orphan sweep will catch it once it is old
+    expect((await runCleanup(t.ctx)).postponedDeletions).toBe(1);
+    expect(t.db.db.select().from(storageDeletions).get()?.attempts).toBe(MAX_DELETION_ATTEMPTS);
+    const calls = fake.deleteCalls.length;
+    t.clock.advance(HOUR);
+    await runCleanup(t.ctx);
+    expect(fake.deleteCalls).toHaveLength(calls); // only once a day from now on
+    fake.failDelete = false;
+    t.clock.advance(24 * HOUR);
+    expect((await runCleanup(t.ctx)).deletedQueued).toBe(1);
+    expect(fake.objects.has(stuck)).toBe(false);
   });
 
   it('asks remote drivers to recover, never the local one (its recover is startup-only)', async () => {
