@@ -29,6 +29,10 @@ Chi ha l'archivio può decifrare tutti i file. Conservalo cifrato oppure offline
 Se salvi i file su un servizio compatibile S3 ([Archiviazione S3](./s3-storage)), l'archivio contiene solo i file ancora sul disco locale. Fai il backup del bucket a parte: versioning o replica del provider, oppure un `rclone sync` periodico verso un altro bucket. L'archivio contiene comunque ciò che serve per decifrare quei file: il backup del database (la chiave avvolta di ogni file e le impostazioni S3 cifrate) e la chiave master. Senza il bucket, o senza la chiave master, i file sono persi.
 :::
 
+::: danger Ripristinare una copia mentre la produzione è attiva
+Il database contiene le impostazioni S3, quindi una copia ripristinata usa lo **stesso bucket** della produzione. Non elimina mai gli oggetti che non conosce, ma elimina i file dei propri trasferimenti quando scadono o vengono cancellati, e sono i file di produzione. Per provare un ripristino altrove, blocca l'accesso della macchina di prova all'endpoint S3, oppure usa una chiave che non può eliminare.
+:::
+
 ## Ripristino
 
 Ripristino su un'installazione pulita o rotta (stessa versione o più recente). Gli stessi passi li stampa `./scripts/backup.sh --help`.

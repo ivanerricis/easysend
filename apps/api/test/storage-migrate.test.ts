@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, utimesSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { StorageMigration } from '@easysend/shared';
@@ -116,6 +116,106 @@ describe('storage migration service', () => {
     t.clock.advance(SOURCE_GRACE_SECONDS + 5);
     await runCleanup(t.ctx);
     expect(fake.objects.size).toBe(0);
+  });
+
+  it.each([
+    ['s3', 'local'],
+    ['local', 's3'],
+  ] as const)(
+    'keeps the files after a move to %s and back to %s within the grace period',
+    async (first, back) => {
+      const { t, fake } = await createFakeS3App({}, { active: back === 's3' });
+      const fx = await createTransferFixture(t, {
+        storage: back,
+        files: SPECS,
+        expiresInSeconds: 86_400,
+      });
+      for (const target of [first, back]) {
+        await (
+          await startMigration(t.ctx, { target, startedBy: null })
+        ).done;
+        expect(latestMigration(t.ctx)).toMatchObject({ status: 'done', doneFiles: 3 });
+        t.clock.advance(60);
+      }
+      // Only the abandoned copies wait for deletion.
+      const queue = t.ctx.db.select().from(storageDeletions).all();
+      expect(queue.map((q) => q.storage)).toEqual([first, first, first]);
+      for (let run = 0; run < 3; run += 1) {
+        t.clock.advance(SOURCE_GRACE_SECONDS + 5);
+        await runCleanup(t.ctx);
+      }
+      await downloadOk(t, fx);
+      expect(t.ctx.db.select().from(storageDeletions).all()).toHaveLength(0);
+      expect(fake.objects.size).toBe(back === 's3' ? 3 : 0);
+    },
+  );
+
+  it('drops a queued deletion that names the live copy of a file', async () => {
+    const { t } = await createFakeS3App({}, { active: false });
+    const fx = await createTransferFixture(t, { files: SPECS });
+    t.ctx.db
+      .insert(storageDeletions)
+      .values({ storage: 'local', name: rows(t)[0]!.storageName, deleteAfter: 0 })
+      .run();
+    expect((await runCleanup(t.ctx)).deletedQueued).toBe(0);
+    expect(t.ctx.db.select().from(storageDeletions).all()).toHaveLength(0);
+    await downloadOk(t, fx);
+  });
+
+  it('keeps a queued source while the copy in use is missing', async () => {
+    const { t, fake } = await createFakeS3App({}, { active: false });
+    await createTransferFixture(t, {
+      files: [{ name: 'a.bin', size: 500 }],
+      expiresInSeconds: 86_400,
+    });
+    await (
+      await startMigration(t.ctx, { target: 's3', startedBy: null })
+    ).done;
+    const { storageName } = rows(t)[0]!;
+    fake.objects.delete(storageName);
+    t.clock.advance(SOURCE_GRACE_SECONDS + 5);
+    expect((await runCleanup(t.ctx)).retriedDeletions).toBe(1);
+    expect(existsSync(storagePath(t.ctx.config, storageName))).toBe(true);
+  });
+
+  it('does not sweep a file that comes into use while the orphans are being listed', async () => {
+    const { t } = await createFakeS3App({}, { active: false });
+    await createTransferFixture(t, { files: [{ name: 'a.bin', size: 500 }] });
+    const row = rows(t)[0]!;
+    const path = storagePath(t.ctx.config, row.storageName);
+    const old = t.clock() / 1000 - 5 * 3600;
+    utimesSync(path, old, old);
+    t.ctx.db.delete(transferFiles).run();
+    const local = t.ctx.storage.forFile('local');
+    const storage = {
+      ...t.ctx.storage,
+      forFile: (kind: 'local' | 's3') =>
+        kind === 's3'
+          ? t.ctx.storage.forFile(kind)
+          : {
+              ...local,
+              async *list() {
+                t.ctx.db.insert(transferFiles).values(row).run();
+                yield* local.list();
+              },
+            },
+    };
+    expect((await runCleanup({ ...t.ctx, storage })).orphanFiles).toBe(0);
+    expect(existsSync(path)).toBe(true);
+  });
+
+  it('keeps the copy when another process moved the file first', async () => {
+    const { t, fake } = await createFakeS3App({}, { active: false });
+    const fx = await createTransferFixture(t, { files: [{ name: 'a.bin', size: 5000 }] });
+    const realPut = fake.put.bind(fake);
+    fake.put = async (name, source, size) => {
+      await realPut(name, source, size);
+      t.ctx.db.update(transferFiles).set({ storage: 's3' }).run();
+    };
+    await (
+      await startMigration(t.ctx, { target: 's3', startedBy: null })
+    ).done;
+    await downloadOk(t, fx);
   });
 
   it('finishes at once when there is nothing to move', async () => {
