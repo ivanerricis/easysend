@@ -32,7 +32,11 @@ paths:
 
 ## Eliminazioni
 
-- Le righe DB si cancellano in transazione, poi `deleteStoredObjects` chiama il driver di ogni file; se fallisce (o S3 non risponde) l'oggetto finisce in `storage_deletions`. La pulizia oraria li riprova; dopo `MAX_DELETION_ATTEMPTS` (10) la riga si scarta con un warning (gli orfani li recupera comunque la scansione). La pulizia degli orfani scorre entrambi i driver e chiude i multipart vecchi.
+- Le righe DB si cancellano in transazione, poi `deleteStoredObjects` chiama il driver di ogni file; se fallisce (o S3 non risponde) l'oggetto finisce in `storage_deletions`. La pulizia oraria li riprova; dopo `MAX_DELETION_ATTEMPTS` (10) una volta al giorno, mai scartati.
+- La scansione degli orfani elimina solo dal disco locale. Nel bucket gli oggetti sconosciuti si contano (`unknownRemoteObjects`, un warning) e non si toccano: un'istanza ripristinata da un backup ha le credenziali del bucket di produzione. Un identificativo di istanza non basterebbe, perché finisce anche nei cloni.
+- Per questo ogni oggetto scritto prima della sua riga è annunciato con `reserveObject` (una cancellazione in coda a 24 ore) e liberato con `releaseObject` nella transazione che crea o sposta la riga: dopo un crash la coda sa cosa eliminare. Chi aggiunge una scrittura su un driver deve fare lo stesso.
+- Subito prima di ogni cancellazione in coda si rilegge il database: se il nome è la copia in uso, la voce si scarta e l'oggetto resta; se il file sta su un altro driver, la copia lì deve esistere con la dimensione giusta (mai cancellare l'ultima copia).
+- La pulizia chiude i multipart vecchi.
 
 ## Migrazione
 
