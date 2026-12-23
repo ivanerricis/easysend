@@ -3,7 +3,7 @@ import { AlertCircle, CheckCircle2, Loader2, Pause, Play, X } from 'lucide-react
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { ACTIVE_PHASES } from '@/features/upload/useUploadSession';
+import { PAGE_BOUND_PHASES } from '@/features/upload/useUploadSession';
 import { LeaveUploadGuard } from './LeaveUploadGuard';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -274,7 +274,7 @@ export function UploadProgressPanel({
         ) : null}
       </div>
 
-      <LeaveUploadGuard active={ACTIVE_PHASES.has(state.phase)} />
+      <LeaveUploadGuard active={PAGE_BOUND_PHASES.has(state.phase)} />
       <ConfirmDialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}

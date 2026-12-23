@@ -13,13 +13,16 @@ const defaultDeps: RunnerDeps<CreateTransferInput> = {
   createUpload: createFileUpload,
 };
 
-export const ACTIVE_PHASES: ReadonlySet<string> = new Set([
+const ACTIVE_PHASES: ReadonlySet<string> = new Set([
   'creating',
   'uploading',
   'paused',
   'processing',
   'finalizing',
 ]);
+
+/** Phases that stop when the page goes away (see `TransferRunner.suspend`). */
+export const PAGE_BOUND_PHASES: ReadonlySet<string> = new Set(['creating', 'uploading', 'paused']);
 
 interface Options<C> {
   /** Receives every runner event (the page persists the draft on `transfer`). */

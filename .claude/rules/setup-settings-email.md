@@ -30,6 +30,7 @@ paths:
 
 - Template TSX nostri (`mail/components.tsx`, tabelle, bottone compatibile Outlook) con `react-dom/server`; React Email scartato (deprecato e pesante). Un solo template `mail/templates/standard.tsx` (dettagli e messaggio facoltativi); HTML e testo dagli stessi testi (`mail/content.ts`).
 - Logo inline CID (`cid:logo`): predefinito PNG da `docs/brand/easysend-horizontal.svg`, personalizzato = variante `email-logo.png` di `logoLight`. Colori, raggio, footer e nome dall'aspetto. Destinatari nella lingua predefinita dell'istanza, proprietari nella propria.
+- `mailer.batch` usa una sola connessione SMTP (pool nodemailer con `maxConnections: 1`), chiusa a fine gruppo; gli invii singoli restano senza pool.
 - SMTP dal setting cifrato o, solo in locale, da `SMTP_DEV_HOST`/`SMTP_DEV_PORT` (Mailpit). Dimensioni con il solo `formatBytes` di shared (unità binarie).
 
 ## Cloudflare
