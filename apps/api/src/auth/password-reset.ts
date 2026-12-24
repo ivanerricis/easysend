@@ -7,6 +7,8 @@ import { randomToken, sha256Hex } from '../crypto/hash.js';
 import { passwordResetTokens, users } from '../db/schema/index.js';
 import { normalizeEmail } from '../users/service.js';
 import { AppError } from '../http/errors.js';
+import { accountIpKey } from './limiters.js';
+import { ipNetwork } from '../http/client-ip.js';
 import { assertNotLimited } from '../http/rate-limit.js';
 
 /** Password reset by email. Welcome links (created by the admin) share table and confirm step. */
@@ -21,11 +23,12 @@ export function createPasswordResetService(ctx: AppContext) {
      * is unknown or disabled nothing is stored and nothing is sent.
      */
     async request(req: Request, email: string): Promise<void> {
-      const [ip, mailbox] = await Promise.all([
-        limiters.resetRequestIp.consume(ctx.clientIp(req)),
-        limiters.resetRequestEmail.consume(normalizeEmail(email)),
-      ]);
-      if (ip.limited || mailbox.limited) return;
+      // One after the other: a refused request must not use up the limit of somebody else's email.
+      const ip = ipNetwork(ctx.clientIp(req));
+      const account = normalizeEmail(email);
+      if ((await limiters.resetRequestIp.consume(ip)).limited) return;
+      if ((await limiters.resetRequestEmailIp.consume(accountIpKey(account, ip))).limited) return;
+      if ((await limiters.resetRequestEmail.consume(account)).limited) return;
 
       const user = db
         .select()
@@ -106,8 +109,11 @@ export function createPasswordResetService(ctx: AppContext) {
         });
         return user.email;
       });
-      // Two-factor settings are left untouched on purpose. A reset also lifts a login lockout.
-      await limiters.loginAccount.reset(normalizeEmail(email));
+      // Two-factor settings are left untouched on purpose. A reset also lifts a lockout of
+      // the password step (not of the second factor: it proves nothing about that).
+      const account = normalizeEmail(email);
+      await limiters.loginAccount.reset(account);
+      await limiters.loginAccountIp.reset(accountIpKey(account, ipNetwork(ctx.clientIp(req))));
     },
   };
 }

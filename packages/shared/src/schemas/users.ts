@@ -98,7 +98,8 @@ export type ReauthRequest = z.infer<typeof reauthRequestSchema>;
 /** Pending TOTP enrolment: the secret is also shown as text next to the QR code. */
 export const twoFactorSetupResponseSchema = z.object({
   secret: z.string().min(16).max(128),
-  otpauthUri: z.string().max(512),
+  /** Holds the percent-encoded instance name twice: up to 9 characters for each one of it. */
+  otpauthUri: z.string().max(4096),
 });
 export type TwoFactorSetupResponse = z.infer<typeof twoFactorSetupResponseSchema>;
 

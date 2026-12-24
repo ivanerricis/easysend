@@ -27,12 +27,22 @@ export const AUTH_POLICY = {
   /** Lifetime of the pre-login CSRF cookie. */
   csrfCookieSeconds: DAY,
   limits: {
-    /** Failed logins (password or second factor) per account. */
-    loginAccount: { points: 5, durationSeconds: 15 * MINUTE, blockSeconds: 15 * MINUTE },
+    /** Wrong passwords per account and client IP: a stranger must not lock out the owner. */
+    loginAccountIp: { points: 5, durationSeconds: 15 * MINUTE, blockSeconds: 15 * MINUTE },
+    /**
+     * Wrong passwords per account from anywhere, against distributed guessing. Higher than
+     * `loginIp`, so that a single address cannot reach it.
+     */
+    loginAccount: { points: 30, durationSeconds: 15 * MINUTE, blockSeconds: 15 * MINUTE },
+    /** Wrong second factors per account from anywhere: only who has the password gets there. */
+    loginSecondFactor: { points: 5, durationSeconds: 15 * MINUTE, blockSeconds: 15 * MINUTE },
     /** Failed logins per client IP. */
     loginIp: { points: 20, durationSeconds: 15 * MINUTE, blockSeconds: 15 * MINUTE },
     resetRequestIp: { points: 5, durationSeconds: HOUR, blockSeconds: HOUR },
-    resetRequestEmail: { points: 3, durationSeconds: HOUR, blockSeconds: HOUR },
+    /** Per email and client IP. */
+    resetRequestEmailIp: { points: 3, durationSeconds: HOUR, blockSeconds: HOUR },
+    /** Per email from anywhere; higher than `resetRequestIp`, for the same reason as above. */
+    resetRequestEmail: { points: 10, durationSeconds: HOUR, blockSeconds: HOUR },
     resetConfirmIp: { points: 10, durationSeconds: HOUR, blockSeconds: HOUR },
     /** Wrong password or code when re-authenticating a sensitive operation, per user and kind. */
     reauth: { points: 5, durationSeconds: 15 * MINUTE, blockSeconds: 15 * MINUTE },

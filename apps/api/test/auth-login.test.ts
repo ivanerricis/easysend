@@ -163,10 +163,50 @@ describe('POST /api/auth/login', () => {
       expect((await postLogin(client, other)).status).toBe(200);
     });
 
+    it('a stranger who fails cannot lock out the owner on another address', async () => {
+      const t = await createTestApp();
+      const user = await t.createUser();
+      const client = await csrfClient(t);
+      t.ctx.clientIp = () => '203.0.113.66';
+      // As many as the address may send: far beyond the lockout of its own attempts.
+      for (let i = 0; i < 25; i++) await postLogin(client, user, 'wrong-password-1');
+      expect((await postLogin(client, user)).status).toBe(429);
+      t.ctx.clientIp = () => '198.51.100.7';
+      expect((await postLogin(client, user)).status).toBe(200);
+    });
+
+    it('counts a whole IPv6 network as one address', async () => {
+      const t = await createTestApp();
+      const user = await t.createUser();
+      const client = await csrfClient(t);
+      for (let i = 1; i <= 35; i++) {
+        t.ctx.clientIp = () => `2001:db8:0:7::${i.toString(16)}`;
+        await postLogin(client, user, 'wrong-password-1');
+      }
+      expect(errorCode(await postLogin(client, user))).toBe('ACCOUNT_LOCKED');
+      t.ctx.clientIp = () => '2001:db8:0:8::1';
+      expect((await postLogin(client, user)).status).toBe(200);
+    });
+
+    it('still locks the account when the guesses come from many addresses', async () => {
+      const t = await createTestApp();
+      const user = await t.createUser();
+      const client = await csrfClient(t);
+      let last = '';
+      for (let i = 0; i < 30; i++) {
+        t.ctx.clientIp = () => `203.0.113.${i}`;
+        last = errorCode(await postLogin(client, user, 'wrong-password-1')) ?? '';
+        if (i < 29) expect(last).toBe('INVALID_CREDENTIALS');
+      }
+      expect(last).toBe('ACCOUNT_LOCKED');
+      t.ctx.clientIp = () => '198.51.100.7';
+      expect(errorCode(await postLogin(client, user))).toBe('ACCOUNT_LOCKED');
+    });
+
     it('unlocks once the window has passed', async () => {
       const t = await createTestApp();
       // The limiter runs on the real clock: a one second window keeps the test fast.
-      t.ctx.limiters.loginAccount = createLimiter({
+      t.ctx.limiters.loginAccountIp = createLimiter({
         points: 5,
         durationSeconds: 1,
         blockSeconds: 1,
