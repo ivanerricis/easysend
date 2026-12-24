@@ -12,7 +12,12 @@ import type {
 import { transfers, uploadRequests, uploads, users } from '../src/db/schema/index.js';
 import { runCleanup } from '../src/jobs/cleanup.js';
 import { csrfClient } from './auth-flow.js';
-import { TRANSFER_POLICY, anonymousUploadCost } from '../src/transfers/policy.js';
+import {
+  GUEST_UPLOAD_IDLE_SECONDS,
+  GUEST_UPLOAD_START_SECONDS,
+  TRANSFER_POLICY,
+  anonymousUploadCost,
+} from '../src/transfers/policy.js';
 import { bodyAs, errorCode, type TestApp, type TestClient } from './helpers.js';
 import { loginAs } from './session-helpers.js';
 import { createUploadApp, settle, uploadMetadata, userWithClient } from './upload-helpers.js';
@@ -440,25 +445,57 @@ describe('upload requests: public API', () => {
     expect(errorCode(await client.post(`/api/transfers/${a.transferId}/resend`))).toBe('CONFLICT');
   });
 
-  it('refuses the next chunk and finalize once the request is revoked', async () => {
-    const { t, client } = await setup();
+  it('deletes what is still uploading once the request is revoked, and frees its space', async () => {
+    const { t, client, owner } = await setup();
     const req = await createRequest(client);
     const s = await startSubmission(t, req.token);
     const data = randomBytes(2000);
+    await upload(s, randomBytes(500));
+    await settle(t);
+    const usedBytes = () =>
+      t.db.db.select().from(users).where(eq(users.id, owner.id)).get()?.usedBytes;
+    expect(usedBytes()).toBe(500);
     const created = await tusCreate(s, data.length);
     const location = String(created.headers.location);
     expect((await tusPatch(s, location, data.subarray(0, 1000))).status).toBe(204);
 
     await client.post(`/api/requests/${req.id}/revoke`);
     const next = await tusPatch(s, location, data.subarray(1000), 1000);
-    expect(next.status).toBe(410);
-    expect(errorCode(next)).toBe('REQUEST_REVOKED');
-    expect(errorCode(await tusCreate(s, 10))).toBe('REQUEST_REVOKED');
+    expect(next.status).toBe(404);
+    expect(errorCode(await tusCreate(s, 10))).toBe('TRANSFER_NOT_FOUND');
+    expect(t.db.db.select().from(uploads).all()).toHaveLength(0);
+    expect(t.db.db.select().from(transfers).all()).toHaveLength(0);
+    expect(usedBytes()).toBe(0);
     expect(
       errorCode(await s.anon.post(submissionPath(req.token, s, '/finalize'), withToken(s))),
-    ).toBe('REQUEST_REVOKED');
-    // The uploader can still cancel.
-    expect((await s.anon.delete(submissionPath(req.token, s), withToken(s))).status).toBe(204);
+    ).toBe('TRANSFER_NOT_FOUND');
+    expect(errorCode(await s.anon.get(`/api/r/${req.token}`))).toBe('REQUEST_REVOKED');
+  });
+
+  it('gives back the reserved space of guest uploads that never start or stop', async () => {
+    const { t, client } = await setup();
+    const req = await createRequest(client);
+    const s = await startSubmission(t, req.token);
+    const idOf = (res: { headers: Record<string, unknown> }) =>
+      String(res.headers.location).split('/').pop()!;
+    const silent = await tusCreate(s, 2000);
+    const started = await tusCreate(s, 2000);
+    const patch = await tusPatch(s, String(started.headers.location), randomBytes(1000));
+    expect(patch.status).toBe(204);
+    const left = () =>
+      t.db.db
+        .select()
+        .from(uploads)
+        .all()
+        .map((row) => row.id);
+
+    t.clock.advance(GUEST_UPLOAD_START_SECONDS + 1);
+    await runCleanup(t.ctx);
+    expect(left()).toEqual([idOf(started)]);
+    expect(idOf(silent)).not.toBe(idOf(started));
+    t.clock.advance(GUEST_UPLOAD_IDLE_SECONDS);
+    await runCleanup(t.ctx);
+    expect(left()).toEqual([]);
   });
 
   it('rate limits new submissions per IP', async () => {

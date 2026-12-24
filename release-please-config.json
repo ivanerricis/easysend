@@ -14,6 +14,22 @@
           "type": "json",
           "path": "package.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "generic",
+          "path": "README.md"
+        },
+        {
+          "type": "generic",
+          "path": "README.it.md"
+        },
+        {
+          "type": "generic",
+          "path": "docs/guide/install.md"
+        },
+        {
+          "type": "generic",
+          "path": "docs/it/guide/install.md"
         }
       ]
     }

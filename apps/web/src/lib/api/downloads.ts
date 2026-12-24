@@ -1,4 +1,8 @@
-import type { DownloadInfoResponse, UnlockRequest } from '@easysend/shared';
+import {
+  encodeFileSelection,
+  type DownloadInfoResponse,
+  type UnlockRequest,
+} from '@easysend/shared';
 import { createApi } from './endpoint';
 
 const api = createApi(['downloads.info', 'downloads.unlock'] as const);
@@ -26,10 +30,10 @@ export function downloadFileUrl(token: string, fileId: string): string {
   return `/api/downloads/${encodeURIComponent(token)}/files/${encodeURIComponent(fileId)}`;
 }
 
-/** URL of the zip stream; `fileIds` limits it to a subset of the files. */
-export function downloadZipUrl(token: string, fileIds?: readonly string[]): string {
+/** URL of the zip stream; `selected` (one flag per file of the info, in order) limits it to some. */
+export function downloadZipUrl(token: string, selected?: readonly boolean[]): string {
   const base = `/api/downloads/${encodeURIComponent(token)}/zip`;
-  return fileIds && fileIds.length > 0
-    ? `${base}?fileIds=${encodeURIComponent(fileIds.join(','))}`
+  return selected?.includes(true) && selected.includes(false)
+    ? `${base}?selection=${encodeFileSelection(selected)}`
     : base;
 }

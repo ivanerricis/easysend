@@ -77,7 +77,7 @@
   },
   "saved": "Request saved",
   "revokeTitle": "Revoke this request?",
-  "revokeDescription": "The link stops accepting files right away. Files already received stay among your transfers.",
+  "revokeDescription": "The link stops accepting files right away and uploads still in progress are deleted. Files already received stay among your transfers.",
   "revoked": "Request revoked",
   "deleteTitle": "Delete this request?",
   "deleteDescription": "The request is deleted and the link stops working. Files already received stay among your transfers.",

@@ -1,9 +1,10 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { downloadLogs, transferFiles, transfers } from '../src/db/schema/index.js';
 import { storagePath } from '../src/storage/paths.js';
-import { createTestApp, makeTempDir, type TestApp } from './helpers.js';
+import { encodeFileSelection } from '@easysend/shared';
+import { bodyAs, createTestApp, makeTempDir, type TestApp } from './helpers.js';
 import {
   binaryErrorCode,
   binaryRequest,
@@ -66,6 +67,44 @@ describe('GET /api/downloads/:token/zip', () => {
     expect(res.status).toBe(404);
     expect(binaryErrorCode(res)).toBe('FILE_NOT_FOUND');
     expect(downloadCount(t, fx.id)).toBe(0);
+  });
+
+  it('takes a compact selection and refuses one that does not fit', async () => {
+    const t = await setup();
+    const fx = await createTransferFixture(t, {
+      files: Array.from({ length: 20 }, (_, i) => ({ name: `f${i}.txt`, size: 3 })),
+    });
+    const info = bodyAs<{ files: { name: string }[] }>(
+      await t.client().get(`/api/downloads/${fx.token}`),
+    );
+    const flags = info.files.map((_, i) => i % 2 === 0);
+    const url = `/api/downloads/${fx.token}/zip?selection=`;
+    const res = await binaryRequest(t.app, url + encodeFileSelection(flags));
+    expect([...(await readZip(res.body)).keys()].sort()).toEqual(
+      info.files
+        .filter((_, i) => flags[i])
+        .map((f) => f.name)
+        .sort(),
+    );
+    for (const bad of [encodeFileSelection([true]), encodeFileSelection(flags.map(() => false))]) {
+      expect(binaryErrorCode(await binaryRequest(t.app, url + bad))).toBe('FILE_NOT_FOUND');
+    }
+    expect(downloadCount(t, fx.id)).toBe(1);
+  });
+
+  it('answers 503 without counting when the storage cannot open the files', async () => {
+    const t = await setup();
+    const fx = await createTransferFixture(t, { files: [{ name: 'a', size: 5 }], maxDownloads: 1 });
+    const { storageName } = t.ctx.db.select().from(transferFiles).get()!;
+    const stored = storagePath(t.config, storageName);
+    const content = readFileSync(stored);
+    rmSync(stored);
+    const res = await binaryRequest(t.app, `/api/downloads/${fx.token}/zip`);
+    expect(res.status).toBe(503);
+    expect(binaryErrorCode(res)).toBe('STORAGE_UNAVAILABLE');
+    expect(downloadCount(t, fx.id)).toBe(0);
+    writeFileSync(stored, content);
+    expect((await binaryRequest(t.app, `/api/downloads/${fx.token}/zip`)).status).toBe(200);
   });
 
   it('needs the unlock cookie, applies the limit and does not count HEAD', async () => {

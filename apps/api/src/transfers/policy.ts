@@ -4,6 +4,14 @@ import type { LimitPolicy } from '../auth/policy.js';
 const MINUTE = 60;
 const HOUR = 3600;
 
+/**
+ * An upload of a guest reserves the space of the request owner from its creation, so it is dropped
+ * sooner than the owner's own: after an hour if nothing arrives, then after six without activity
+ * (never later than INCOMPLETE_UPLOAD_TTL_HOURS from its creation).
+ */
+export const GUEST_UPLOAD_START_SECONDS = HOUR;
+export const GUEST_UPLOAD_IDLE_SECONDS = 6 * HOUR;
+
 /** Rate limits and fixed durations of transfers and public downloads. */
 export const TRANSFER_POLICY = {
   limits: {

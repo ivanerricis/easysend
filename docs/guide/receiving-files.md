@@ -18,7 +18,7 @@ A transfer normally goes from you to someone else. A **file request** goes the o
 | Maximum number of uploads    | Optional. After this many completed uploads the link stops accepting files.                                                  |
 | Ask for name / ask for email | Makes the field required on the upload page. Both are optional for the uploader otherwise.                                   |
 
-You can edit a request later (the changes apply to the next uploads), **revoke** it (the link stops accepting files at once) or delete it. Files already received stay in your transfers in every case.
+You can edit a request later (the changes apply to the next uploads), **revoke** it (the link stops accepting files at once, and uploads still in progress are deleted) or delete it. Files already received stay in your transfers in every case.
 
 ## What the uploader sees
 

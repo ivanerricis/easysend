@@ -155,12 +155,12 @@ describe('DownloadPage', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select two.pdf' }));
     expect(screen.getByRole('link', { name: 'Download selected as ZIP' })).toHaveAttribute(
       'href',
-      `/api/downloads/${TOKEN}/zip?fileIds=f2`,
+      `/api/downloads/${TOKEN}/zip?selection=Ag`,
     );
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all files' }));
     expect(screen.getByRole('link', { name: 'Download selected as ZIP' })).toHaveAttribute(
       'href',
-      `/api/downloads/${TOKEN}/zip?fileIds=f1%2Cf2`,
+      `/api/downloads/${TOKEN}/zip`,
     );
   });
 

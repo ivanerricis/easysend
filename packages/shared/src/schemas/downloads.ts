@@ -59,10 +59,12 @@ export const unlockRequestSchema = z.object({
 export type UnlockRequest = z.infer<typeof unlockRequestSchema>;
 
 /**
- * Zip download. `fileIds` is a comma-separated list of file ids; when omitted the zip
- * contains every file of the transfer.
+ * Zip download of every file, or of a part of them: `selection` (made by `encodeFileSelection`,
+ * wins over the other) holds one bit per file in the order of `downloads.info`; `fileIds` is a
+ * comma-separated list of ids, for short lists.
  */
 export const zipQuerySchema = z.object({
+  selection: z.string().min(1).max(1024).optional(),
   fileIds: z.string().min(1).max(4096).optional(),
 });
 export type ZipQuery = z.infer<typeof zipQuerySchema>;

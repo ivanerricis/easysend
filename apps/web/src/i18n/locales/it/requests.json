@@ -77,7 +77,7 @@
   },
   "saved": "Richiesta salvata",
   "revokeTitle": "Revocare questa richiesta?",
-  "revokeDescription": "Il link smette subito di accettare file. I file già ricevuti restano tra i trasferimenti.",
+  "revokeDescription": "Il link smette subito di accettare file e gli invii ancora in corso vengono eliminati. I file già ricevuti restano tra i trasferimenti.",
   "revoked": "Richiesta revocata",
   "deleteTitle": "Eliminare questa richiesta?",
   "deleteDescription": "La richiesta viene eliminata e il link smette di funzionare. I file già ricevuti restano tra i trasferimenti.",

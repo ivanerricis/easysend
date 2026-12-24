@@ -22,6 +22,7 @@ paths:
 - Cifratura fallita = upload `aborted`: `finalize` risponde `UPLOAD_FAILED` finché il file non si rimanda (stesso nome, percorso e dimensione: la nuova creazione sostituisce la riga `aborted`). La pulizia non tocca le righe `aborted` di una bozza ancora viva. Il runner segna i file in errore e "Riprova" rimanda solo quelli.
 - Formato v1: AES-256-GCM a segmenti da 64 KiB, record `ciphertext ‖ tag`, nonce = prefisso casuale 7 byte ‖ indice uint32 ‖ flag ultimo (STREAM); chiave dati per file wrapped con la chiave `file` in formato `v1:`.
 - `used_bytes` = somma in chiaro dei file completati. Quota: `used_bytes + upload in volo + Upload-Length ≤ quota`; spazio: su disco locale `libero − riserva ≥ 2 × dimensione`, con S3 `libero(TMP_UPLOAD_DIR) − riserva ≥ 1 × dimensione` (vedi `storage.md`), sottraendo ciò che gli altri upload dello stesso trasferimento devono ancora scrivere (controllo nella transazione di `registerUpload`).
+- Upload di un ospite (richiesta di file): lo spazio è riservato sulla quota del proprietario, quindi scade prima: 1 ora se non arriva nulla, poi 6 ore senza attività (`GUEST_UPLOAD_*`), mai oltre `INCOMPLETE_UPLOAD_TTL_HOURS`. Revocare o eliminare la richiesta cancella gli invii in corso.
 - Id degli upload tus validati con lo schema Zod prima di ogni accesso al DB. Non si usa `cleanUpExpiredUploads` di tus (cancellerebbe upload in elaborazione).
 - Migrazioni all'avvio: backup `sqlite.backup()` prima di ogni migrazione su DB non vuoto (ultimi 5).
 
@@ -36,7 +37,7 @@ paths:
 - Pagina pubblica `PUBLIC_URL/d/<token>`, token 32 byte base64url. Sblocco password: cookie `es_dl` = `exp.HMAC(transferId:exp:impronta password_hash)`, `Path=/api/downloads/<token>`, 1 ora; cambiare o togliere la password lo invalida.
 - Conteggio: ogni richiesta (file o zip) dal byte 0; il primo fa partire la notifica. Un download di file conteggiato imposta `es_dlr` = `exp.HMAC(resume:transferId:fileId:exp)` (chiave `download-cookie`, `Path=/api/downloads/<token>/files/<fileId>`, Lax, 24 ore): un Range che non parte da 0 è gratis solo con quel cookie, altrimenti conta (`curl -C -` consuma un download a ogni ripresa).
 - Limite stretto: raggiunto il limite si rifiutano anche i Range.
-- Zip in streaming senza compressione (`yazl`, store, ZIP64 automatico) con `Content-Length` calcolato, un file aperto alla volta.
+- Zip in streaming senza compressione (`yazl`, store, ZIP64 automatico) con `Content-Length` calcolato, un file aperto alla volta. Il primo file si apre prima di contare il download: storage irraggiungibile = 503 senza consumarlo. Selezione parziale nella query `selection` (`encodeFileSelection`: un bit per file nell'ordine di `downloads.info`, 834 caratteri per 5000 file); `fileIds` resta per liste corte.
 - `transfers.notified_at` = solo "mittente avvisato del primo download"; se l'invio fallisce torna NULL e il download successivo riprova.
 - Rate limit (`transfers/policy.ts`): creazione e reinvio 30/ora per utente, download 600/10 min per IP, password 10 errori/15 min per link+IP e 50/ora per link.
 

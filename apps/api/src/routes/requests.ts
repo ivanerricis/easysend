@@ -145,7 +145,19 @@ export function requestsRouter(ctx: AppContext): Router {
     sendJson(res, 'requests.update', 200, detailOf(row.id));
   });
 
-  router.post('/requests/:id/revoke', ...guards('requests.revoke'), (req, res) => {
+  /** Deletes the submissions still uploading: they hold the owner's quota. */
+  const deleteDrafts = async (requestId: string, reason: 'request_revoked' | 'request_deleted') => {
+    const drafts = db
+      .select({ id: transfers.id })
+      .from(transfers)
+      .where(and(eq(transfers.uploadRequestId, requestId), eq(transfers.status, 'uploading')))
+      .all();
+    for (const draft of drafts) {
+      await deleteTransfer(ctx, draft.id, { actorId: null, reason });
+    }
+  };
+
+  router.post('/requests/:id/revoke', ...guards('requests.revoke'), async (req, res) => {
     const row = loadRequestForOwner(ctx, validParams<IdParams>(req).id, req.auth!.user.id);
     if (row.status === 'active') {
       db.transaction((tx) => {
@@ -162,20 +174,15 @@ export function requestsRouter(ctx: AppContext): Router {
         );
       });
     }
+    // Also on a repeated call, in case the first one was interrupted.
+    await deleteDrafts(row.id, 'request_revoked');
     sendJson(res, 'requests.revoke', 200, detailOf(row.id));
   });
 
   router.delete('/requests/:id', ...guards('requests.delete'), async (req, res) => {
     const row = loadRequestForOwner(ctx, validParams<IdParams>(req).id, req.auth!.user.id);
     // Submissions still uploading go with the request; received transfers stay (FK set null).
-    const drafts = db
-      .select({ id: transfers.id })
-      .from(transfers)
-      .where(and(eq(transfers.uploadRequestId, row.id), eq(transfers.status, 'uploading')))
-      .all();
-    for (const draft of drafts) {
-      await deleteTransfer(ctx, draft.id, { actorId: null, reason: 'request_deleted' });
-    }
+    await deleteDrafts(row.id, 'request_deleted');
     db.transaction((tx) => {
       tx.delete(uploadRequests).where(eq(uploadRequests.id, row.id)).run();
       auditRequest(

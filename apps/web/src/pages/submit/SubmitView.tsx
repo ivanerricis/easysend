@@ -166,6 +166,10 @@ export function SubmitView({ token, info }: SubmitViewProps) {
     }
     if (event.type === 'error' && isApiError(event.error)) {
       if (DRAFT_GONE_CODES.has(event.error.code)) clearSubmissionDraft(token);
+      // Revoking the request deletes its submissions: the info query then shows the closed page.
+      if (DRAFT_GONE_CODES.has(event.error.code) || event.error.code === 'NOT_FOUND') {
+        void refreshInfo();
+      }
       if (PAGE_LEVEL_CODES.has(event.error.code)) {
         clearSubmissionDraft(token);
         void refreshInfo(); // the info query answers the same error and the page shows it
