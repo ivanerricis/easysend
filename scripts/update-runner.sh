@@ -15,6 +15,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
 
 MAX_REQUEST_BYTES=256
+# The path unit starts at once: an older request was left behind (e.g. the service was off) and the
+# panel has told the admin that nobody took it. Also refused when it claims to be from the future.
+MAX_REQUEST_AGE=600
 FINALIZED=0
 STARTED=''
 
@@ -35,12 +38,12 @@ cleanup() {
   return "$rc"
 }
 
-# parse_request FILE: sets REQ_ID, REQ_VERSION (valid ones only) and returns 1 if the content is
+# parse_request FILE: sets REQ_ID, REQ_VERSION, REQ_TIME (valid ones only) and returns 1 if the content is
 # anything other than the three expected lines. No eval, no source.
 parse_request() {
   local file="$1" line key value
   local seen_id=0 seen_version=0 seen_requested=0 bad=0
-  REQ_ID='' REQ_VERSION=''
+  REQ_ID='' REQ_VERSION='' REQ_TIME=0
   while IFS= read -r line || [[ -n "$line" ]]; do
     if [[ "$line" =~ ^([a-zA-Z]+)=(.*)$ ]]; then
       key="${BASH_REMATCH[1]}" value="${BASH_REMATCH[2]}"
@@ -57,12 +60,12 @@ parse_request() {
       version)
         if ((seen_version)); then bad=1; fi
         seen_version=1
-        if [[ "$value" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then REQ_VERSION="$value"; else bad=1; fi
+        if [[ "$value" =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$ ]]; then REQ_VERSION="$value"; else bad=1; fi
         ;;
       requestedAt)
         if ((seen_requested)); then bad=1; fi
         seen_requested=1
-        [[ "$value" =~ ^[0-9]{1,12}$ ]] || bad=1
+        if [[ "$value" =~ ^[0-9]{1,12}$ ]]; then REQ_TIME="$((10#$value))"; else bad=1; fi
         ;;
       *) bad=1 ;;
     esac
@@ -105,7 +108,7 @@ main() {
     finish failed invalid_request
     return 0
   fi
-  local REQ_ID REQ_VERSION valid=1
+  local REQ_ID REQ_VERSION REQ_TIME valid=1
   parse_request "$CONSUMED" || valid=0
   UPDATE_ID="$REQ_ID" UPDATE_TARGET="$REQ_VERSION"
   if ((!valid)); then
@@ -122,6 +125,17 @@ main() {
 
   if [[ -n "$current" && "$current" == "$UPDATE_TARGET" ]]; then
     finish succeeded already_current
+    return 0
+  fi
+  # The container writes the request: whatever it asks for, this can only move forward.
+  if ! version_newer "$UPDATE_TARGET" "$current"; then
+    warn "Request refused: $UPDATE_TARGET is not newer than ${current:-an unknown version}."
+    finish failed invalid_request
+    return 0
+  fi
+  if ((STARTED - REQ_TIME > MAX_REQUEST_AGE || REQ_TIME - STARTED > MAX_REQUEST_AGE)); then
+    warn "Request refused: it was not made in the last $((MAX_REQUEST_AGE / 60)) minutes."
+    finish failed invalid_request
     return 0
   fi
 

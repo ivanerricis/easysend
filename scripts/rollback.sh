@@ -65,6 +65,13 @@ main() {
     warn "No database backup is recorded for the last deploy: the database will be kept as it is."
     keep_db=1
   fi
+  # Checked before anything changes: only the newest 10 manual backups are kept.
+  if ((!keep_db)); then
+    local backup_state
+    backup_state="$(data_file_state "$backup")" || die "Could not check the backup $backup. Nothing was changed."
+    [[ "$backup_state" == present ]] ||
+      die "The backup $backup is no longer there. Nothing was changed. To go back without restoring the database: --keep-db."
+  fi
   confirm "Roll back to $previous?" || die "Aborted."
 
   if [[ -n "$(data_path)" ]] && ! compose_supports_data_path "$DEPLOY_DIR/previous-compose.yml"; then

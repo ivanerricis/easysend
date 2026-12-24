@@ -79,7 +79,7 @@ Prerequisiti: `fnm use` (Node 26), pnpm 12.14.0, Docker Desktop per `local:*`.
 | `pnpm screenshots [-- --keep]` | Stack isolato (:18080), screenshot in `docs/screenshots/`, fallisce su axe o CSP |
 | `pnpm docs:dev` / `docs:build` | Sito VitePress (la build fallisce sui link rotti) |
 | `bash scripts/tests/run.sh` | Test degli script bash di deploy e aggiornamento |
-| `scripts/deploy.sh [ver] [--force] [--no-script-update]`, `rollback.sh [--keep-db]`, `backup.sh [dir]`, `uninstall.sh [--purge]`, `update-service.sh install\|uninstall\|status` | Sull'LXC: deploy con backup e rollback automatico, ritorno alla versione precedente, archivio di backup, disinstallazione, unità systemd dell'aggiornamento con un clic |
+| `scripts/deploy.sh [ver] [--force] [--no-script-update] [--skip-backup]`, `rollback.sh [--keep-db]`, `backup.sh [dir]`, `uninstall.sh [--purge]`, `update-service.sh install\|uninstall\|status` | Sull'LXC: deploy con backup e rollback automatico, ritorno alla versione precedente, archivio di backup, disinstallazione, unità systemd dell'aggiornamento con un clic |
 | `node dist/cli/backup-db.js`, `restore-db.js <nome>` | Nel container api: backup online e ripristino del DB |
 
 Porte occupate: cambiale in `.env.local` (`LOCAL_WEB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`, `DEV_API_PORT`, `DEV_WEB_PORT`).

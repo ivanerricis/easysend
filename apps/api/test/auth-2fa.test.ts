@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_APPEARANCE, INSTANCE_NAME_MAX_LENGTH } from '@easysend/shared';
 import { generateTotpCode } from '../src/auth/totp.js';
 import { AUTH_POLICY } from '../src/auth/policy.js';
 import { decryptSecret } from '../src/crypto/aead.js';
@@ -124,7 +125,7 @@ describe('login with TOTP', () => {
     expect(sessionRows(t)).toHaveLength(0);
   });
 
-  it('counts wrong codes on the account lockout, shared with passwords', async () => {
+  it('locks after 5 wrong codes from any address, whatever the wrong passwords before', async () => {
     const t = await createTestApp();
     const user = await t.createUser({ totp: true });
     const anonymous = await csrfClient(t);
@@ -133,8 +134,10 @@ describe('login with TOTP', () => {
 
     const { client } = await loginAs(t, user, 'mfa_required');
     const bad = { code: wrongCode(user.totpSecret as string, t.clock()) };
-    expect((await client.post('/api/auth/login/2fa', { body: bad })).status).toBe(401);
-    expect((await client.post('/api/auth/login/2fa', { body: bad })).status).toBe(401);
+    for (let i = 0; i < 4; i++) {
+      t.ctx.clientIp = () => `203.0.113.${i}`;
+      expect((await client.post('/api/auth/login/2fa', { body: bad })).status).toBe(401);
+    }
     const locked = await client.post('/api/auth/login/2fa', { body: bad });
     expect(locked.status).toBe(429);
     expect(errorCode(locked)).toBe('ACCOUNT_LOCKED');
@@ -285,6 +288,20 @@ describe('forced 2FA enrolment of an admin', () => {
     expect(errorCode(res)).toBe('INVALID_TOTP_CODE');
     expect(userRow(t, admin.id).totp_enabled).toBe(0);
     expect(unusedRecoveryCodes(t, admin.id)).toBe(0);
+  });
+
+  it('starts the enrolment whatever the script and length of the instance name', async () => {
+    const t = await createTestApp();
+    for (const char of ['転', 'è', '😀']) {
+      const instanceName = char.repeat(INSTANCE_NAME_MAX_LENGTH / char.length);
+      t.ctx.settings.set('appearance', { ...DEFAULT_APPEARANCE, instanceName });
+      const admin = await t.createUser({ role: 'admin' });
+      const { client } = await loginAs(t, admin, 'mfa_setup_required');
+      const setup = await client.post('/api/auth/login/2fa-setup');
+      expect(setup.status).toBe(200);
+      const { otpauthUri } = setup.body as { otpauthUri: string };
+      expect(new URL(otpauthUri).searchParams.get('issuer')).toBe(instanceName);
+    }
   });
 
   it('locks the account after repeated wrong confirmation codes', async () => {

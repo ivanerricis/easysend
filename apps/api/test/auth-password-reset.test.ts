@@ -132,6 +132,18 @@ describe('POST /api/auth/password-reset/request', () => {
     expect(t.mailbox.sent).toHaveLength(5);
   });
 
+  it('a stranger cannot use up the reset emails of somebody else', async () => {
+    const t = await createTestApp();
+    const user = await t.createUser();
+    const client = await csrfClient(t);
+    t.ctx.clientIp = () => '203.0.113.66';
+    for (let i = 0; i < 12; i++) await requestReset(t, user.email, client);
+    await vi.waitFor(() => expect(t.mailbox.sent).toHaveLength(3));
+    t.ctx.clientIp = () => '198.51.100.7';
+    await requestReset(t, user.email, client);
+    await vi.waitFor(() => expect(t.mailbox.sent).toHaveLength(4));
+  });
+
   it('survives a mail failure without changing the answer', async () => {
     const t = await createTestApp();
     const user = await t.createUser();
