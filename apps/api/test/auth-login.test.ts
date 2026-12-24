@@ -175,6 +175,19 @@ describe('POST /api/auth/login', () => {
       expect((await postLogin(client, user)).status).toBe(200);
     });
 
+    it('counts a whole IPv6 network as one address', async () => {
+      const t = await createTestApp();
+      const user = await t.createUser();
+      const client = await csrfClient(t);
+      for (let i = 1; i <= 35; i++) {
+        t.ctx.clientIp = () => `2001:db8:0:7::${i.toString(16)}`;
+        await postLogin(client, user, 'wrong-password-1');
+      }
+      expect(errorCode(await postLogin(client, user))).toBe('ACCOUNT_LOCKED');
+      t.ctx.clientIp = () => '2001:db8:0:8::1';
+      expect((await postLogin(client, user)).status).toBe(200);
+    });
+
     it('still locks the account when the guesses come from many addresses', async () => {
       const t = await createTestApp();
       const user = await t.createUser();

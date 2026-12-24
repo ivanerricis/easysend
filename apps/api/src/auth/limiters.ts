@@ -27,7 +27,7 @@ export interface AuthLimiters {
   reauthCode: Limiter;
 }
 
-/** Key of the limits counted per account and address (an email holds no spaces). */
+/** Key of the limits counted per account and `ipNetwork` (an email holds no spaces). */
 export const accountIpKey = (email: string, ip: string): string => `${email} ${ip}`;
 
 export function createAuthLimiters(): AuthLimiters {

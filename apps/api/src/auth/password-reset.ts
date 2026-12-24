@@ -8,6 +8,7 @@ import { passwordResetTokens, users } from '../db/schema/index.js';
 import { normalizeEmail } from '../users/service.js';
 import { AppError } from '../http/errors.js';
 import { accountIpKey } from './limiters.js';
+import { ipNetwork } from '../http/client-ip.js';
 import { assertNotLimited } from '../http/rate-limit.js';
 
 /** Password reset by email. Welcome links (created by the admin) share table and confirm step. */
@@ -23,7 +24,7 @@ export function createPasswordResetService(ctx: AppContext) {
      */
     async request(req: Request, email: string): Promise<void> {
       // One after the other: a refused request must not use up the limit of somebody else's email.
-      const ip = ctx.clientIp(req);
+      const ip = ipNetwork(ctx.clientIp(req));
       const account = normalizeEmail(email);
       if ((await limiters.resetRequestIp.consume(ip)).limited) return;
       if ((await limiters.resetRequestEmailIp.consume(accountIpKey(account, ip))).limited) return;
@@ -112,7 +113,7 @@ export function createPasswordResetService(ctx: AppContext) {
       // the password step (not of the second factor: it proves nothing about that).
       const account = normalizeEmail(email);
       await limiters.loginAccount.reset(account);
-      await limiters.loginAccountIp.reset(accountIpKey(account, ctx.clientIp(req)));
+      await limiters.loginAccountIp.reset(accountIpKey(account, ipNetwork(ctx.clientIp(req))));
     },
   };
 }

@@ -7,6 +7,7 @@ import { decryptSecret, encryptSecret } from '../crypto/aead.js';
 import { recoveryCodes, users } from '../db/schema/index.js';
 import { normalizeEmail, replaceRecoveryCodes, toUser } from '../users/service.js';
 import { AppError } from '../http/errors.js';
+import { ipNetwork } from '../http/client-ip.js';
 import { limitedError, type LimitedCode, type Limiter } from '../http/rate-limit.js';
 import { accountIpKey } from './limiters.js';
 import { findUnusedRecoveryCode } from './recovery-codes.js';
@@ -28,6 +29,8 @@ export function createLoginService(ctx: AppContext) {
       .where(eq(users.email, normalizeEmail(email)))
       .get();
 
+  const clientNetwork = (req: Request): string => ipNetwork(ctx.clientIp(req));
+
   type Step = 'password' | 'second-factor';
 
   /** Counters of the wrong guesses against the account at a login step. */
@@ -36,7 +39,7 @@ export function createLoginService(ctx: AppContext) {
     return step === 'second-factor'
       ? [[limiters.loginSecondFactor, account]]
       : [
-          [limiters.loginAccountIp, accountIpKey(account, ctx.clientIp(req))],
+          [limiters.loginAccountIp, accountIpKey(account, clientNetwork(req))],
           [limiters.loginAccount, account],
         ];
   };
@@ -63,7 +66,7 @@ export function createLoginService(ctx: AppContext) {
       for (const [other, otherKey] of taken) await other.reward(otherKey);
       throw limitedError(res, status.retryAfterSeconds, code);
     };
-    await take(limiters.loginIp, ctx.clientIp(req), 'RATE_LIMITED');
+    await take(limiters.loginIp, clientNetwork(req), 'RATE_LIMITED');
     for (const [limiter, key] of accountLimits(req, email, step)) {
       await take(limiter, key, 'ACCOUNT_LOCKED');
     }
@@ -71,7 +74,7 @@ export function createLoginService(ctx: AppContext) {
 
   /** The guess was right: only failures count. */
   async function refundAttempt(req: Request, email: string, step: Step): Promise<void> {
-    await limiters.loginIp.reward(ctx.clientIp(req));
+    await limiters.loginIp.reward(clientNetwork(req));
     for (const [limiter, key] of accountLimits(req, email, step)) await limiter.reward(key);
   }
 
@@ -84,7 +87,7 @@ export function createLoginService(ctx: AppContext) {
     error: AppError,
     reason: 'password' | 'totp' | 'recovery',
   ): Promise<never> {
-    const ip = await limiters.loginIp.failed(ctx.clientIp(req));
+    const ip = await limiters.loginIp.failed(clientNetwork(req));
     const step = reason === 'password' ? 'password' : 'second-factor';
     let lockedSeconds = 0;
     for (const [limiter, key] of accountLimits(req, email, step)) {

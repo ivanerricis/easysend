@@ -5,7 +5,7 @@ import { requireAuth } from '../src/auth/guards.js';
 import { createAuthLimiters } from '../src/auth/limiters.js';
 import type { AuthContext } from '../src/auth/session.js';
 import { clearCookie, cookieParser, setCookie } from '../src/http/cookies.js';
-import { createClientIpResolver, ipHash } from '../src/http/client-ip.js';
+import { createClientIpResolver, ipHash, ipNetwork } from '../src/http/client-ip.js';
 import { endpointGuards } from '../src/http/endpoint-guards.js';
 import { createErrorHandler } from '../src/http/error-handler.js';
 import { createLimiter, rateLimit } from '../src/http/rate-limit.js';
@@ -111,6 +111,22 @@ describe('client IP', () => {
     expect(ipHash(key, '203.0.113.5')).toBe(ipHash(key, '203.0.113.5'));
     expect(ipHash(key, '203.0.113.5')).not.toBe(ipHash(key, '203.0.113.6'));
     expect(ipHash(key, '203.0.113.5')).not.toContain('203');
+  });
+});
+
+describe('ipNetwork', () => {
+  it.each([
+    ['203.0.113.5', '203.0.113.5'],
+    ['::ffff:203.0.113.5', '203.0.113.5'],
+    ['::FFFF:cb00:7105', '203.0.113.5'],
+    ['2001:db8:1:2:aaaa:bbbb:cccc:dddd', '2001:db8:1:2::/64'],
+    ['2001:0DB8:0001:0002::1', '2001:db8:1:2::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['::1', '0:0:0:0::/64'],
+    ['fe80::1%eth0', 'fe80:0:0:0::/64'],
+    ['unknown', 'unknown'],
+  ])('%s counts as %s', (ip, network) => {
+    expect(ipNetwork(ip)).toBe(network);
   });
 });
 
