@@ -105,6 +105,24 @@ normalize_version() {
   printf '%s\n' "$v"
 }
 
+# version_newer A B: true when A comes after B. Numbers are compared as such; a pre-release comes before
+# its release and two pre-releases of the same version are never "newer". False on anything invalid.
+version_newer() {
+  local re='^([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})(-[0-9A-Za-z.-]+)?$' i pre_a
+  local -a a b
+  [[ "$1" =~ $re ]] || return 1
+  a=("${BASH_REMATCH[@]:1:3}") pre_a="${BASH_REMATCH[4]:-}"
+  [[ "$2" =~ $re ]] || return 1
+  b=("${BASH_REMATCH[@]:1:3}")
+  for i in 0 1 2; do
+    if ((10#${a[i]} != 10#${b[i]})); then
+      ((10#${a[i]} > 10#${b[i]}))
+      return
+    fi
+  done
+  [[ -z "$pre_a" && -n "${BASH_REMATCH[4]:-}" ]]
+}
+
 # parse_tag_name: reads a GitHub "latest release" JSON payload on stdin, prints the tag_name value.
 parse_tag_name() {
   grep -o '"tag_name"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n 1 | sed 's/.*:[[:space:]]*"\([^"]*\)"/\1/'
@@ -177,6 +195,32 @@ wait_healthy() {
   done
   warn "Last /health response: ${body:-<none>}"
   return 1
+}
+
+# api_sh SCRIPT [ARG]: runs a small sh script in the api container, or in a one-off one when the api
+# is stopped (or its container does not answer, e.g. while it restarts).
+api_sh() {
+  local script="$1" arg="${2:-}"
+  if api_running && dc exec -T api sh -c "$script" sh "$arg" 2>/dev/null; then return 0; fi
+  dc run --rm --no-deps -T api sh -c "$script" sh "$arg"
+}
+
+# data_file_state [BACKUP]: prints "present" or "absent" for the database, or for one of its backups.
+# The answer is a word, not an exit code: a docker error must never read as "absent" (returns 1).
+data_file_state() {
+  local out
+  if [[ -z "${1:-}" && -z "$(data_path)" ]] &&
+    ! docker volume inspect "$(volume_real_name easysend-data)" >/dev/null 2>&1; then
+    echo absent # nothing was ever started here
+    return 0
+  fi
+  # shellcheck disable=SC2016 # expanded inside the container
+  out="$(api_sh 'db="${DB_PATH:-/data/db/app.sqlite}"; f="$db"
+    if [ -n "$1" ]; then f="$(dirname "$db")/backups/$1"; fi
+    if [ -f "$f" ]; then echo present; else echo absent; fi' "${1:-}")" || return 1
+  out="$(tail -n 1 <<<"$out" | tr -d '[:space:]')"
+  [[ "$out" == present || "$out" == absent ]] || return 1
+  printf '%s\n' "$out"
 }
 
 # Creates a DB backup with the api CLI and prints only its file name.
@@ -272,6 +316,48 @@ SCRIPT_FILES=(scripts/deploy.sh scripts/rollback.sh scripts/backup.sh scripts/un
 
 # Base URL of the raw repository files (overridable for forks and tests).
 raw_base() { printf '%s\n' "${EASYSEND_RAW_BASE:-https://raw.githubusercontent.com/$GITHUB_REPO}"; }
+
+# --- Checksums of the release files ------------------------------------------------------
+# Every release from FIRST_RELEASE_WITH_SUMS has a SHA256SUMS asset (release-please.yml) with the
+# compose file and SCRIPT_FILES. Older versions are recognised by number, not by a missing asset:
+# otherwise removing the asset would turn the check off.
+FIRST_RELEASE_WITH_SUMS=0.6.3
+SUMS_FILE='' # checksums of the version being deployed; empty = that version has none
+
+# sums_base: base URL of the release assets (overridable for forks and tests).
+sums_base() { printf '%s\n' "${EASYSEND_SUMS_BASE:-https://github.com/$GITHUB_REPO/releases/download}"; }
+
+# fetch_release_sums VERSION: sets SUMS_FILE. Returns 1 when the checksums should exist but do not.
+fetch_release_sums() {
+  local version="$1" dest="$DEPLOY_DIR/release-sums"
+  SUMS_FILE=''
+  if version_newer "$FIRST_RELEASE_WITH_SUMS" "$version"; then
+    log "v$version has no published checksums: its files are not verified."
+    return 0
+  fi
+  rm -f "$dest"
+  if ! curl -fsSL --max-time 60 -o "$dest" "$(sums_base)/v$version/SHA256SUMS" || [[ ! -s "$dest" ]]; then
+    err "Could not download the checksums of v$version. If it was released just now, wait a few minutes and try again."
+    return 1
+  fi
+  SUMS_FILE="$dest"
+}
+
+# verify_release_file NAME FILE: checks FILE against the entry of NAME (path in the repository).
+verify_release_file() {
+  local name="$1" file="$2" expected actual
+  [[ -n "$SUMS_FILE" ]] || return 0
+  expected="$(awk -v n="$name" '$2 == n || $2 == "*" n { print $1 }' "$SUMS_FILE")" || return 1
+  if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+    err "$name is not listed (once) in the checksums of the release."
+    return 1
+  fi
+  actual="$(sha256sum <"$file")" || return 1
+  if [[ "${actual%% *}" != "$expected" ]]; then
+    err "$name does not match the checksum of the release: it was not installed."
+    return 1
+  fi
+}
 
 # True when downloads from the release are disabled (old name kept for compatibility).
 downloads_skipped() {

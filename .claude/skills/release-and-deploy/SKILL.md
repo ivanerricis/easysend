@@ -33,7 +33,9 @@ sandbox disabled.
    the package is private: the user must make it public in the GitHub package settings (no API).
 4. The release files are downloadable from the tag:
    `https://raw.githubusercontent.com/ivanerricis/easysend/vX.Y.Z/{docker-compose.yml,scripts/deploy.sh,...}`.
-5. Update local `main` and delete merged branches.
+5. The release has the `SHA256SUMS` asset (job `checksums`) and it matches the files of the tag:
+   without it `deploy.sh` refuses the version. If the job failed, run it again.
+6. Update local `main` and delete merged branches.
 
 ## 3. Deploy on the LXC (the user runs it; Claude guides)
 
@@ -44,7 +46,7 @@ cd /opt/easysend
 ./scripts/deploy.sh X.Y.Z      # or no argument for the latest release
 ```
 
-`deploy.sh` backs up the DB, downloads the tag's compose file, pulls, updates `APP_VERSION`,
+`deploy.sh` backs up the DB, downloads the tag's compose file (checked against `SHA256SUMS`), pulls, updates `APP_VERSION`,
 starts with `--wait`, checks `/health` reports the new version, rolls back automatically on failure
 and then updates the scripts themselves (previous copies in `.deploy/previous-scripts/`).
 The same deploy can be started from the admin panel (Settings → Updates → choose a version → Update

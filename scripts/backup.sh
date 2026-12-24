@@ -13,7 +13,7 @@ usage() {
 Usage: scripts/backup.sh [DEST_DIR]
 
 Writes DEST_DIR/easysend-backup-<UTC timestamp>.tar.gz (default DEST_DIR: <install dir>/backups,
-mode 700; the archive is mode 600) containing:
+created with mode 700 if missing; the archive is mode 600) containing:
   data/db/backups/manual-<ts>.sqlite   a consistent database backup made just now by the api CLI
                                        (never a hot copy of the live database)
   data/storage/                        encrypted files
@@ -65,8 +65,11 @@ main() {
   check_env_file
   [[ -n "$(get_env_var APP_VERSION)" ]] || die "APP_VERSION is empty in .env: nothing deployed to back up."
   dest="${dest:-$EASYSEND_DIR/backups}"
-  mkdir -p "$dest"
-  chmod 700 "$dest"
+  # Only a folder made here gets private permissions: an existing one (a share, /mnt...) keeps its own.
+  if [[ ! -d "$dest" ]]; then
+    mkdir -p "$dest"
+    chmod 700 "$dest"
+  fi
   dest="$(cd "$dest" && pwd)"
 
   log "Creating a consistent database backup..."

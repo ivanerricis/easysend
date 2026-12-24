@@ -42,7 +42,7 @@ reset() {
   unset FAKE_RC FAKE_STEPS
 }
 req() { printf '%b' "$1" >"$E/updates/request"; }
-good_req() { req "id=$ID\nversion=${1:-0.2.0}\nrequestedAt=1700000000\n"; }
+good_req() { req "id=$ID\nversion=${1:-0.2.0}\nrequestedAt=${2:-$(date +%s)}\n"; }
 run_runner() { EASYSEND_DIR="$E" EASYSEND_DEPLOY_CMD="$TMP/stub-deploy.sh" bash "$E/scripts/update-runner.sh" >"$TMP/runner.out" 2>&1; }
 jget() { grep -o "\"$1\":[^,}]*" "$E/updates/status.json" | head -n 1 | cut -d: -f2- | tr -d '"'; }
 # expect DESCRIPTION STATE ERROR(or null) [STEP]
@@ -80,7 +80,40 @@ run_runner
 expect "equal version" succeeded already_current
 if [[ ! -e "$E/.deploy/update.log" ]]; then pass "equal version: deploy not run"; else fail "equal version: deploy ran"; fi
 
+# refused DESCRIPTION: the last request was refused and deploy.sh never ran.
+refused() {
+  expect "$1" failed invalid_request
+  if [[ ! -e "$E/.deploy/update.log" ]]; then pass "$1: deploy not run"; else fail "$1: deploy ran"; fi
+}
+for spec in "0.10.0 0.9.0" "0.10.0 0.2.0" "1.0.0 0.99.99" "0.2.1 0.2.0"; do
+  read -r current target <<<"$spec"
+  reset
+  printf 'APP_VERSION=%s\n' "$current" >"$E/.env"
+  good_req "$target"
+  run_runner
+  refused "older version ($current -> $target)"
+done
+reset
+printf 'APP_VERSION=0.9.0\n' >"$E/.env"
+good_req 0.10.0
+run_runner
+expect "newer version compared as numbers" succeeded null
+reset
+printf 'APP_VERSION=\n' >"$E/.env"
+good_req
+run_runner
+refused "unknown current version"
+reset
+good_req 0.2.0 $(($(date +%s) - 3600))
+run_runner
+refused "request left behind"
+reset
+good_req 0.2.0 $(($(date +%s) + 3600))
+run_runner
+refused "request from the future"
+
 bad_requests=(
+  "id=$ID\nversion=0.2.0-rc.1\nrequestedAt=1\n"
   "id=$ID\nversion=0.2.0\n"
   "id=$ID\nversion=0.2.0\nrequestedAt=1\nextra=1\n"
   "id=$ID\nid=$ID\nversion=0.2.0\nrequestedAt=1\n"
@@ -294,34 +327,46 @@ cat >"$TMP/dbin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 echo "$*" >>"$FAKE_DOCKER/calls"
 case "$*" in
+  *" sh -c "*) # data_file_state: with an argument a backup, without it the database
+    if [[ "${!#}" == manual-* ]]; then echo "${FAKE_BACKUP:-present}"; else echo "${FAKE_DB:-present}"; fi
+    if [[ "${FAKE_DB:-}" == error ]]; then exit 1; fi
+    ;;
   *" pull "*) exit "${FAKE_PULL:-0}" ;;
   *" up -d"*)
     n="$(cat "$FAKE_DOCKER/ups" 2>/dev/null || echo 0)"
     echo $((n + 1)) >"$FAKE_DOCKER/ups"
-    if ((n == 0)); then # the new version; later calls are the rollback
+    if ((n == 0)) && [[ -z "${FAKE_UP_OK:-}" ]]; then # the new version; later calls are the rollback
       [[ -z "${FAKE_NEW_API:-}" ]] || echo "$FAKE_NEW_API" >"$FAKE_DOCKER/api"
       exit 1
     fi
     ;;
+  *" ps --status running "*) [[ -n "${FAKE_STOPPED:-}" ]] || cat "$FAKE_DOCKER/api" ;;
   *" ps "*) cat "$FAKE_DOCKER/api" ;;
   "inspect "*) echo "${FAKE_STARTED:-2026-01-01T00:00:00Z}" ;;
-  *backup-db.js*) echo manual-20260101T000000.sqlite ;;
-  *" exec "*wget*) echo '{"status":"ok","db":"ok","version":"0.1.0"}' ;;
+  *backup-db.js*)
+    [[ -z "${FAKE_BACKUP_FAILS:-}" ]] || exit 1
+    echo manual-20260101T000000.sqlite
+    ;;
+  *" exec "*wget*) echo '{"status":"ok","db":"ok","version":"'"${FAKE_HEALTH:-0.1.0}"'"}' ;;
 esac
 exit 0
 DOCKER
 cp "$TMP/bin/curl" "$TMP/dbin/curl"
 chmod +x "$TMP/dbin/docker"
 export FAKE_DOCKER="$TMP/fake-docker"
-deploy_case() { # runs a 0.1.0 -> 0.2.0 deploy; the FAKE_* variables choose the failure
+# deploy_case [ARG...]: runs a 0.1.0 -> 0.2.0 deploy; the FAKE_* variables choose the failure, PREPARE is
+# a function that changes the installation first.
+deploy_case() {
   reset
   cp "$SRC/deploy.sh" "$E/scripts/"
   echo "services: {}" >"$E/docker-compose.yml"
   rm -rf "$FAKE_DOCKER"
   mkdir -p "$FAKE_DOCKER"
   echo old-api >"$FAKE_DOCKER/api"
+  mkdir -p "$E/.deploy"
+  if [[ -n "${PREPARE:-}" ]]; then "$PREPARE"; fi
   RC=0
-  PATH="$TMP/dbin:$PATH" EASYSEND_DIR="$E" EASYSEND_SKIP_DOWNLOADS=1 bash "$E/scripts/deploy.sh" 0.2.0 --yes >"$TMP/deploy.out" 2>&1 || RC=$?
+  PATH="$TMP/dbin:$PATH" EASYSEND_DIR="$E" EASYSEND_SKIP_DOWNLOADS=1 bash "$E/scripts/deploy.sh" 0.2.0 --yes "$@" >"$TMP/deploy.out" 2>&1 || RC=$?
 }
 called() { if grep -q -- "$1" "$FAKE_DOCKER/calls"; then echo yes; else echo no; fi; }
 
@@ -343,6 +388,171 @@ check "api never replaced: database not restored" no "$(called restore-db)"
 
 FAKE_NEW_API=new-api FAKE_STARTED=0001-01-01T00:00:00Z deploy_case
 check "new api created but never started: database not restored" no "$(called restore-db)"
+
+echo "database backup"
+BK=manual-20260101T000000.sqlite
+state() { cat "$E/.deploy/$1" 2>/dev/null; }
+
+FAKE_UP_OK=1 FAKE_HEALTH=0.2.0 deploy_case
+check "deploy: exit 0" 0 "$RC"
+check "deploy: backup recorded" "$BK" "$(state last-backup)"
+check "deploy: previous version recorded" 0.1.0 "$(state previous-version)"
+
+FAKE_STOPPED=1 FAKE_UP_OK=1 FAKE_HEALTH=0.2.0 deploy_case
+check "api stopped: exit 0" 0 "$RC"
+check "api stopped: backed up in a one-off container" yes "$(called 'run --rm --no-deps -T api node dist/cli/backup-db.js')"
+check "api stopped: backup recorded" "$BK" "$(state last-backup)"
+
+FAKE_STOPPED=1 FAKE_DB=absent FAKE_BACKUP_FAILS=1 FAKE_UP_OK=1 FAKE_HEALTH=0.2.0 deploy_case
+check "no database yet: exit 0" 0 "$RC"
+check "no database yet: no backup" "" "$(state last-backup)"
+
+FAKE_STOPPED=1 FAKE_DB=error FAKE_BACKUP_FAILS=1 deploy_case
+check "database state unknown: exit 21, not taken for absent" 21 "$RC"
+check "database state unknown: containers untouched" no "$(called ' up -d')"
+
+FAKE_STOPPED=1 FAKE_BACKUP_FAILS=1 deploy_case
+check "api stopped, failed backup: exit 21" 21 "$RC"
+check "api stopped, failed backup: .env kept" "APP_VERSION=0.1.0" "$(cat "$E/.env")"
+
+FAKE_BACKUP_FAILS=1 FAKE_UP_OK=1 FAKE_HEALTH=0.2.0 deploy_case --skip-backup
+check "--skip-backup: exit 0" 0 "$RC"
+check "--skip-backup: no backup taken" no "$(called backup-db)"
+
+on_020() { # already on 0.2.0, deployed from 0.1.0 with a backup
+  printf 'APP_VERSION=0.2.0\n' >"$E/.env"
+  echo 0.2.0 >"$E/.deploy/current-version"
+  echo 0.1.0 >"$E/.deploy/previous-version"
+  echo manual-20250101T000000.sqlite >"$E/.deploy/last-backup"
+  echo "services: {old: {}}" >"$E/.deploy/previous-compose.yml"
+}
+PREPARE=on_020 FAKE_UP_OK=1 FAKE_HEALTH=0.2.0 deploy_case --force
+check "same version redeployed: exit 0" 0 "$RC"
+check "same version redeployed: backup of the previous version kept" manual-20250101T000000.sqlite "$(state last-backup)"
+
+stale_backup() { echo manual-20240101T000000.sqlite >"$E/.deploy/last-backup"; }
+PREPARE=stale_backup FAKE_UP_OK=1 FAKE_HEALTH=0.2.0 deploy_case --skip-backup
+check "--skip-backup on a new version: old backup forgotten" "" "$(state last-backup)"
+
+first_install() { printf 'APP_VERSION=\n' >"$E/.env"; }
+PREPARE=first_install FAKE_PULL=1 deploy_case
+check "failed first pull: exit 31" 31 "$RC"
+check "failed first pull: still a first install" "APP_VERSION=" "$(cat "$E/.env")"
+
+echo "rollback"
+rollback_case() { # runs a rollback 0.2.0 -> 0.1.0
+  reset
+  cp "$SRC/rollback.sh" "$E/scripts/"
+  echo "services: {}" >"$E/docker-compose.yml"
+  rm -rf "$FAKE_DOCKER"
+  mkdir -p "$FAKE_DOCKER" "$E/.deploy"
+  echo api >"$FAKE_DOCKER/api"
+  on_020
+  RC=0
+  PATH="$TMP/dbin:$PATH" EASYSEND_DIR="$E" FAKE_UP_OK=1 bash "$E/scripts/rollback.sh" --yes "$@" >"$TMP/rollback.out" 2>&1 || RC=$?
+}
+rollback_case
+check "rollback: exit 0" 0 "$RC"
+check "rollback: database restored" yes "$(called 'restore-db.js manual-20250101T000000.sqlite')"
+check "rollback: version" "APP_VERSION=0.1.0" "$(cat "$E/.env")"
+for problem in "FAKE_BACKUP=absent" "FAKE_DB=error"; do
+  export "${problem?}"
+  rollback_case
+  check "rollback, $problem: exit 1" 1 "$RC"
+  check "rollback, $problem: api not stopped" no "$(called 'stop api')"
+  check "rollback, $problem: .env kept" "APP_VERSION=0.2.0" "$(cat "$E/.env")"
+  check "rollback, $problem: compose kept" "services: {}" "$(cat "$E/docker-compose.yml")"
+  unset "${problem%%=*}"
+done
+FAKE_BACKUP=absent rollback_case --keep-db
+check "rollback --keep-db without the backup: exit 0" 0 "$RC"
+
+echo "release checksums"
+REL="$TMP/release"
+mkdir -p "$REL/scripts/lib" "$TMP/rbin"
+cp "$SRC"/*.sh "$REL/scripts/"
+cp "$SRC/lib/common.sh" "$REL/scripts/lib/"
+echo "services: {new: {}}" >"$REL/docker-compose.yml"
+cp "$TMP/dbin/docker" "$TMP/rbin/docker"
+cat >"$TMP/rbin/curl" <<'CURL'
+#!/usr/bin/env bash
+# curl ... -o DEST URL, served from $FAKE_RELEASE (what follows the /vX.Y.Z/ of the URL)
+while (($#)); do
+  case "$1" in -o) dest="$2"; shift ;; http*) url="$1" ;; esac
+  shift
+done
+echo "$url" >>"$FAKE_DOCKER/urls"
+cp "$FAKE_RELEASE/${url#*/v[0-9]*/}" "$dest" 2>/dev/null
+CURL
+chmod +x "$TMP/rbin/curl" "$TMP/rbin/docker"
+# release_case VERSION [HOOK]: deploys VERSION from a copy of the fixture release changed by HOOK.
+release_case() {
+  local version="$1"
+  reset
+  cp "$SRC"/*.sh "$E/scripts/"
+  echo "services: {}" >"$E/docker-compose.yml"
+  rm -rf "$FAKE_DOCKER" "$TMP/rel"
+  mkdir -p "$FAKE_DOCKER"
+  echo api >"$FAKE_DOCKER/api"
+  cp -r "$REL" "$TMP/rel"
+  bash "$TMP/rel/scripts/release-sums.sh" >"$TMP/rel/SHA256SUMS"
+  if [[ -n "${2:-}" ]]; then "$2"; fi
+  RC=0
+  PATH="$TMP/rbin:$PATH" EASYSEND_DIR="$E" FAKE_RELEASE="$TMP/rel" FAKE_UP_OK=1 FAKE_HEALTH="$version" \
+    bash "$E/scripts/deploy.sh" "$version" --yes >"$TMP/deploy.out" 2>&1 || RC=$?
+}
+compose_is() { check "$1" "services: {$2}" "$(cat "$E/docker-compose.yml")"; }
+mark_script() { echo '# new release' >>"$TMP/rel/scripts/backup.sh"; }
+script_updated() { if grep -q '# new release' "$E/scripts/backup.sh"; then echo yes; else echo no; fi; }
+
+resum() { mark_script; bash "$TMP/rel/scripts/release-sums.sh" >"$TMP/rel/SHA256SUMS"; }
+release_case 0.7.0 resum
+check "checksums match: exit 0" 0 "$RC"
+compose_is "checksums match: compose installed" "new: {}"
+check "checksums match: scripts updated" yes "$(script_updated)"
+
+bad_compose() { echo '# changed' >>"$TMP/rel/docker-compose.yml"; }
+no_sums() { rm "$TMP/rel/SHA256SUMS"; }
+empty_sums() { : >"$TMP/rel/SHA256SUMS"; }
+no_entry() { sed -i '/docker-compose.yml/d' "$TMP/rel/SHA256SUMS"; }
+two_entries() { grep docker-compose.yml "$TMP/rel/SHA256SUMS" >"$TMP/line" && cat "$TMP/line" >>"$TMP/rel/SHA256SUMS"; }
+for hook in bad_compose no_sums empty_sums no_entry two_entries; do
+  release_case 0.7.0 "$hook"
+  check "$hook: exit 20" 20 "$RC"
+  compose_is "$hook: compose kept" ""
+  check "$hook: stack untouched" no "$(called ' up -d')"
+done
+
+release_case 0.7.0 mark_script
+check "script changed after the release: the deploy succeeds" 0 "$RC"
+check "script changed after the release: not installed" no "$(script_updated)"
+if grep -q 'curl -fsSL -o' "$TMP/deploy.out"; then fail "script changed: suggests to install it by hand"; else pass "script changed: no hint to install it by hand"; fi
+
+old_release() { mark_script; no_sums; }
+release_case 0.6.2 old_release
+check "release before the checksums: exit 0" 0 "$RC"
+check "release before the checksums: scripts updated" yes "$(script_updated)"
+
+echo "backup folder"
+backup_case() { # DEST: the archive itself fails (stub docker), the folder is made before
+  reset
+  cp "$SRC/backup.sh" "$E/scripts/"
+  rm -rf "$FAKE_DOCKER"
+  mkdir -p "$FAKE_DOCKER"
+  echo api >"$FAKE_DOCKER/api"
+  PATH="$TMP/dbin:$PATH" EASYSEND_DIR="$E" bash "$E/scripts/backup.sh" "$1" >/dev/null 2>&1 || true
+}
+mkdir -p "$TMP/share"
+chmod 755 "$TMP/share"
+before="$(stat -c %a "$TMP/share")"
+backup_case "$TMP/share"
+check "existing backup folder keeps its permissions" "$before" "$(stat -c %a "$TMP/share")"
+if [[ "$(uname -s)" == Linux ]]; then
+  backup_case "$TMP/newshare"
+  check "new backup folder is private" 700 "$(stat -c %a "$TMP/newshare")"
+else
+  skip "new backup folder is private (no POSIX permissions here)"
+fi
 
 echo "full disk"
 for tool in sed cp; do
