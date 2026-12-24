@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.3](https://github.com/ivanerricis/easysend/compare/v0.6.2...v0.6.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* always back up before a deploy, refuse downgrades from the panel and verify the release files ([#106](https://github.com/ivanerricis/easysend/issues/106)) ([d11393d](https://github.com/ivanerricis/easysend/commit/d11393d2e6f0b47e9a126452a0e7a980b22ba393))
+* **api:** keep strangers from locking accounts and accept any instance name in the two-factor setup ([#104](https://github.com/ivanerricis/easysend/issues/104)) ([45316d9](https://github.com/ivanerricis/easysend/commit/45316d9c63b61af8abee9af2e301a3a5e53ba116))
+* refresh admin pages after transfer changes, resume uploads with cleaned names and keep buttons out of card links ([#108](https://github.com/ivanerricis/easysend/issues/108)) ([cb07800](https://github.com/ivanerricis/easysend/commit/cb078009e5bbcf68349bd7f1320fafd1d28f27ee))
+
 ## [0.6.2](https://github.com/ivanerricis/easysend/compare/v0.6.1...v0.6.2) (2026-12-24)
 
 
