@@ -817,7 +817,7 @@ export const endpoints: readonly EndpointDef[] = [
     params: idParamsSchema,
     response: json(200, uploadRequestDetailSchema),
     errors: ['REQUEST_NOT_FOUND'],
-    notes: `The link stops accepting uploads immediately; submissions in progress are refused with \`REQUEST_REVOKED\`. Transfers already received are kept. Idempotent. ${REQUEST_OWNER_NOTE}`,
+    notes: `The link stops accepting uploads immediately; submissions in progress are deleted, which frees the space they had reserved, and new ones are refused with \`REQUEST_REVOKED\`. Transfers already received are kept. Idempotent. ${REQUEST_OWNER_NOTE}`,
   }),
   defineEndpoint({
     id: 'requests.delete',
@@ -1126,6 +1126,7 @@ export const endpoints: readonly EndpointDef[] = [
       'TRANSFER_REVOKED',
       'DOWNLOAD_LIMIT_REACHED',
       'FILE_NOT_FOUND',
+      'STORAGE_UNAVAILABLE',
       'RANGE_NOT_SATISFIABLE',
     ],
     notes:
@@ -1157,9 +1158,10 @@ export const endpoints: readonly EndpointDef[] = [
       'TRANSFER_REVOKED',
       'DOWNLOAD_LIMIT_REACHED',
       'FILE_NOT_FOUND',
+      'STORAGE_UNAVAILABLE',
     ],
     notes:
-      'The zip is generated on the fly (decryption in streaming, nothing written to disk, constant memory). Entries are stored without compression (ZIP64 when needed), so the total size is known in advance. `fileIds` is a comma-separated list of file ids; an unknown id answers `FILE_NOT_FOUND`. `Content-Length` is sent; `Range` is still not supported. One zip request counts as one download.',
+      'The zip is generated on the fly (decryption in streaming, nothing written to disk, constant memory). Entries are stored without compression (ZIP64 when needed), so the total size is known in advance. To take only some files use `selection`: one bit per file in the order of `downloads.info` (lowest bit of the first byte = first file), as unpadded base64url. `fileIds`, a comma-separated list of file ids, suits short lists only. An unknown id, or a selection made for another number of files, answers `FILE_NOT_FOUND`. `Content-Length` is sent; `Range` is still not supported. One zip request counts as one download.',
   }),
 
   // ---- admin ---------------------------------------------------------------

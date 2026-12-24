@@ -111,11 +111,9 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
   const locale = i18n.language;
 
   const files: readonly DownloadFile[] = info.files;
-  const selectedIds = useMemo(
-    () => files.filter((file) => selected.has(file.id)).map((file) => file.id),
-    [files, selected],
-  );
-  const allSelected = files.length > 0 && selectedIds.length === files.length;
+  const selection = useMemo(() => files.map((file) => selected.has(file.id)), [files, selected]);
+  const selectedCount = selection.filter(Boolean).length;
+  const allSelected = files.length > 0 && selectedCount === files.length;
 
   const toggle = (id: string, on: boolean) =>
     setSelected((previous) => {
@@ -191,7 +189,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
           <div className="flex min-h-11 items-center gap-3">
             <Checkbox
               id="download-select-all"
-              checked={allSelected ? true : selectedIds.length > 0 ? 'indeterminate' : false}
+              checked={allSelected ? true : selectedCount > 0 ? 'indeterminate' : false}
               onCheckedChange={(checked) =>
                 setSelected(checked === true ? new Set(files.map((file) => file.id)) : new Set())
               }
@@ -246,9 +244,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
         />
 
         <p className="text-muted-foreground text-sm" aria-live="polite">
-          {selectedIds.length > 0
-            ? t('download.files.selectedCount', { count: selectedIds.length })
-            : ''}
+          {selectedCount > 0 ? t('download.files.selectedCount', { count: selectedCount }) : ''}
         </p>
 
         <div className="flex flex-wrap gap-3">
@@ -258,9 +254,9 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
               {t('download.zip.all')}
             </a>
           </Button>
-          {selectedIds.length > 0 ? (
+          {selectedCount > 0 ? (
             <Button asChild variant="outline" onClick={started}>
-              <a href={downloadZipUrl(token, selectedIds)} download>
+              <a href={downloadZipUrl(token, selection)} download>
                 <FileArchive aria-hidden="true" />
                 {t('download.zip.selected')}
               </a>
@@ -272,7 +268,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
             </Button>
           )}
         </div>
-        {selectedIds.length === 0 ? (
+        {selectedCount === 0 ? (
           <p id={zipHint} className="text-muted-foreground text-sm">
             {t('download.zip.needSelection')}
           </p>

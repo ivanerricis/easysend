@@ -18,7 +18,7 @@ Di solito un trasferimento va da te a qualcun altro. Una **richiesta di file** f
 | Numero massimo di invii   | Facoltativo. Dopo questo numero di invii completati il link non accetta più file.                           |
 | Chiedi il nome / l'email  | Rende il campo obbligatorio nella pagina di invio. Altrimenti sono entrambi facoltativi.                    |
 
-Puoi modificare la richiesta in seguito (le modifiche valgono per i prossimi invii), **revocarla** (il link smette subito di accettare file) o eliminarla. I file già ricevuti restano sempre tra i tuoi trasferimenti.
+Puoi modificare la richiesta in seguito (le modifiche valgono per i prossimi invii), **revocarla** (il link smette subito di accettare file e gli invii ancora in corso vengono eliminati) o eliminarla. I file già ricevuti restano sempre tra i tuoi trasferimenti.
 
 ## Cosa vede chi carica
 

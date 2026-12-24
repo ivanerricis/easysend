@@ -2565,6 +2565,7 @@ Response headers:
 - `410` `TRANSFER_REVOKED`: The transfer was revoked by its owner or an admin.
 - `410` `DOWNLOAD_LIMIT_REACHED`: The maximum number of downloads was reached.
 - `416` `RANGE_NOT_SATISFIABLE`: The `Range` header is outside the file size.
+- `503` `STORAGE_UNAVAILABLE`: The configured file storage did not answer or refused the request.
 
 Also possible: `400` `VALIDATION_ERROR`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
 
@@ -2588,6 +2589,7 @@ Download all files (or a selection) as a zip stream
 
 ```ts
 {
+  selection?: string (min 1, max 1024)
   fileIds?: string (min 1, max 4096)
 }
 ```
@@ -2610,10 +2612,11 @@ Response headers:
 - `410` `TRANSFER_EXPIRED`: The transfer is expired.
 - `410` `TRANSFER_REVOKED`: The transfer was revoked by its owner or an admin.
 - `410` `DOWNLOAD_LIMIT_REACHED`: The maximum number of downloads was reached.
+- `503` `STORAGE_UNAVAILABLE`: The configured file storage did not answer or refused the request.
 
 Also possible: `400` `VALIDATION_ERROR`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
 
-**Notes:** The zip is generated on the fly (decryption in streaming, nothing written to disk, constant memory). Entries are stored without compression (ZIP64 when needed), so the total size is known in advance. `fileIds` is a comma-separated list of file ids; an unknown id answers `FILE_NOT_FOUND`. `Content-Length` is sent; `Range` is still not supported. One zip request counts as one download.
+**Notes:** The zip is generated on the fly (decryption in streaming, nothing written to disk, constant memory). Entries are stored without compression (ZIP64 when needed), so the total size is known in advance. To take only some files use `selection`: one bit per file in the order of `downloads.info` (lowest bit of the first byte = first file), as unpadded base64url. `fileIds`, a comma-separated list of file ids, suits short lists only. An unknown id, or a selection made for another number of files, answers `FILE_NOT_FOUND`. `Content-Length` is sent; `Range` is still not supported. One zip request counts as one download.
 
 ## Upload requests
 
@@ -2950,7 +2953,7 @@ Revoke the link
 
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
 
-**Notes:** The link stops accepting uploads immediately; submissions in progress are refused with `REQUEST_REVOKED`. Transfers already received are kept. Idempotent. Available to the owner only; any other user (admins included) receives 404 `REQUEST_NOT_FOUND`.
+**Notes:** The link stops accepting uploads immediately; submissions in progress are deleted, which frees the space they had reserved, and new ones are refused with `REQUEST_REVOKED`. Transfers already received are kept. Idempotent. Available to the owner only; any other user (admins included) receives 404 `REQUEST_NOT_FOUND`.
 
 ### `DELETE /api/requests/:id`
 

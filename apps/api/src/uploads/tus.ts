@@ -34,7 +34,11 @@ import {
   SUBMISSION_TOKEN_HEADER,
   verifySubmissionToken,
 } from '../requests/service.js';
-import { anonymousUploadCost } from '../transfers/policy.js';
+import {
+  anonymousUploadCost,
+  GUEST_UPLOAD_IDLE_SECONDS,
+  GUEST_UPLOAD_START_SECONDS,
+} from '../transfers/policy.js';
 import { createByteCounter } from '../storage/byte-counter.js';
 import { uploadFits, uploadRoom, type UploadRoom } from '../storage/disk.js';
 import { maxFilesPerTransfer } from './limits.js';
@@ -410,7 +414,11 @@ export function uploadsRouter(ctx: AppContext): Router {
           status: 'in_progress',
           createdAt: now,
           lastActivityAt: now,
-          expiresAt: now + ttlSeconds,
+          expiresAt:
+            now +
+            (scope.requestId === null
+              ? ttlSeconds
+              : Math.min(ttlSeconds, GUEST_UPLOAD_START_SECONDS)),
         })
         .run();
     });
@@ -450,8 +458,16 @@ export function uploadsRouter(ctx: AppContext): Router {
         }
       }
       if (req.method === 'PATCH') {
+        const now = nowSeconds(ctx.clock);
         db.update(uploads)
-          .set({ lastActivityAt: nowSeconds(ctx.clock) })
+          .set({
+            lastActivityAt: now,
+            ...(scope.requestId === null
+              ? {}
+              : {
+                  expiresAt: Math.min(row.createdAt + ttlSeconds, now + GUEST_UPLOAD_IDLE_SECONDS),
+                }),
+          })
           .where(eq(uploads.id, uploadId))
           .run();
       }

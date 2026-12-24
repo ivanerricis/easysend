@@ -2,7 +2,12 @@ import { and, asc, eq } from 'drizzle-orm';
 import { Router, type Response } from 'express';
 import { pipeline, type Readable, type Transform } from 'node:stream';
 import { ZipFile } from 'yazl';
-import { publicExpiresAt, type DownloadInfoResponse, type ZipQuery } from '@easysend/shared';
+import {
+  decodeFileSelection,
+  publicExpiresAt,
+  type DownloadInfoResponse,
+  type ZipQuery,
+} from '@easysend/shared';
 import type { AppContext } from '../context.js';
 import { sha256Hex } from '../crypto/hash.js';
 import { createDecryptStream } from '../crypto/segments.js';
@@ -43,6 +48,7 @@ export function downloadsRouter(ctx: AppContext): Router {
         asc(transferFiles.path),
         asc(transferFiles.originalName),
         asc(transferFiles.createdAt),
+        asc(transferFiles.id), // a zip selection refers to files by position
       )
       .all();
 
@@ -224,9 +230,14 @@ export function downloadsRouter(ctx: AppContext): Router {
     },
   );
 
-  /** Files selected by `fileIds` (all when omitted); an id that is not in the transfer is a 404. */
+  /** Files chosen by the query (all by default); a choice that does not fit the transfer is a 404. */
   function selectFiles(transfer: TransferRow, query: ZipQuery): FileRow[] {
     const all = filesOf(transfer.id);
+    if (query.selection !== undefined) {
+      const flags = decodeFileSelection(query.selection, all.length);
+      if (!flags?.includes(true)) throw new AppError('FILE_NOT_FOUND', 'File not found');
+      return all.filter((_, index) => flags[index]);
+    }
     if (query.fileIds === undefined) return all;
     const wanted = new Set(
       query.fileIds
@@ -258,6 +269,13 @@ export function downloadsRouter(ctx: AppContext): Router {
       assertUnlocked(ctx, req, transfer, nowSec);
       const files = selectFiles(transfer, validQuery<ZipQuery>(req));
 
+      // Opened before any header is set and before the download is counted, as for a single file:
+      // an unreachable storage is a clean 503 that does not cost the recipient a download.
+      let first = req.method === 'HEAD' || !files[0] ? undefined : await decryptStream(files[0]);
+      if (res.destroyed) {
+        first?.destroy();
+        return;
+      }
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader(
         'Content-Disposition',
@@ -271,7 +289,12 @@ export function downloadsRouter(ctx: AppContext): Router {
         return;
       }
 
-      claimDownload(ctx, transfer);
+      try {
+        claimDownload(ctx, transfer);
+      } catch (error) {
+        first?.destroy();
+        throw error;
+      }
       const counter = logDownloadOnClose(ctx, req, res, {
         transferId: transfer.id,
         fileId: null,
@@ -282,7 +305,7 @@ export function downloadsRouter(ctx: AppContext): Router {
       const zipOutput = zip.outputStream as Readable;
       // yazl does not forward errors of the entry streams: they all end up here and drop the response.
       zip.on('error', (error) => zipOutput.destroy(error as Error));
-      let current: Readable | undefined;
+      let current = first;
       res.once('close', () => current?.destroy());
 
       const names = dedupeZipEntries(
@@ -294,7 +317,9 @@ export function downloadsRouter(ctx: AppContext): Router {
           names[index]!,
           { compress: false, size: file.sizeBytes, mtime: new Date(file.createdAt * 1000) },
           (callback) => {
-            decryptStream(file).then(
+            const opening = index === 0 && first ? Promise.resolve(first) : decryptStream(file);
+            first = undefined;
+            opening.then(
               (opened) => {
                 current = opened;
                 opened.on('error', (error) => zip.emit('error', error));

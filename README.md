@@ -27,14 +27,18 @@ EasySend is a self-hosted web application for sending large files, similar to We
 
 On a Debian 12 LXC (or any Linux host) with Docker and the Compose plugin. The full guide, including the LXC preparation, is in the [documentation](https://ivanerricis.github.io/easysend/guide/install).
 
+<!-- x-release-please-start-version -->
+
 ```sh
 sudo mkdir -p /opt/easysend && sudo chown "$USER": /opt/easysend && cd /opt/easysend
-V=0.1.0; RAW=https://raw.githubusercontent.com/ivanerricis/easysend/v$V; mkdir -p scripts/lib
+V=0.6.1; RAW=https://raw.githubusercontent.com/ivanerricis/easysend/v$V; mkdir -p scripts/lib
 curl -fsSL -o docker-compose.yml $RAW/docker-compose.yml && curl -fsSL -o .env.example $RAW/.env.example
-for f in deploy.sh rollback.sh backup.sh uninstall.sh lib/common.sh; do curl -fsSL -o scripts/$f $RAW/scripts/$f; done
+for f in deploy.sh rollback.sh backup.sh uninstall.sh update-runner.sh update-service.sh lib/common.sh; do curl -fsSL -o scripts/$f $RAW/scripts/$f; done
 chmod +x scripts/*.sh && cp .env.example .env && chmod 600 .env
 ./scripts/deploy.sh
 ```
+
+<!-- x-release-please-end -->
 
 Then open an SSH tunnel from your PC (`ssh -L 8080:127.0.0.1:8080 <user>@<lxc-address>`), go to http://localhost:8080 and follow the setup wizard. The setup code is in the api log: `docker compose logs api | grep "Setup code"`.
 
