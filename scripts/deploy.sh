@@ -7,22 +7,24 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
 
 NO_SCRIPT_UPDATE=0
+SKIP_BACKUP=0
 
 usage() {
   cat <<'EOF'
-Usage: scripts/deploy.sh [VERSION] [--force] [--yes] [--no-script-update]
+Usage: scripts/deploy.sh [VERSION] [--force] [--yes] [--no-script-update] [--skip-backup]
 
 Deploys VERSION (e.g. 0.1.0 or v0.1.0). Without VERSION the latest GitHub release is used.
 
 What it does:
   1. checks docker, compose v2, curl and .env (and DATA_PATH, if set: absolute, existing, writable by uid 1000);
   2. remembers the current version and docker-compose.yml in .deploy/;
-  3. downloads the docker-compose.yml of the release tag and validates it;
-  4. backs up the database (if the stack is running);
+  3. downloads the docker-compose.yml of the release tag, checks it against the SHA256SUMS of the
+     release (from 0.6.3 on) and validates it;
+  4. backs up the database, also when the api is stopped (nothing to do if there is no database yet);
   5. pulls the images, updates APP_VERSION in .env, runs `docker compose up -d --wait`;
   6. checks /health and the reported version;
   7. updates the scripts themselves (deploy, rollback, backup, uninstall, update runner/service, lib/common.sh) to the
-     ones of the release tag: they are downloaded, validated (`bash -n`), the current copies are
+     ones of the release tag: they are downloaded, checked (SHA256SUMS, `bash -n`), the current copies are
      saved in .deploy/previous-scripts/ and replaced atomically. A failure here only prints a
      warning with the manual command: it never fails or rolls back the deploy.
 If anything fails after the switch, the previous version and compose file are restored
@@ -34,6 +36,8 @@ Options:
   --force   redeploy even if VERSION is already the current one
   --yes     do not ask for confirmation
   --no-script-update  leave the scripts as they are
+  --skip-backup       do not back up the database, e.g. when the backup itself is what fails.
+                      Neither the automatic rollback nor rollback.sh can restore it then
   -h, --help
 
 Environment:
@@ -41,6 +45,7 @@ Environment:
   GITHUB_REPO                    owner/name (default: ivanerricis/easysend)
   EASYSEND_SKIP_DOWNLOADS=1      do not download compose file and scripts (old name EASYSEND_SKIP_COMPOSE_DOWNLOAD works too)
   EASYSEND_RAW_BASE              base URL of raw files (default: https://raw.githubusercontent.com/$GITHUB_REPO)
+  EASYSEND_SUMS_BASE             base URL of the release assets, for SHA256SUMS (default: https://github.com/$GITHUB_REPO/releases/download)
   DEPLOY_WAIT_TIMEOUT            seconds to wait for healthy containers (default: 180)
   EASYSEND_UPDATE_STATUS         set by scripts/update-runner.sh: path of updates/status.json, progress steps are written there
 
@@ -67,11 +72,16 @@ install_release_compose() {
     log "Keeping the existing docker-compose.yml (downloads disabled)."
     return 0
   fi
+  fetch_release_sums "$version" || return 1
   tmp="$(mktemp "$DEPLOY_DIR/compose.XXXXXX")"
   if ! curl -fsSL --max-time 60 -o "$tmp" \
     "$(raw_base)/v$version/docker-compose.yml"; then
     rm -f "$tmp"
     err "Could not download docker-compose.yml for v$version."
+    return 1
+  fi
+  if ! verify_release_file docker-compose.yml "$tmp"; then
+    rm -f "$tmp"
     return 1
   fi
   if ! APP_VERSION="$version" docker compose --project-directory "$EASYSEND_DIR" -f "$tmp" config -q; then
@@ -90,7 +100,8 @@ install_release_compose() {
 }
 
 # Downloads the scripts of a release tag into a temp dir, validates them, saves the current ones
-# in .deploy/previous-scripts/ and replaces them. Returns non-zero (and changes nothing) on failure.
+# in .deploy/previous-scripts/ and replaces them. Returns non-zero (and changes nothing) on failure:
+# 2 when a file does not match the checksums of the release (see install_release_compose).
 update_scripts() {
   local version="$1" tmp f
   tmp="$(mktemp -d "$DEPLOY_DIR/scripts-new.XXXXXX")"
@@ -100,6 +111,10 @@ update_scripts() {
       err "Could not download $f for v$version."
       rm -rf "$tmp"
       return 1
+    fi
+    if ! verify_release_file "$f" "$tmp/$f"; then
+      rm -rf "$tmp"
+      return 2
     fi
     if [[ ! -s "$tmp/$f" ]]; then
       err "Downloaded $f is empty."
@@ -136,7 +151,13 @@ maybe_update_scripts() {
     return 0
   fi
   log "Updating the scripts to v$version..."
-  if ! update_scripts "$version"; then
+  local rc=0
+  update_scripts "$version" || rc=$?
+  if ((rc == 2)); then
+    rm -rf "$DEPLOY_DIR/previous-scripts"
+    warn "The scripts were NOT updated (the deploy itself succeeded): do not install them by hand, and"
+    warn "report it at https://github.com/$GITHUB_REPO/issues if it happens again."
+  elif ((rc != 0)); then
     rm -rf "$DEPLOY_DIR/previous-scripts"
     warn "The scripts were NOT updated (the deploy itself succeeded). To update them by hand:"
     warn "  for f in ${SCRIPT_FILES[*]}; do curl -fsSL -o \$f $(raw_base)/v$version/\$f; done; chmod +x scripts/*.sh"
@@ -164,6 +185,8 @@ auto_rollback() {
   update_step rollback
   warn "Rolling back to ${prev:-<nothing>}..."
   if [[ -z "$prev" ]]; then
+    # Nothing ran yet: a retry must still count as a first install, with no database to back up.
+    if ((!STACK_TOUCHED)); then set_env_var APP_VERSION '' || true; fi
     warn "This was the first install: nothing to go back to. Inspect with: docker compose logs"
     return 1
   fi
@@ -217,6 +240,7 @@ main() {
       -h | --help) usage; exit 0 ;;
       --force) force=1 ;;
       --no-script-update) NO_SCRIPT_UPDATE=1 ;;
+      --skip-backup) SKIP_BACKUP=1 ;;
       --yes | -y) ASSUME_YES=1 ;;
       -*) usage >&2; die "Unknown option: $1" ;;
       *) [[ -z "$version" ]] || die "Only one version can be given."; version="$1" ;;
@@ -265,28 +289,35 @@ main() {
     die_code "$EXIT_COMPOSE" "Deploy aborted before any change to the running stack."
   }
 
-  local backup=''
+  local backup='' db_state=present
   if [[ -z "$current" ]]; then
     log "First install: no database to back up."
-  elif api_running; then
+  elif ((SKIP_BACKUP)); then
+    warn "Database backup skipped (--skip-backup): a rollback will not be able to restore the database."
+  else
     update_step backup
     log "Backing up the database..."
-    backup="$(db_backup)" || {
-      cp -f "$DEPLOY_DIR/compose-before.yml" "$EASYSEND_DIR/docker-compose.yml" 2>/dev/null || true
-      die_code "$EXIT_BACKUP" "Deploy aborted: could not back up the database (stack untouched)."
-    }
-    ok "Database backup: $backup"
-  else
-    warn "The api is not running: skipping the database backup."
+    if ! api_running; then db_state="$(data_file_state)" || db_state=unknown; fi
+    if [[ "$db_state" == absent ]]; then
+      log "There is no database yet: nothing to back up."
+    else
+      backup="$(db_backup)" || {
+        cp -f "$DEPLOY_DIR/compose-before.yml" "$EASYSEND_DIR/docker-compose.yml" 2>/dev/null || true
+        die_code "$EXIT_BACKUP" "Deploy aborted: could not back up the database (stack untouched). To deploy without a backup: --skip-backup."
+      }
+      ok "Database backup: $backup"
+    fi
   fi
 
   if switch_to "$version"; then
     if [[ -n "$previous_for_rollback" && "$previous_for_rollback" != "$version" ]]; then
       state_set previous-version "$previous_for_rollback"
       cp -f "$DEPLOY_DIR/compose-before.yml" "$DEPLOY_DIR/previous-compose.yml" 2>/dev/null || true
+      # Goes with previous-version: redeploying the same version must not replace it with a backup
+      # that the previous version cannot read.
+      state_set last-backup "$backup"
     fi
     state_set current-version "$version"
-    state_set last-backup "$backup"
     history_add "deploy ${current:-none} -> $version ok backup=${backup:-none}"
     ok "EasySend $version is running."
     log "Summary: version=$version previous=$(state_get previous-version) db-backup=${backup:-none}"

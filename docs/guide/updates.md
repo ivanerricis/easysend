@@ -8,15 +8,17 @@ cd /opt/easysend
 ./scripts/deploy.sh 0.2.0      # a specific one
 ```
 
-What `deploy.sh [version] [--force] [--yes]` does:
+What `deploy.sh [version] [--force] [--yes] [--skip-backup]` does:
 
 1. checks Docker, Compose, curl and `.env`, and remembers the current version in `.deploy/`;
-2. downloads and validates the `docker-compose.yml` of the release tag;
-3. backs up the database (if the stack is running);
+2. downloads the `docker-compose.yml` of the release tag, checks it against the checksums of the release and validates it;
+3. backs up the database, also when the stack is stopped. If the backup itself is what fails, `--skip-backup` deploys without one: a rollback cannot restore the database then;
 4. pulls the images, updates `APP_VERSION`, runs `docker compose up -d --wait`;
 5. checks `/health` and that it reports the new version.
 
 If anything fails after the switch, the previous version, compose file and database are restored automatically. The history is in `.deploy/history.log`.
+
+From 0.6.3 on, each release has a `SHA256SUMS` file with the checksums of the compose file and of the scripts: a file that does not match is not installed. It is attached a few minutes after the release appears, so wait a moment if `deploy.sh` cannot find it. The checksums are published in the same GitHub repository: they reveal damaged downloads and files changed after the release, not a compromised repository.
 
 ## Rollback
 
@@ -26,6 +28,8 @@ To go back to the previous version by hand:
 ./scripts/rollback.sh              # also restores the database taken before the last deploy
 ./scripts/rollback.sh --keep-db    # keep the current database
 ```
+
+The backup is the one taken when the version last changed: redeploying the same version with `--force` does not replace it. If it is no longer on disk (the newest 10 are kept) `rollback.sh` stops before changing anything.
 
 Restoring the database discards everything written since that deploy (the current database is saved first as `app-pre-restore-<time>.sqlite`). With `--keep-db` the data stays, but an older version may not understand a database already migrated by a newer one. Old images stay on disk so rollbacks are quick; free the space with `docker image prune -a` when you no longer need them.
 
@@ -40,7 +44,7 @@ Instead of running `deploy.sh` over SSH, an admin can update from **Settings →
 What it does and does not do:
 
 - the container never gets the Docker socket and never runs commands on the host. The API only writes a small request file in a shared folder (`/opt/easysend/updates/`); a systemd unit **on the LXC** notices it and runs the same `scripts/deploy.sh` you would run by hand;
-- only an official release can be installed: a published (not draft, not pre-release) `X.Y.Z` release of the GitHub repository that is newer than the running version. The server checks it against GitHub again when you start the update;
+- only an official release can be installed: a published (not draft, not pre-release) `X.Y.Z` release of the GitHub repository that is newer than the running version. The server checks it against GitHub again when you start the update, and the runner on its own refuses a version that is not newer than the installed one and a request older than 10 minutes;
 - backup, health check and automatic rollback are those of `deploy.sh` (see above). The panel and a manual deploy share the same lock, so they never run at the same time.
 
 ### Install the runner

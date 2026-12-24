@@ -33,6 +33,28 @@ jobs:
       # the PR ("Approve workflows to run") or with
       # `gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/approve`.
 
+  # deploy.sh checks what it downloads from the tag against this file (scripts/lib/common.sh).
+  checksums:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+      - name: Attach SHA256SUMS to the release
+        run: |
+          bash scripts/release-sums.sh > "$RUNNER_TEMP/SHA256SUMS"
+          cat "$RUNNER_TEMP/SHA256SUMS"
+          gh release upload "$TAG" "$RUNNER_TEMP/SHA256SUMS" --clobber --repo "$GITHUB_REPOSITORY"
+
   # Releases created with GITHUB_TOKEN do not trigger `release: published`, so
   # the images are published by calling the workflow directly.
   publish:
