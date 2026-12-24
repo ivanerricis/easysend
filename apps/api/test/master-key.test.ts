@@ -41,7 +41,7 @@ describe('master key check', () => {
     const right = randomBytes(32);
     const wrong = randomBytes(32).toString('hex');
     const { sqlite } = await database(right);
-    writeFileSync(path.join(dir, 'app.key'), right.toString('hex'));
+    writeFileSync(path.join(dir, 'app.key'), right.toString('hex'), { mode: 0o600 });
     expect(() => resolveSecretsFor(sqlite, dir, {})).not.toThrow();
     let message = '';
     try {
