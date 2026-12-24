@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.2](https://github.com/ivanerricis/easysend/compare/v0.6.1...v0.6.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **api:** count password guesses before checking them and protect the stored SMTP password ([#97](https://github.com/ivanerricis/easysend/issues/97)) ([9be957f](https://github.com/ivanerricis/easysend/commit/9be957ffda2c3343d8b40f0301e5b760a3ce7310))
+* **api:** refuse a wrong master key, recover interrupted storage moves and keep the bucket until its deletions end ([#100](https://github.com/ivanerricis/easysend/issues/100)) ([fa2ab1f](https://github.com/ivanerricis/easysend/commit/fa2ab1feb907c743bf8d10c4b7c0ebd0c110bbe1))
+* free the space held by abandoned guest uploads, make zip downloads of many files work and update the install commands ([#102](https://github.com/ivanerricis/easysend/issues/102)) ([4e23c16](https://github.com/ivanerricis/easysend/commit/4e23c1690721c756d327e94237e83e6e53cd91f9))
+
 ## [0.6.1](https://github.com/ivanerricis/easysend/compare/v0.6.0...v0.6.1) (2026-12-23)
 
 
