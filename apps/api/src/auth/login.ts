@@ -7,7 +7,9 @@ import { decryptSecret, encryptSecret } from '../crypto/aead.js';
 import { recoveryCodes, users } from '../db/schema/index.js';
 import { normalizeEmail, replaceRecoveryCodes, toUser } from '../users/service.js';
 import { AppError } from '../http/errors.js';
-import { limitedError } from '../http/rate-limit.js';
+import { ipNetwork } from '../http/client-ip.js';
+import { limitedError, type LimitedCode, type Limiter } from '../http/rate-limit.js';
+import { accountIpKey } from './limiters.js';
 import { findUnusedRecoveryCode } from './recovery-codes.js';
 import type { UserRow } from './session.js';
 import { generateTotpEnrollment, verifyTotp } from './totp.js';
@@ -27,44 +29,75 @@ export function createLoginService(ctx: AppContext) {
       .where(eq(users.email, normalizeEmail(email)))
       .get();
 
+  const clientNetwork = (req: Request): string => ipNetwork(ctx.clientIp(req));
+
+  type Step = 'password' | 'second-factor';
+
+  /** Counters of the wrong guesses against the account at a login step. */
+  const accountLimits = (req: Request, email: string, step: Step): [Limiter, string][] => {
+    const account = normalizeEmail(email);
+    return step === 'second-factor'
+      ? [[limiters.loginSecondFactor, account]]
+      : [
+          [limiters.loginAccountIp, accountIpKey(account, clientNetwork(req))],
+          [limiters.loginAccount, account],
+        ];
+  };
+
   /**
    * Counts the attempt before anything is verified (parallel guesses must not all pass) and refuses
    * it while the IP or the account is blocked. Never reveals if the account exists. Ends with
    * `failure` or `refundAttempt`.
    */
-  async function startAttempt(req: Request, res: Response, email: string): Promise<void> {
-    const ipKey = ctx.clientIp(req);
-    const ip = await limiters.loginIp.attempt(ipKey);
-    if (ip.limited) throw limitedError(res, ip.retryAfterSeconds, 'RATE_LIMITED');
-    const account = await limiters.loginAccount.attempt(normalizeEmail(email));
-    if (account.limited) {
-      await limiters.loginIp.reward(ipKey); // nothing was guessed
-      throw limitedError(res, account.retryAfterSeconds, 'ACCOUNT_LOCKED');
+  async function startAttempt(
+    req: Request,
+    res: Response,
+    email: string,
+    step: Step,
+  ): Promise<void> {
+    const taken: [Limiter, string][] = [];
+    const take = async (limiter: Limiter, key: string, code: LimitedCode): Promise<void> => {
+      const status = await limiter.attempt(key);
+      if (!status.limited) {
+        taken.push([limiter, key]);
+        return;
+      }
+      // Nothing was guessed: a refused attempt must not use up the other limits.
+      for (const [other, otherKey] of taken) await other.reward(otherKey);
+      throw limitedError(res, status.retryAfterSeconds, code);
+    };
+    await take(limiters.loginIp, clientNetwork(req), 'RATE_LIMITED');
+    for (const [limiter, key] of accountLimits(req, email, step)) {
+      await take(limiter, key, 'ACCOUNT_LOCKED');
     }
   }
 
   /** The guess was right: only failures count. */
-  async function refundAttempt(req: Request, email: string): Promise<void> {
-    await limiters.loginIp.reward(ctx.clientIp(req));
-    await limiters.loginAccount.reward(normalizeEmail(email));
+  async function refundAttempt(req: Request, email: string, step: Step): Promise<void> {
+    await limiters.loginIp.reward(clientNetwork(req));
+    for (const [limiter, key] of accountLimits(req, email, step)) await limiter.reward(key);
   }
 
-  /** Confirms the failure on both limiters, audits it and throws the right error. */
+  /** Confirms the failure on every limiter, audits it and throws the right error. */
   async function failure(
     req: Request,
     res: Response,
     user: UserRow | undefined,
     email: string,
     error: AppError,
-    reason: string,
+    reason: 'password' | 'totp' | 'recovery',
   ): Promise<never> {
-    const ip = await limiters.loginIp.failed(ctx.clientIp(req));
-    const account = await limiters.loginAccount.failed(normalizeEmail(email));
+    const ip = await limiters.loginIp.failed(clientNetwork(req));
+    const step = reason === 'password' ? 'password' : 'second-factor';
+    let lockedSeconds = 0;
+    for (const [limiter, key] of accountLimits(req, email, step)) {
+      lockedSeconds = Math.max(lockedSeconds, (await limiter.failed(key)).retryAfterSeconds);
+    }
     // Metadata never holds the typed email: it may belong to nobody.
     auditRequest(ctx, req, 'auth.login_failed', { ...userTarget(user?.id), metadata: { reason } });
-    if (account.limited) {
+    if (lockedSeconds > 0) {
       auditRequest(ctx, req, 'auth.lockout', userTarget(user?.id));
-      throw limitedError(res, account.retryAfterSeconds, 'ACCOUNT_LOCKED');
+      throw limitedError(res, lockedSeconds, 'ACCOUNT_LOCKED');
     }
     if (ip.limited) throw limitedError(res, ip.retryAfterSeconds, 'RATE_LIMITED');
     throw error;
@@ -79,7 +112,9 @@ export function createLoginService(ctx: AppContext) {
     const fresh = db.select().from(users).where(eq(users.id, user.id)).get() ?? user;
     const { session } = ctx.sessions.start(req, res, { userId: user.id, mfaVerified: true });
     // Reset only here: a correct password alone must not clear the counter of second-factor guesses.
-    await limiters.loginAccount.reset(normalizeEmail(user.email));
+    for (const step of ['password', 'second-factor'] as const) {
+      for (const [limiter, key] of accountLimits(req, user.email, step)) await limiter.reset(key);
+    }
     auditRequest(ctx, req, 'auth.login', userTarget(user.id));
     return { user: toUser(ctx, fresh), csrfToken: ctx.csrf.sessionToken(session.id) };
   }
@@ -119,7 +154,7 @@ export function createLoginService(ctx: AppContext) {
     secretEnc: string | null,
     code: string,
   ): Promise<void> {
-    await startAttempt(req, res, user.email);
+    await startAttempt(req, res, user.email, 'second-factor');
     let counter: number | null = null;
     if (secretEnc) {
       const secret = decryptSecret(ctx.keys.totp, 'totp', secretEnc);
@@ -137,13 +172,13 @@ export function createLoginService(ctx: AppContext) {
         'totp',
       );
     }
-    await refundAttempt(req, user.email);
+    await refundAttempt(req, user.email, 'second-factor');
   }
 
   return {
     async login(req: Request, res: Response, input: { email: string; password: string }) {
       const { email, password } = input;
-      await startAttempt(req, res, email);
+      await startAttempt(req, res, email, 'password');
 
       const user = findByEmail(email);
       let passwordOk = false;
@@ -159,7 +194,7 @@ export function createLoginService(ctx: AppContext) {
           'password',
         );
       }
-      await refundAttempt(req, email);
+      await refundAttempt(req, email, 'password');
       // Only after a correct password, so the disabled state is not visible to guessers.
       if (user.disabled) throw new AppError('ACCOUNT_DISABLED', 'Account disabled');
 
@@ -184,7 +219,7 @@ export function createLoginService(ctx: AppContext) {
     async loginRecovery(req: Request, res: Response, input: { recoveryCode: string }) {
       const user = pendingUser(req);
       requireTotpEnabled(user);
-      await startAttempt(req, res, user.email);
+      await startAttempt(req, res, user.email, 'second-factor');
 
       const rows = db.select().from(recoveryCodes).where(eq(recoveryCodes.userId, user.id)).all();
       const match = findUnusedRecoveryCode(ctx.keys.recoveryCode, input.recoveryCode, rows);
@@ -205,7 +240,7 @@ export function createLoginService(ctx: AppContext) {
           'recovery',
         );
       }
-      await refundAttempt(req, user.email);
+      await refundAttempt(req, user.email, 'second-factor');
       auditRequest(ctx, req, 'auth.recovery_used', userTarget(user.id));
       const left = rows.filter((row) => row.usedAt === null && row.id !== match.id).length;
       return { ...(await completeLogin(req, res, user)), recoveryCodesLeft: left };

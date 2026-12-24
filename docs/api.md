@@ -318,7 +318,7 @@ Start admin creation: returns the TOTP secret to enrol
 ```ts
 {
   secret: string (min 16, max 128)
-  otpauthUri: string (max 512)
+  otpauthUri: string (max 4096)
 }
 ```
 
@@ -938,7 +938,7 @@ Forced enrolment: get a new TOTP secret
 ```ts
 {
   secret: string (min 16, max 128)
-  otpauthUri: string (max 512)
+  otpauthUri: string (max 4096)
 }
 ```
 
@@ -1171,7 +1171,7 @@ Start TOTP enrolment: returns the secret
 ```ts
 {
   secret: string (min 16, max 128)
-  otpauthUri: string (max 512)
+  otpauthUri: string (max 4096)
 }
 ```
 

@@ -20,7 +20,12 @@ describe('policy', () => {
       mfaPendingSeconds: 600,
       lastSeenRefreshSeconds: 300,
     });
-    expect(AUTH_POLICY.limits.loginAccount.points).toBe(5);
+    const { limits } = AUTH_POLICY;
+    expect(limits.loginAccountIp.points).toBe(5);
+    expect(limits.loginSecondFactor.points).toBe(5);
+    // One address alone must never reach the limits that hold for everybody.
+    expect(limits.loginAccount.points).toBeGreaterThan(limits.loginIp.points);
+    expect(limits.resetRequestEmail.points).toBeGreaterThan(limits.resetRequestIp.points);
     expect(AUTH_POLICY.limits.loginIp.points).toBe(20);
     expect(AUTH_POLICY.argon2).toEqual({ memoryCost: 19_456, timeCost: 2, parallelism: 1 });
     expect(AUTH_POLICY.welcomeTokenSeconds).toBe(72 * 3600);
