@@ -486,6 +486,7 @@ describe('upload requests: public API', () => {
       t.db.db
         .select()
         .from(uploads)
+        .where(eq(uploads.status, 'in_progress'))
         .all()
         .map((row) => row.id);
 
@@ -496,6 +497,34 @@ describe('upload requests: public API', () => {
     t.clock.advance(GUEST_UPLOAD_IDLE_SECONDS);
     await runCleanup(t.ctx);
     expect(left()).toEqual([]);
+  });
+
+  it('does not finalize a submission without the file whose upload expired', async () => {
+    const { t, client } = await setup();
+    const req = await createRequest(client);
+    const s = await startSubmission(t, req.token);
+    const send = async (filename: string) => {
+      const res = await s.anon.post('/api/uploads', {
+        headers: tusHeaders(s.token, {
+          'Upload-Length': '10',
+          'Upload-Metadata': uploadMetadata({ transferId: s.transferId, filename }),
+        }),
+      });
+      expect(res.status).toBe(201);
+      return String(res.headers.location);
+    };
+    const finalize = () => s.anon.post(submissionPath(req.token, s, '/finalize'), withToken(s));
+    await tusPatch(s, await send('sent.bin'), randomBytes(10));
+    await settle(t);
+    await send('missing.bin');
+    t.clock.advance(GUEST_UPLOAD_START_SECONDS + 1);
+    await runCleanup(t.ctx);
+
+    expect(errorCode(await finalize())).toBe('UPLOAD_FAILED');
+    // Sending the file again completes the submission.
+    await tusPatch(s, await send('missing.bin'), randomBytes(10));
+    await settle(t);
+    expect((await finalize()).status).toBe(200);
   });
 
   it('rate limits new submissions per IP', async () => {

@@ -131,8 +131,8 @@ async function cleanTransfers(ctx: AppContext, now: number): Promise<number> {
 
 /**
  * `in_progress` uploads past their expiry and `aborted` ones idle past the TTL: tus files and
- * row go. The `aborted` ones of a draft stay as long as it does: they stop `finalize` from
- * activating a transfer that misses a file. `processing` rows and their files are never touched.
+ * row go. While its draft is alive the row stays, as `aborted` (an expired one becomes so, which
+ * frees the quota): it stops `finalize` from activating a transfer that misses a file. `processing` rows and their files are never touched.
  * (@tus/server's own `cleanUpExpiredUploads` is deliberately not used: it would not know about
  * `processing`.)
  */
@@ -140,8 +140,9 @@ async function cleanUploads(ctx: AppContext, now: number): Promise<number> {
   const { db } = ctx;
   const abortedCutoff = now - ctx.config.incompleteUploadTtlHours * 3600;
   const rows = db
-    .select({ id: uploads.id })
+    .select({ id: uploads.id, draft: transfers.status })
     .from(uploads)
+    .leftJoin(transfers, eq(transfers.id, uploads.transferId))
     .where(
       or(
         and(eq(uploads.status, 'in_progress'), lte(uploads.expiresAt, now)),
@@ -153,9 +154,14 @@ async function cleanUploads(ctx: AppContext, now: number): Promise<number> {
       ),
     )
     .all();
-  for (const { id } of rows) {
+  for (const { id, draft } of rows) {
     await removeTusFiles(ctx.config, id, ctx.logger);
-    db.delete(uploads).where(eq(uploads.id, id)).run();
+    // `last_activity_at` is left alone: it decides how long the draft lives.
+    if (draft === 'uploading') {
+      db.update(uploads).set({ status: 'aborted' }).where(eq(uploads.id, id)).run();
+    } else {
+      db.delete(uploads).where(eq(uploads.id, id)).run();
+    }
   }
   return rows.length;
 }
