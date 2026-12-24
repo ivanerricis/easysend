@@ -218,14 +218,15 @@ export default function RequestsPage() {
           <ul className="space-y-3 md:hidden">
             {list.data.items.map((request) => (
               <li key={request.id} className="flex items-start gap-2">
-                <Link
-                  to={`/requests/${request.id}`}
-                  className="border-border hover:bg-muted/50 block min-w-0 flex-1 space-y-2 border p-4"
-                >
+                {/* The link covers the card with ::after; what can be focused sits above it, not inside. */}
+                <div className="border-border hover:bg-muted/50 relative min-w-0 flex-1 space-y-2 border p-4">
                   <span className="flex items-start justify-between gap-3">
-                    <span className="min-w-0 font-medium break-words">
+                    <Link
+                      to={`/requests/${request.id}`}
+                      className="min-w-0 font-medium break-words after:absolute after:inset-0"
+                    >
                       <Title title={request.title} hasPassword={request.hasPassword} />
-                    </span>
+                    </Link>
                     <StatusBadge status={request.status} />
                   </span>
                   <span className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
@@ -239,10 +240,12 @@ export default function RequestsPage() {
                     </span>
                     <span>
                       {t('requests.list.columns.expires')}:{' '}
-                      <Expires expiresAt={request.expiresAt} />
+                      <span className="relative z-10">
+                        <Expires expiresAt={request.expiresAt} />
+                      </span>
                     </span>
                   </span>
-                </Link>
+                </div>
                 <RequestActionsMenu request={request} />
               </li>
             ))}

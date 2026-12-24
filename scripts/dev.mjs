@@ -28,7 +28,7 @@ const webPort = fileEnv.DEV_WEB_PORT || '5173';
 mkdirSync(dataDir, { recursive: true });
 mkdirSync(sharedDir, { recursive: true });
 
-const mailpit = docker([...composeArgs, 'up', '-d', 'mailpit']);
+const mailpit = docker('docker', [...composeArgs, 'up', '-d', 'mailpit']);
 if (mailpit.status !== 0) {
   console.warn(
     'Mailpit could not start (are the Mailpit ports already in use? set MAILPIT_UI_PORT / MAILPIT_SMTP_PORT in .env.local). Continuing without it: outgoing emails will not be captured.',

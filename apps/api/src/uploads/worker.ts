@@ -1,3 +1,4 @@
+import { sanitizeFileName } from '@easysend/shared';
 import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
@@ -6,7 +7,6 @@ import { nowSeconds } from '../clock.js';
 import type { AppContext } from '../context.js';
 import { SEGMENT_SIZE, encryptToDriver } from '../crypto/segments.js';
 import { transferFiles, transfers, uploads, users } from '../db/schema/index.js';
-import { sanitizeFileName } from '../storage/filenames.js';
 import { deleteStoredObjects, releaseObject, reserveObject } from '../storage/deletions.js';
 import { tusFilePaths } from '../storage/paths.js';
 import { removeTusFiles } from '../storage/remove.js';

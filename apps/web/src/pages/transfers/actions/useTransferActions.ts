@@ -2,7 +2,7 @@ import type { TransferDetail } from '@easysend/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { queryKeys } from '@/app/query';
+import { invalidateTransferData, queryKeys } from '@/app/query';
 import { deleteTransfer, resendTransfer, revokeTransfer } from '@/lib/api/transfers';
 import { errorMessage } from '@/lib/errors';
 import { notifyError, notifySuccess } from '@/lib/toast';
@@ -20,8 +20,7 @@ export function useTransferActions(id: string, options: { isDraft?: boolean } = 
   const copyLink = useCopyShareLink();
 
   const refreshLists = () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.transfers.all });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    invalidateTransferData(queryClient);
   };
 
   const setDetail = (updated: TransferDetail) => {

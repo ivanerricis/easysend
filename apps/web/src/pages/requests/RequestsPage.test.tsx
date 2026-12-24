@@ -61,6 +61,13 @@ describe('RequestsPage list', () => {
     );
   });
 
+  it('puts nothing that can be focused inside a link', async () => {
+    await openList();
+    // Table row and card.
+    expect(await screen.findAllByRole('link', { name: 'Contract documents' })).toHaveLength(2);
+    expect(document.querySelectorAll('a button, a [tabindex]')).toHaveLength(0);
+  });
+
   it('shows an empty state with a call to action', async () => {
     await openList('/requests', { 'GET /api/requests': list([]) });
     expect(await screen.findByText('No requests yet')).toBeVisible();

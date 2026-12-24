@@ -15,6 +15,7 @@ import {
   type Response,
 } from 'express';
 import {
+  sanitizeFileName,
   tusUploadMetadataSchema,
   tusUploadParamsSchema,
   type ErrorCode,
@@ -42,7 +43,7 @@ import {
 import { createByteCounter } from '../storage/byte-counter.js';
 import { uploadFits, uploadRoom, type UploadRoom } from '../storage/disk.js';
 import { maxFilesPerTransfer } from './limits.js';
-import { sanitizeFileName, sanitizeRelativeDir } from '../storage/filenames.js';
+import { sanitizeRelativeDir } from '../storage/filenames.js';
 import { tusFilePaths } from '../storage/paths.js';
 
 type TusRequest = Parameters<NonNullable<ServerOptions['onIncomingRequest']>>[0];

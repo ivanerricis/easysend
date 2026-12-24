@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { queryKeys } from '@/app/query';
+import { invalidateTransferData, queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, LoadingState } from '@/components/common/States';
@@ -83,8 +83,7 @@ export default function NewTransferPage() {
       }
       if (event.type === 'done') {
         clearDraft();
-        void queryClient.invalidateQueries({ queryKey: queryKeys.transfers.all });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+        invalidateTransferData(queryClient);
         notifySuccess(t('transfers.success.toast'));
       }
       if (
