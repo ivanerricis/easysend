@@ -1,8 +1,11 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runBackupDb } from '../src/cli/backup-db.js';
 import { runRestoreDb } from '../src/cli/restore-db.js';
+import { encryptSecret } from '../src/crypto/aead.js';
+import { deriveKey } from '../src/crypto/keys.js';
 import { BackupError, createManualBackup } from '../src/db/backup.js';
 import { openDatabase } from '../src/db/client.js';
 import { makeTempDir, silentLogger } from './helpers.js';
@@ -171,6 +174,26 @@ describe('db backup and restore CLIs', () => {
       /not a valid sqlite/i,
     );
     expect(read(dbPath)).toEqual(['keep me']);
+  });
+
+  it('refuses a backup encrypted with another master key, and accepts it with its own', async () => {
+    const { dbPath, backupDir, env } = cliEnv();
+    const [oldKey, newKey] = [randomBytes(32), randomBytes(32)];
+    const { sqlite } = openDatabase(dbPath);
+    sqlite.exec('CREATE TABLE users (id TEXT, totp_secret_enc TEXT)');
+    sqlite
+      .prepare('INSERT INTO users VALUES (?, ?)')
+      .run('u', encryptSecret(deriveKey(oldKey, 'totp'), 'totp', 'JBSWY3DPEHPK3PXP'));
+    mkdirSync(backupDir, { recursive: true });
+    const name = 'pre-key-rotation-20260101T000000.sqlite';
+    await sqlite.backup(path.join(backupDir, name));
+    sqlite.close();
+
+    await expect(
+      runRestoreDb(name, { ...env, APP_SECRET_KEY: newKey.toString('hex') }),
+    ).rejects.toThrow(/another master key/);
+    const result = await runRestoreDb(name, { ...env, APP_SECRET_KEY: oldKey.toString('hex') });
+    expect(result.restored).toBe(name);
   });
 
   it('refuses to restore while another connection is writing', async () => {

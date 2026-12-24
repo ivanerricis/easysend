@@ -1362,7 +1362,7 @@ export const endpoints: readonly EndpointDef[] = [
     response: json(200, storageSettingsResponseSchema),
     errors: ['STORAGE_NOT_VERIFIED', 'STORAGE_IN_USE'],
     notes:
-      'Takes effect immediately for NEW files, without restart; existing files stay where they are and remain readable. Driver `s3` requires a successful test of the same settings (`STORAGE_NOT_VERIFIED`). While files are stored on S3, endpoint, bucket and prefix cannot change and the S3 configuration cannot be removed (`STORAGE_IN_USE`: migrate the files to the local disk first); access keys can always be rotated after a test. Audited as `settings.storage_updated`.',
+      'Takes effect immediately for NEW files, without restart; existing files stay where they are and remain readable. Driver `s3` requires a successful test of the same settings (`STORAGE_NOT_VERIFIED`). While files are stored on S3, endpoint, bucket and prefix cannot change and the S3 configuration cannot be removed (`STORAGE_IN_USE`: migrate the files to the local disk first); the same holds while objects removed or migrated away are still being deleted from the bucket (`locked.reason` `s3_deletions_pending`, up to about two hours); access keys can always be rotated after a test. Audited as `settings.storage_updated`.',
   }),
   defineEndpoint({
     id: 'settings.appearanceUpdate',

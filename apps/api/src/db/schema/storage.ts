@@ -24,6 +24,10 @@ export const storageMigrations = sqliteTable(
       .notNull()
       .$defaultFn(() => nowSeconds()),
     finishedAt: integer('finished_at'),
+    /** Process that is moving the files (random id), null when nobody is. */
+    leaseOwner: text('lease_owner'),
+    /** Unix seconds: past this moment the owner is considered dead and another process may continue. */
+    leaseExpiresAt: integer('lease_expires_at'),
   },
   (table) => [index('storage_migrations_status_idx').on(table.status)],
 );

@@ -10,6 +10,9 @@ import { StorageObjectNotFoundError, type StorageDriver, type StorageReader } fr
 /** An object being written is reserved for this long before the cleanup may treat it as abandoned. */
 export const RESERVATION_SECONDS = 24 * 3600;
 
+/** After this many failures a deletion is retried once a day instead of at every run. */
+export const MAX_DELETION_ATTEMPTS = 10;
+
 /** An encrypted object: which driver holds it and its name (`transfer_files.storage_name`). */
 export interface StoredObjectRef {
   storage: StorageDriverKind;

@@ -15,7 +15,7 @@ import {
   uploadRequests,
   uploads,
 } from '../db/schema/index.js';
-import { liveObject, sizeOnDriver } from '../storage/deletions.js';
+import { liveObject, MAX_DELETION_ATTEMPTS, sizeOnDriver } from '../storage/deletions.js';
 import { isStorageName } from '../storage/paths.js';
 import { removeFileQuietly, removeTusFiles } from '../storage/remove.js';
 import type { StorageDriver } from '../storage/types.js';
@@ -249,8 +249,6 @@ function queuedDeletion(ctx: AppContext, storage: StorageDriverKind, name: strin
   );
 }
 
-/** After this many failures a deletion is retried once a day instead of at every run. */
-export const MAX_DELETION_ATTEMPTS = 10;
 const SLOW_RETRY_SECONDS = 86_400;
 
 interface DeletionsOutcome {

@@ -94,6 +94,7 @@ describe('migrations', () => {
       '0002_upload_requests',
       '0003_storage',
       '0004_folders',
+      '0005_migration_lease',
     ]);
     expect(first.backupPath).toBeUndefined();
 
@@ -213,6 +214,7 @@ describe('migrations', () => {
       '0002_upload_requests',
       '0003_storage',
       '0004_folders',
+      '0005_migration_lease',
     ]);
     expect(sqlite.prepare('SELECT last_seen_at, absolute_expires_at FROM sessions').get()).toEqual({
       last_seen_at: 0,
@@ -278,7 +280,12 @@ describe('migrations', () => {
       backupDir,
       logger: silentLogger,
     });
-    expect(result.applied).toEqual(['0002_upload_requests', '0003_storage', '0004_folders']);
+    expect(result.applied).toEqual([
+      '0002_upload_requests',
+      '0003_storage',
+      '0004_folders',
+      '0005_migration_lease',
+    ]);
     expect(
       sqlite
         .prepare('SELECT source, upload_request_id, sender_name, sender_email FROM transfers')
@@ -341,7 +348,7 @@ describe('migrations', () => {
       backupDir,
       logger: silentLogger,
     });
-    expect(result.applied).toEqual(['0004_folders']);
+    expect(result.applied).toEqual(['0004_folders', '0005_migration_lease']);
     expect(result.backupPath).toBeDefined();
     expect(sqlite.prepare('SELECT original_name, path FROM transfer_files').get()).toEqual({
       original_name: 'a.txt',
@@ -389,7 +396,7 @@ describe('migrations', () => {
       backupDir,
       logger: silentLogger,
     });
-    expect(result.applied).toEqual(['0003_storage', '0004_folders']);
+    expect(result.applied).toEqual(['0003_storage', '0004_folders', '0005_migration_lease']);
     expect(result.backupPath).toBeDefined();
     expect(sqlite.prepare('SELECT id, storage, storage_name FROM transfer_files').get()).toEqual({
       id: 'f1',

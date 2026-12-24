@@ -50,7 +50,10 @@ export function StorageFields({
 }: StorageFieldsProps) {
   const { t } = useTranslation();
   const isLocked = (field: 'endpoint' | 'bucket' | 'prefix') => locked.fields.includes(field);
-  const lockedHint = t('setup.storage.lockedField');
+  const deleting = locked.reason === 's3_deletions_pending';
+  const lockedHint = t(
+    deleting ? 'setup.storage.lockedDeletingField' : 'setup.storage.lockedField',
+  );
 
   return (
     <>
@@ -76,6 +79,11 @@ export function StorageFields({
           {locked.reason === 's3_has_files' ? (
             <Notice tone="info" title={t('setup.storage.lockedTitle')}>
               <p>{t('setup.storage.lockedBody')}</p>
+            </Notice>
+          ) : null}
+          {deleting ? (
+            <Notice tone="info" title={t('setup.storage.lockedDeletingTitle')}>
+              <p>{t('setup.storage.lockedDeletingBody')}</p>
             </Notice>
           ) : null}
           <TextField

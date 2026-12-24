@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { StorageMigration } from '@easysend/shared';
 import { runStorageMigrate, CliError } from '../src/cli/storage-migrate.js';
+import { nowSeconds } from '../src/clock.js';
 import {
   auditLog,
   storageDeletions,
@@ -12,6 +13,7 @@ import {
 import { runCleanup } from '../src/jobs/cleanup.js';
 import {
   MAX_CONSECUTIVE_UNAVAILABLE,
+  LEASE_SECONDS,
   SOURCE_GRACE_SECONDS,
   cancelMigration,
   latestMigration,
@@ -46,12 +48,23 @@ const downloadOk = async (t: TestApp, fx: TransferFixture) => {
   }
 };
 /** Inserts a `running` row by hand, as a restart would leave it. */
-const insertRow = (t: TestApp, status: StorageMigration['status'], target: 's3' | 'local' = 's3') =>
+const insertRow = (
+  t: TestApp,
+  status: StorageMigration['status'],
+  target: 's3' | 'local' = 's3',
+  lease: { leaseOwner?: string; leaseExpiresAt?: number } = {},
+) =>
   t.ctx.db
     .insert(storageMigrations)
-    .values({ target, status, totalFiles: 3, totalBytes: 100 })
+    .values({ target, status, totalFiles: 3, totalBytes: 100, ...lease })
     .returning()
     .get();
+
+/** A lease held by another process that is still alive. */
+const liveLease = (t: TestApp) => ({
+  leaseOwner: 'other-process',
+  leaseExpiresAt: nowSeconds(t.ctx.clock) + LEASE_SECONDS,
+});
 
 describe('storage migration service', () => {
   it('moves local files to S3 as ciphertext, keeps them downloadable and cleans the source later', async () => {
@@ -236,7 +249,7 @@ describe('storage migration service', () => {
   it('refuses a second migration while one is running or cancelling (MIGRATION_RUNNING)', async () => {
     const { t } = await createFakeS3App();
     for (const status of ['running', 'cancelling'] as const) {
-      const row = insertRow(t, status);
+      const row = insertRow(t, status, 's3', liveLease(t));
       await expect(
         startMigration(t.ctx, { target: 'local', startedBy: null }),
       ).rejects.toMatchObject({ code: 'MIGRATION_RUNNING' });
@@ -305,6 +318,60 @@ describe('storage migration service', () => {
     await resumeMigration(t.ctx);
     expect(latestMigration(t.ctx)?.status).toBe('cancelled');
     expect(resumeMigration(t.ctx)).toBeUndefined();
+  });
+
+  it('leaves a migration to the live process that owns it, and takes it over when that dies', async () => {
+    const { t } = await createFakeS3App({}, { active: false });
+    await createTransferFixture(t, { files: SPECS });
+    const lease = liveLease(t);
+    const row = insertRow(t, 'running', 's3', lease);
+    expect(resumeMigration(t.ctx)).toBeUndefined();
+    expect(rows(t).every((r) => r.storage === 'local')).toBe(true);
+    // Cancelling only asks: the owner stops by itself.
+    expect(cancelMigration(t.ctx, { actorId: null }).status).toBe('cancelling');
+    t.ctx.db
+      .update(storageMigrations)
+      .set({ status: 'running', leaseExpiresAt: nowSeconds(t.ctx.clock) - 1 })
+      .run();
+
+    await resumeMigration(t.ctx);
+    expect(latestMigration(t.ctx)).toMatchObject({ id: row.id, status: 'done', doneFiles: 3 });
+    expect(rows(t).every((r) => r.storage === 's3')).toBe(true);
+    expect(t.ctx.db.select().from(storageMigrations).get()).toMatchObject({
+      leaseOwner: null,
+      leaseExpiresAt: null,
+    });
+  });
+
+  it('cancels at once, or replaces, a migration whose process is dead', async () => {
+    const { t } = await createFakeS3App({}, { active: false });
+    await createTransferFixture(t, { files: SPECS });
+    insertRow(t, 'running');
+    expect(cancelMigration(t.ctx, { actorId: null }).status).toBe('cancelled');
+
+    const dead = insertRow(t, 'running');
+    const { migration, done } = await startMigration(t.ctx, { target: 's3', startedBy: null });
+    await done;
+    const all = t.ctx.db.select().from(storageMigrations).all();
+    expect(all.find((r) => r.id === dead.id)?.status).toBe('failed');
+    expect(all.find((r) => r.id === migration.id)?.status).toBe('done');
+  });
+
+  it('stops without touching the row when another process took the migration over', async () => {
+    const { t, fake } = await createFakeS3App({}, { active: false });
+    await createTransferFixture(t, { files: SPECS });
+    const realPut = fake.put.bind(fake);
+    fake.put = async (name, source, size) => {
+      await realPut(name, source, size);
+      t.ctx.db.update(storageMigrations).set(liveLease(t)).run();
+    };
+    const { done } = await startMigration(t.ctx, { target: 's3', startedBy: null });
+    await done;
+    expect(fake.objects.size).toBe(1);
+    expect(t.ctx.db.select().from(storageMigrations).get()).toMatchObject({
+      status: 'running',
+      leaseOwner: 'other-process',
+    });
   });
 
   it('removes the fresh copy when the file row is deleted during the copy', async () => {
@@ -416,7 +483,7 @@ describe('storage migration routes', () => {
     expect(bodyAs<{ migration: StorageMigration }>(status).migration.status).toBe('done');
     expect(actions(t)).toContain('storage.migration_started');
 
-    const row = insertRow(t, 'running', 'local');
+    const row = insertRow(t, 'running', 'local', liveLease(t));
     const second = await client.post('/api/admin/storage/migration', { body: { target: 's3' } });
     expect(errorCode(second)).toBe('MIGRATION_RUNNING');
     expect(second.status).toBe(409);
@@ -486,7 +553,7 @@ describe('storage:migrate CLI', () => {
     expect(out.lines.at(-1)).toMatch(/Migration done: 3\/3 files/);
     expect(rows(t).every((r) => r.storage === 's3')).toBe(true);
 
-    insertRow(t, 'running');
+    insertRow(t, 'running', 's3', liveLease(t));
     await expect(
       runStorageMigrate({ argv: ['--to', 'local'], env: {}, io: out.io, ctx: t.ctx }),
     ).rejects.toThrow(/MIGRATION_RUNNING/);

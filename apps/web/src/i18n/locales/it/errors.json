@@ -56,7 +56,7 @@
   "INVALID_IMAGE": "Immagine non valida. Usa un file PNG, JPEG o WebP delle dimensioni consentite.",
   "STORAGE_TEST_FAILED": "Prova di connessione allo storage fallita. Controlla endpoint, bucket e chiavi.",
   "STORAGE_NOT_VERIFIED": "Prova prima la connessione con queste impostazioni, poi salva.",
-  "STORAGE_IN_USE": "Ci sono file su S3: sposta prima i file sul disco locale per cambiare endpoint, bucket o prefisso.",
+  "STORAGE_IN_USE": "Endpoint, bucket e prefisso non si possono cambiare finché ci sono file su S3 o in corso di eliminazione.",
   "STORAGE_UNAVAILABLE": "Lo storage dei file non risponde. Riprova tra poco.",
   "MIGRATION_RUNNING": "Una migrazione dello storage è già in corso.",
   "UPDATE_RUNNER_MISSING": "L'helper di aggiornamento non è installato sul server. Installalo prima sull'host.",

@@ -142,7 +142,7 @@ docker compose exec api node dist/cli/storage-migrate.js --to s3
 docker compose exec api node dist/cli/storage-migrate.js --to local
 ```
 
-(`pnpm storage:migrate -- --to s3|local [--dry-run]` in un checkout di sviluppo.) Stampa l'avanzamento e si ferma in modo pulito con Ctrl+C. `--to s3` richiede che le impostazioni S3 siano già salvate; `--to local` controlla che il disco abbia spazio per tutto.
+(`pnpm storage:migrate -- --to s3|local [--dry-run]` in un checkout di sviluppo.) Stampa l'avanzamento e si ferma in modo pulito con Ctrl+C. Se il comando viene ucciso, l'api in esecuzione riprende lo spostamento entro un paio di minuti. `--to s3` richiede che le impostazioni S3 siano già salvate; `--to local` controlla che il disco abbia spazio per tutto.
 
 ### Cosa succede durante lo spostamento
 

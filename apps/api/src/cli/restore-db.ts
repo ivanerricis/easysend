@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { ConfigError, loadConfig } from '../config.js';
 import { BackupError, restoreBackup, type RestoreResult } from '../db/backup.js';
 import { createLogger } from '../logger.js';
+import { readAppKey, SecretError } from '../secrets.js';
 
 export const RESTORE_DB_USAGE = `Usage: node dist/cli/restore-db.js <backup-file-name>
 
@@ -22,7 +23,12 @@ export async function runRestoreDb(
     {},
     process.stderr,
   );
-  return restoreBackup(name, { dbPath: config.dbPath, backupDir: config.dbBackupDir, logger });
+  return restoreBackup(name, {
+    dbPath: config.dbPath,
+    backupDir: config.dbBackupDir,
+    logger,
+    masterKey: readAppKey(config.secretsDir, env),
+  });
 }
 
 // Entry point: skipped when the module is imported (tests call runRestoreDb directly).
@@ -33,7 +39,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     if (result.previousCopy) console.log(`Previous database saved as ${result.previousCopy}`);
   } catch (error) {
     console.error(
-      error instanceof BackupError || error instanceof ConfigError
+      error instanceof BackupError || error instanceof ConfigError || error instanceof SecretError
         ? error.message
         : `Restore failed: ${error instanceof Error ? error.message : 'unexpected error'}`,
     );

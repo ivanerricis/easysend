@@ -5,10 +5,10 @@ import { ConfigError, loadConfig } from './config.js';
 import { openDatabase } from './db/client.js';
 import { resolveMigrationsFolder, runMigrations } from './db/migrate.js';
 import { importStorageEnv } from './storage/env.js';
-import { resumeMigration, stopMigrationLoop } from './storage/migrate.js';
+import { stopMigrationLoop, watchMigrations } from './storage/migrate.js';
 import { scheduleCleanup } from './jobs/cleanup.js';
 import { createLogger } from './logger.js';
-import { resolveSecrets } from './secrets.js';
+import { MasterKeyError, resolveSecretsFor } from './master-key.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -27,8 +27,6 @@ async function main(): Promise<void> {
     mkdirSync(dir, { recursive: true });
   }
 
-  const secrets = resolveSecrets(config.secretsDir, process.env);
-
   const db = openDatabase(config.dbPath);
   await runMigrations(db.sqlite, {
     migrationsFolder: resolveMigrationsFolder(),
@@ -36,6 +34,8 @@ async function main(): Promise<void> {
     logger,
   });
 
+  // After the migrations: the key is checked against the encrypted data of the database.
+  const secrets = resolveSecretsFor(db.sqlite, config.secretsDir, process.env);
   const { app, ctx } = createAppWithContext({ config, db, logger, secrets });
   // First start only: seeds the file storage setting from the environment (then the DB wins).
   importStorageEnv({ config, settings: ctx.settings, logger });
@@ -47,8 +47,8 @@ async function main(): Promise<void> {
   }
   // Uploads interrupted by a restart while being encrypted are queued again.
   await ctx.uploadWorker.recover();
-  // A storage migration interrupted by a restart continues where it stopped.
-  void resumeMigration(ctx);
+  // A storage migration interrupted by a restart, or by a killed CLI, continues where it stopped.
+  const migrations = watchMigrations(ctx);
   const cleanup = scheduleCleanup(ctx);
   const server = app.listen(config.port, () => {
     logger.info({ port: config.port }, 'listening');
@@ -65,6 +65,7 @@ async function main(): Promise<void> {
     shuttingDown = true;
     logger.info({ signal }, 'shutting down');
     cleanup.stop();
+    migrations.stop();
     // An encryption still running is redone at the next start (`recover`).
     ctx.uploadWorker.stop();
     // A running migration stops between two files and is resumed at the next start.
@@ -90,7 +91,7 @@ try {
   await main();
 } catch (error) {
   // Config errors carry variable names only. Other errors never contain secrets by construction.
-  if (error instanceof ConfigError) {
+  if (error instanceof ConfigError || error instanceof MasterKeyError) {
     console.error(error.message);
   } else {
     console.error(error);

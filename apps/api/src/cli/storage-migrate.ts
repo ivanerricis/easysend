@@ -9,7 +9,7 @@ import { openDatabase } from '../db/client.js';
 import { resolveMigrationsFolder, runMigrations } from '../db/migrate.js';
 import { AppError } from '../http/errors.js';
 import { createLogger } from '../logger.js';
-import { resolveSecrets } from '../secrets.js';
+import { MasterKeyError, resolveSecretsFor } from '../master-key.js';
 import {
   cancelMigration,
   estimateMigration,
@@ -84,7 +84,7 @@ export async function runStorageMigrate(
       backupDir: config.dbBackupDir,
       logger,
     });
-    const secrets = resolveSecrets(config.secretsDir, options.env);
+    const secrets = resolveSecretsFor(handle.sqlite, config.secretsDir, options.env);
     const ctx = createContext({ config, db: handle, logger, secrets });
     return await run(ctx, target, values['dry-run'] === true, io, options);
   } finally {
@@ -165,7 +165,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     }
   } catch (error) {
     console.error(
-      error instanceof CliError || error instanceof ConfigError
+      error instanceof CliError || error instanceof ConfigError || error instanceof MasterKeyError
         ? error.message
         : 'storage:migrate failed unexpectedly',
     );
