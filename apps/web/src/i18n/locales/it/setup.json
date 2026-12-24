@@ -63,7 +63,7 @@
     "securityTlsHint": "Di solito porta 465.",
     "username": "Nome utente",
     "password": "Password",
-    "passwordKept": "Una password è già salvata. Lascia vuoto per mantenerla.",
+    "passwordKept": "Una password è già salvata. Lascia vuoto per mantenerla. Se cambi server, porta, sicurezza o nome utente, inseriscila di nuovo.",
     "fromEmail": "Email del mittente",
     "fromName": "Nome del mittente",
     "test": "Invia email di prova",

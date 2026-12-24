@@ -52,6 +52,8 @@ export const ERROR_MEANINGS: Record<ErrorCode, string> = {
   SETUP_CODE_EXPIRED: 'The setup code expired; restart the API to get a new one.',
   SMTP_TEST_FAILED: 'The test email could not be sent (`details.reason` has a safe summary).',
   SMTP_NOT_VERIFIED: 'The SMTP settings were not verified with a successful test.',
+  SMTP_PASSWORD_REQUIRED:
+    'The password was omitted but host, port, security or username differ from the saved ones.',
   CLOUDFLARE_TOKEN_INVALID: 'The Cloudflare API token is invalid or lacks permissions.',
   CLOUDFLARE_ZONE_NOT_FOUND: 'The domain is not managed by the Cloudflare account.',
   CLOUDFLARE_RECORD_EXISTS: 'A conflicting DNS record already exists for the hostname.',

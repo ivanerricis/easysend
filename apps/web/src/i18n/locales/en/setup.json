@@ -63,7 +63,7 @@
     "securityTlsHint": "Usually port 465.",
     "username": "Username",
     "password": "Password",
-    "passwordKept": "A password is saved. Leave this empty to keep it.",
+    "passwordKept": "A password is saved. Leave this empty to keep it. If you change server, port, security or username, enter it again.",
     "fromEmail": "Sender email",
     "fromName": "Sender name",
     "test": "Send test email",

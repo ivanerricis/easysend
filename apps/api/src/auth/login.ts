@@ -27,15 +27,29 @@ export function createLoginService(ctx: AppContext) {
       .where(eq(users.email, normalizeEmail(email)))
       .get();
 
-  /** Refuses the attempt while the IP or the account is blocked. Never reveals if the account exists. */
-  async function assertCanAttempt(req: Request, res: Response, email: string): Promise<void> {
-    const ip = await limiters.loginIp.check(ctx.clientIp(req));
+  /**
+   * Counts the attempt before anything is verified (parallel guesses must not all pass) and refuses
+   * it while the IP or the account is blocked. Never reveals if the account exists. Ends with
+   * `failure` or `refundAttempt`.
+   */
+  async function startAttempt(req: Request, res: Response, email: string): Promise<void> {
+    const ipKey = ctx.clientIp(req);
+    const ip = await limiters.loginIp.attempt(ipKey);
     if (ip.limited) throw limitedError(res, ip.retryAfterSeconds, 'RATE_LIMITED');
-    const account = await limiters.loginAccount.check(normalizeEmail(email));
-    if (account.limited) throw limitedError(res, account.retryAfterSeconds, 'ACCOUNT_LOCKED');
+    const account = await limiters.loginAccount.attempt(normalizeEmail(email));
+    if (account.limited) {
+      await limiters.loginIp.reward(ipKey); // nothing was guessed
+      throw limitedError(res, account.retryAfterSeconds, 'ACCOUNT_LOCKED');
+    }
   }
 
-  /** Counts a failure on both limiters, audits it and throws the right error. */
+  /** The guess was right: only failures count. */
+  async function refundAttempt(req: Request, email: string): Promise<void> {
+    await limiters.loginIp.reward(ctx.clientIp(req));
+    await limiters.loginAccount.reward(normalizeEmail(email));
+  }
+
+  /** Confirms the failure on both limiters, audits it and throws the right error. */
   async function failure(
     req: Request,
     res: Response,
@@ -44,8 +58,8 @@ export function createLoginService(ctx: AppContext) {
     error: AppError,
     reason: string,
   ): Promise<never> {
-    const ip = await limiters.loginIp.fail(ctx.clientIp(req));
-    const account = await limiters.loginAccount.fail(normalizeEmail(email));
+    const ip = await limiters.loginIp.failed(ctx.clientIp(req));
+    const account = await limiters.loginAccount.failed(normalizeEmail(email));
     // Metadata never holds the typed email: it may belong to nobody.
     auditRequest(ctx, req, 'auth.login_failed', { ...userTarget(user?.id), metadata: { reason } });
     if (account.limited) {
@@ -105,7 +119,7 @@ export function createLoginService(ctx: AppContext) {
     secretEnc: string | null,
     code: string,
   ): Promise<void> {
-    await assertCanAttempt(req, res, user.email);
+    await startAttempt(req, res, user.email);
     let counter: number | null = null;
     if (secretEnc) {
       const secret = decryptSecret(ctx.keys.totp, 'totp', secretEnc);
@@ -123,12 +137,13 @@ export function createLoginService(ctx: AppContext) {
         'totp',
       );
     }
+    await refundAttempt(req, user.email);
   }
 
   return {
     async login(req: Request, res: Response, input: { email: string; password: string }) {
       const { email, password } = input;
-      await assertCanAttempt(req, res, email);
+      await startAttempt(req, res, email);
 
       const user = findByEmail(email);
       let passwordOk = false;
@@ -144,6 +159,7 @@ export function createLoginService(ctx: AppContext) {
           'password',
         );
       }
+      await refundAttempt(req, email);
       // Only after a correct password, so the disabled state is not visible to guessers.
       if (user.disabled) throw new AppError('ACCOUNT_DISABLED', 'Account disabled');
 
@@ -168,7 +184,7 @@ export function createLoginService(ctx: AppContext) {
     async loginRecovery(req: Request, res: Response, input: { recoveryCode: string }) {
       const user = pendingUser(req);
       requireTotpEnabled(user);
-      await assertCanAttempt(req, res, user.email);
+      await startAttempt(req, res, user.email);
 
       const rows = db.select().from(recoveryCodes).where(eq(recoveryCodes.userId, user.id)).all();
       const match = findUnusedRecoveryCode(ctx.keys.recoveryCode, input.recoveryCode, rows);
@@ -189,6 +205,7 @@ export function createLoginService(ctx: AppContext) {
           'recovery',
         );
       }
+      await refundAttempt(req, user.email);
       auditRequest(ctx, req, 'auth.recovery_used', userTarget(user.id));
       const left = rows.filter((row) => row.usedAt === null && row.id !== match.id).length;
       return { ...(await completeLogin(req, res, user)), recoveryCodesLeft: left };

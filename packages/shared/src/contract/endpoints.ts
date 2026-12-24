@@ -212,7 +212,7 @@ export const endpoints: readonly EndpointDef[] = [
     auth: 'setup',
     body: smtpSettingsSchema,
     response: json(200, smtpTestResponseSchema),
-    errors: ['SMTP_TEST_FAILED', 'CONFLICT'],
+    errors: ['SMTP_TEST_FAILED', 'SMTP_PASSWORD_REQUIRED', 'CONFLICT'],
     notes:
       'Requires the admin to exist (`CONFLICT` otherwise). On success the exact settings are remembered as verified until saved with `PUT /api/setup/smtp`.',
   }),
@@ -225,7 +225,7 @@ export const endpoints: readonly EndpointDef[] = [
     auth: 'setup',
     body: smtpSettingsSchema,
     response: json(200, smtpSettingsPublicSchema),
-    errors: ['SMTP_NOT_VERIFIED'],
+    errors: ['SMTP_NOT_VERIFIED', 'SMTP_PASSWORD_REQUIRED'],
     notes:
       'Fails with `SMTP_NOT_VERIFIED` unless the same settings passed a test. The password is stored encrypted.',
   }),
@@ -1311,7 +1311,7 @@ export const endpoints: readonly EndpointDef[] = [
     auth: 'admin',
     body: smtpSettingsSchema,
     response: json(200, smtpSettingsPublicSchema),
-    errors: ['SMTP_NOT_VERIFIED'],
+    errors: ['SMTP_NOT_VERIFIED', 'SMTP_PASSWORD_REQUIRED'],
     notes:
       'Same rule as the setup: the exact settings must have passed `POST /api/admin/settings/smtp/test` first. If `password` is omitted the stored password is kept (and used by the test).',
   }),
@@ -1324,7 +1324,7 @@ export const endpoints: readonly EndpointDef[] = [
     auth: 'admin',
     body: smtpSettingsSchema,
     response: json(200, smtpTestResponseSchema),
-    errors: ['SMTP_TEST_FAILED'],
+    errors: ['SMTP_TEST_FAILED', 'SMTP_PASSWORD_REQUIRED'],
   }),
   defineEndpoint({
     id: 'settings.storage',

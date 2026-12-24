@@ -47,6 +47,7 @@
   "SETUP_CODE_EXPIRED": "Il codice di installazione è scaduto: ne è stato generato uno nuovo nei log dell'API.",
   "SMTP_TEST_FAILED": "Invio di prova non riuscito. Controlla le impostazioni del server di posta.",
   "SMTP_NOT_VERIFIED": "Prova prima l'invio con queste impostazioni, poi salva.",
+  "SMTP_PASSWORD_REQUIRED": "Inserisci di nuovo la password: hai cambiato server, porta, sicurezza o nome utente.",
   "CLOUDFLARE_TOKEN_INVALID": "Il token API di Cloudflare non è valido o non ha i permessi necessari.",
   "CLOUDFLARE_ZONE_NOT_FOUND": "Il dominio non è stato trovato nell'account Cloudflare.",
   "CLOUDFLARE_RECORD_EXISTS": "Esiste già un record DNS con questo nome. Scegli un altro sottodominio.",

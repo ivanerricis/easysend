@@ -22,15 +22,16 @@ export interface Limiter {
    */
   consume(key: string, cost?: number): Promise<LimitStatus>;
   /**
-   * Non-consuming look: is the key currently exhausted or blocked? Pair it with `fail` for
-   * lockouts ("N failures, then locked").
+   * Lockouts ("N failures, then locked"): takes a point BEFORE a secret is verified, so that
+   * parallel guesses cannot all pass before the first failure is counted. `limited`: refuse without
+   * verifying. Then call `failed` when the guess was wrong, `reward` or `reset` when it was right.
    */
-  check(key: string): Promise<LimitStatus>;
+  attempt(key: string): Promise<LimitStatus>;
   /**
-   * Records a failure. `limited` becomes true as soon as the threshold is reached and the key is
-   * blocked for `blockSeconds` from that moment.
+   * The guess counted by `attempt` was wrong. `limited` is true when it was the last one allowed:
+   * the key is then blocked for `blockSeconds` from that moment.
    */
-  fail(key: string, cost?: number): Promise<LimitStatus>;
+  failed(key: string): Promise<LimitStatus>;
   /** Gives points back (e.g. after a success). */
   reward(key: string, cost?: number): Promise<void>;
   /** Forgets the key (counter and block). */
@@ -53,13 +54,9 @@ export function createLimiter(policy: LimitPolicy): Limiter {
     blockDuration: policy.blockSeconds,
   });
 
-  const run = async (key: string, cost: number, blockWhenReached: boolean) => {
+  const consume = async (key: string, cost = 1): Promise<LimitStatus> => {
     try {
-      const res = await memory.consume(key, cost);
-      if (blockWhenReached && res.remainingPoints <= 0) {
-        await memory.block(key, policy.blockSeconds);
-        return { limited: true, retryAfterSeconds: policy.blockSeconds };
-      }
+      await memory.consume(key, cost);
       return OK;
     } catch (error) {
       if (error instanceof RateLimiterRes) return toStatus(error);
@@ -68,11 +65,15 @@ export function createLimiter(policy: LimitPolicy): Limiter {
   };
 
   return {
-    consume: (key, cost = 1) => run(key, cost, false),
-    fail: (key, cost = 1) => run(key, cost, true),
-    async check(key) {
+    consume,
+    attempt: (key) => consume(key),
+    async failed(key) {
       const res = await memory.get(key);
-      return res && res.remainingPoints <= 0 && res.msBeforeNext > 0 ? toStatus(res) : OK;
+      if (!res || res.remainingPoints > 0) return OK;
+      // Already blocked by a parallel attempt: do not start the block again.
+      if (res.consumedPoints > policy.points) return toStatus(res);
+      await memory.block(key, policy.blockSeconds);
+      return { limited: true, retryAfterSeconds: policy.blockSeconds };
     },
     async reward(key, cost = 1) {
       await memory.reward(key, cost);

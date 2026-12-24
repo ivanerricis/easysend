@@ -34,7 +34,7 @@ export const AUTH_POLICY = {
     resetRequestIp: { points: 5, durationSeconds: HOUR, blockSeconds: HOUR },
     resetRequestEmail: { points: 3, durationSeconds: HOUR, blockSeconds: HOUR },
     resetConfirmIp: { points: 10, durationSeconds: HOUR, blockSeconds: HOUR },
-    /** Wrong password or code when re-authenticating a sensitive operation, per user. */
+    /** Wrong password or code when re-authenticating a sensitive operation, per user and kind. */
     reauth: { points: 5, durationSeconds: 15 * MINUTE, blockSeconds: 15 * MINUTE },
   } satisfies Record<string, LimitPolicy>,
   /** Validity of the link sent to a user created by an admin without a password. */

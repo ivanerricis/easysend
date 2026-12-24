@@ -4,14 +4,32 @@ import { AppError } from '../http/errors.js';
 
 type SmtpContext = Pick<AppContext, 'settings' | 'mailer' | 'smtpVerification'>;
 
-/** The settings a test or save really uses: an omitted password means "keep the stored one". */
+/** Where the stored password may be sent: any change means it could reach someone else. */
+const sameAccount = (a: SmtpSettings, b: SmtpSettings): boolean =>
+  a.host.toLowerCase() === b.host.toLowerCase() &&
+  a.port === b.port &&
+  a.security === b.security &&
+  (a.username ?? '') === (b.username ?? '');
+
+/**
+ * The settings a test or save really uses: an omitted password means "keep the stored one", but
+ * only for the server and user it was saved for. Otherwise `SMTP_PASSWORD_REQUIRED`, so that an
+ * admin session cannot send the stored password to another server. Without a username no password
+ * is used.
+ */
 export function effectiveSmtpSettings(
   ctx: Pick<AppContext, 'settings'>,
   body: SmtpSettings,
 ): SmtpSettings {
   if (body.password !== undefined) return body;
-  const stored = ctx.settings.get('smtp')?.password;
-  return stored === undefined ? body : { ...body, password: stored };
+  const stored = ctx.settings.get('smtp');
+  if (!stored?.password) return body;
+  if (sameAccount(stored, body)) return { ...body, password: stored.password };
+  if (!body.username) return body;
+  throw new AppError(
+    'SMTP_PASSWORD_REQUIRED',
+    'Enter the password again: the server, port, security or username changed',
+  );
 }
 
 /** Public view of SMTP settings: never the password, only whether one is stored. */

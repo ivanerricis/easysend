@@ -47,6 +47,7 @@
   "SETUP_CODE_EXPIRED": "The setup code has expired: a new one has been printed in the API log.",
   "SMTP_TEST_FAILED": "The test email failed. Check the mail server settings.",
   "SMTP_NOT_VERIFIED": "Send a test email with these settings first, then save.",
+  "SMTP_PASSWORD_REQUIRED": "Enter the password again: you changed the server, port, security or username.",
   "CLOUDFLARE_TOKEN_INVALID": "The Cloudflare API token is invalid or lacks the required permissions.",
   "CLOUDFLARE_ZONE_NOT_FOUND": "The domain was not found in the Cloudflare account.",
   "CLOUDFLARE_RECORD_EXISTS": "A DNS record with this name already exists. Choose another subdomain.",

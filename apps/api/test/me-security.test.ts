@@ -205,7 +205,7 @@ describe('POST /api/me/2fa/disable', () => {
     expect(errorCode(replay)).toBe('INVALID_TOTP_CODE');
 
     let last;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       last = await client.post('/api/me/2fa/disable', {
         body: { password: 'wrong-password-1', code: body.code },
       });
@@ -213,6 +213,24 @@ describe('POST /api/me/2fa/disable', () => {
     expect(last?.status).toBe(429);
     expect(last && errorCode(last)).toBe('ACCOUNT_LOCKED');
     expect(Number(last?.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
+  it('changing the password does not clear the counter of the code guesses', async () => {
+    const t = await createTestApp();
+    const user = await t.createUser({ totp: true });
+    const client = loginAs(t, user);
+    const guess = () =>
+      client.post('/api/me/2fa/disable', { body: { password: user.password, code: '000000' } });
+    for (let i = 0; i < 4; i++) expect(errorCode(await guess())).toBe('INVALID_TOTP_CODE');
+    const change = await client.post('/api/me/password', {
+      body: { currentPassword: user.password, newPassword: user.password },
+    });
+    expect(change.status).toBe(204);
+    const again = loginAs(t, user);
+    const locked = await again.post('/api/me/2fa/disable', {
+      body: { password: user.password, code: '000000' },
+    });
+    expect(errorCode(locked)).toBe('ACCOUNT_LOCKED');
   });
 
   it('answers CONFLICT when 2FA is not enabled', async () => {

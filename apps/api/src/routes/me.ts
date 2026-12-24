@@ -8,7 +8,7 @@ import { decryptSecret, encryptSecret } from '../crypto/aead.js';
 import { users } from '../db/schema/index.js';
 import { endpointGuards } from '../http/endpoint-guards.js';
 import { AppError } from '../http/errors.js';
-import { assertNotLimited, limitedError } from '../http/rate-limit.js';
+import { assertNotLimited, limitedError, type Limiter } from '../http/rate-limit.js';
 import { sendJson, validBody } from '../http/validate.js';
 import { chunkSizeBytes } from '../uploads/chunk-size.js';
 import { maxFilesPerTransfer } from '../uploads/limits.js';
@@ -28,31 +28,43 @@ export function meRouter(ctx: AppContext): Router {
     return row;
   };
 
-  /** Wrong password or code on a sensitive operation: counts a failure, locks at the threshold. */
-  async function reauthFailure(res: Response, userId: string, error: AppError): Promise<AppError> {
-    const status = await limiters.reauth.fail(userId);
+  /** Wrong password or code on a sensitive operation: locks at the threshold. */
+  async function reauthFailure(
+    res: Response,
+    limiter: Limiter,
+    userId: string,
+    error: AppError,
+  ): Promise<AppError> {
+    const status = await limiter.failed(userId);
     return status.limited ? limitedError(res, status.retryAfterSeconds, 'ACCOUNT_LOCKED') : error;
   }
 
-  /** Behind the `reauth` limiter: throws when the account is locked or the password is wrong. */
+  /** Behind the `reauthPassword` limiter: throws when the account is locked or the password is wrong. */
   async function checkCurrentPassword(
     res: Response,
     user: { id: string; passwordHash: string },
     password: string,
   ): Promise<void> {
-    assertNotLimited(res, await limiters.reauth.check(user.id), 'ACCOUNT_LOCKED');
+    assertNotLimited(res, await limiters.reauthPassword.attempt(user.id), 'ACCOUNT_LOCKED');
     if (!(await ctx.passwordHasher.verify(user.passwordHash, password))) {
-      throw await reauthFailure(res, user.id, new AppError('PASSWORD_INCORRECT'));
+      throw await reauthFailure(
+        res,
+        limiters.reauthPassword,
+        user.id,
+        new AppError('PASSWORD_INCORRECT'),
+      );
     }
+    await limiters.reauthPassword.reset(user.id);
   }
 
   /**
-   * Password + current TOTP code of the logged-in user, behind the `reauth` limiter. A code that
+   * Password + current TOTP code of the logged-in user, behind the `reauth*` limiters. A code that
    * was already used is refused (replay). Stores the accepted counter. Throws on any failure.
    */
   async function reauthenticate(req: Request, res: Response, input: ReauthRequest): Promise<void> {
     const user = sessionUser(req);
     await checkCurrentPassword(res, user, input.password);
+    assertNotLimited(res, await limiters.reauthCode.attempt(user.id), 'ACCOUNT_LOCKED');
     const verified =
       user.totpSecretEnc === null
         ? null
@@ -63,10 +75,15 @@ export function meRouter(ctx: AppContext): Router {
             lastCounter: user.totpLastCounter,
           });
     if (!verified) {
-      throw await reauthFailure(res, user.id, new AppError('INVALID_TOTP_CODE'));
+      throw await reauthFailure(
+        res,
+        limiters.reauthCode,
+        user.id,
+        new AppError('INVALID_TOTP_CODE'),
+      );
     }
     db.update(users).set({ totpLastCounter: verified.counter }).where(eq(users.id, user.id)).run();
-    await limiters.reauth.reset(user.id);
+    await limiters.reauthCode.reset(user.id);
   }
 
   router.get('/me', ...endpointGuards(ctx.csrf, 'me.get'), (req, res) => {
@@ -87,7 +104,6 @@ export function meRouter(ctx: AppContext): Router {
     const body = validBody<{ currentPassword: string; newPassword: string }>(req);
     const user = sessionUser(req);
     await checkCurrentPassword(res, user, body.currentPassword);
-    await limiters.reauth.reset(user.id);
 
     const passwordHash = await ctx.passwordHasher.hash(body.newPassword);
     db.update(users).set({ passwordHash }).where(eq(users.id, user.id)).run();
