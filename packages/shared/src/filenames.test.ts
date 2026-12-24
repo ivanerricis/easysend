@@ -22,6 +22,12 @@ describe('sanitizeFileName', () => {
     expect(sanitizeFileName('  ..hidden.txt. ')).toBe('hidden.txt');
   });
 
+  it('stays fast on names full of dots', () => {
+    const started = performance.now();
+    expect(sanitizeFileName(`a${'.'.repeat(200_000)}b`)).toHaveLength(FILENAME_MAX_LENGTH);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('prefixes Windows reserved names', () => {
     expect(sanitizeFileName('CON')).toBe('_CON');
     expect(sanitizeFileName('nul.txt')).toBe('_nul.txt');

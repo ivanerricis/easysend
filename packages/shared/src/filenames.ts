@@ -18,6 +18,16 @@ export function splitExtension(name: string): { stem: string; ext: string } {
   return { stem: name.slice(0, dot), ext: name.slice(dot) };
 }
 
+/** A loop, not `/[.\s]+$/`: that one takes quadratic time on a name with thousands of dots. */
+function trimDotsAndSpaces(name: string): string {
+  const drop = (index: number): boolean => /[.\s]/.test(name.charAt(index));
+  let start = 0;
+  let end = name.length;
+  while (start < end && drop(start)) start += 1;
+  while (end > start && drop(end - 1)) end -= 1;
+  return name.slice(start, end);
+}
+
 /**
  * Makes a client-supplied file name safe to show, to put in a zip and to use as a download
  * name: no path separators or control characters, no leading dots or spaces, no Windows reserved
@@ -25,12 +35,7 @@ export function splitExtension(name: string): { stem: string; ext: string } {
  * Names are only metadata: files on disk are stored under a random UUID.
  */
 export function sanitizeFileName(name: string): string {
-  let clean = name
-    .normalize('NFC')
-    .replace(INVISIBLE, '')
-    .replace(UNSAFE, '_')
-    .replace(/^[.\s]+/, '')
-    .replace(/[.\s]+$/, '');
+  let clean = trimDotsAndSpaces(name.normalize('NFC').replace(INVISIBLE, '').replace(UNSAFE, '_'));
   if (clean === '') return FALLBACK_NAME;
 
   if (clean.length > FILENAME_MAX_LENGTH) {
