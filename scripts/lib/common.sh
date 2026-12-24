@@ -208,11 +208,14 @@ api_sh() {
 # data_file_state [BACKUP]: prints "present" or "absent" for the database, or for one of its backups.
 # The answer is a word, not an exit code: a docker error must never read as "absent" (returns 1).
 data_file_state() {
-  local out
-  if [[ -z "${1:-}" && -z "$(data_path)" ]] &&
-    ! docker volume inspect "$(volume_real_name easysend-data)" >/dev/null 2>&1; then
-    echo absent # nothing was ever started here
-    return 0
+  local out volumes
+  if [[ -z "${1:-}" && -z "$(data_path)" ]]; then
+    [[ -n "$(compose_project_name)" ]] || return 1
+    volumes="$(docker volume ls -q)" || return 1
+    if ! grep -qxF -- "$(volume_real_name easysend-data)" <<<"$volumes"; then
+      echo absent # nothing was ever started here
+      return 0
+    fi
   fi
   # shellcheck disable=SC2016 # expanded inside the container
   out="$(api_sh 'db="${DB_PATH:-/data/db/app.sqlite}"; f="$db"

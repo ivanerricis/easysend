@@ -327,6 +327,11 @@ cat >"$TMP/dbin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 echo "$*" >>"$FAKE_DOCKER/calls"
 case "$*" in
+  *" config") echo "name: proj" ;;
+  "volume ls -q")
+    [[ "${FAKE_VOLUMES:-}" != error ]] || exit 1
+    echo "${FAKE_VOLUMES:-proj_easysend-data}"
+    ;;
   *" sh -c "*) # data_file_state: with an argument a backup, without it the database
     if [[ "${!#}" == manual-* ]]; then echo "${FAKE_BACKUP:-present}"; else echo "${FAKE_DB:-present}"; fi
     if [[ "${FAKE_DB:-}" == error ]]; then exit 1; fi
@@ -406,6 +411,12 @@ check "api stopped: backup recorded" "$BK" "$(state last-backup)"
 FAKE_STOPPED=1 FAKE_DB=absent FAKE_BACKUP_FAILS=1 FAKE_UP_OK=1 FAKE_HEALTH=0.2.0 deploy_case
 check "no database yet: exit 0" 0 "$RC"
 check "no database yet: no backup" "" "$(state last-backup)"
+
+FAKE_STOPPED=1 FAKE_VOLUMES=other_easysend-data FAKE_BACKUP_FAILS=1 FAKE_UP_OK=1 FAKE_HEALTH=0.2.0 deploy_case
+check "no data volume yet: exit 0" 0 "$RC"
+
+FAKE_STOPPED=1 FAKE_VOLUMES=error FAKE_BACKUP_FAILS=1 deploy_case
+check "volumes cannot be listed: exit 21, not taken for absent" 21 "$RC"
 
 FAKE_STOPPED=1 FAKE_DB=error FAKE_BACKUP_FAILS=1 deploy_case
 check "database state unknown: exit 21, not taken for absent" 21 "$RC"
