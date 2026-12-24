@@ -116,7 +116,7 @@ export const smtpSettingsSchema = z.object({
   port: z.number().int().min(1).max(SMTP_PORT_MAX),
   security: z.enum(SMTP_SECURITY),
   username: z.string().max(SMTP_USERNAME_MAX_LENGTH).optional(),
-  /** Omitted on update = keep the stored password. */
+  /** Omitted on update = keep the stored password (same host, port, security and username only). */
   password: z.string().max(SMTP_PASSWORD_MAX_LENGTH).optional(),
   fromEmail: emailSchema,
   fromName: z.string().max(SMTP_FROM_NAME_MAX_LENGTH).optional(),

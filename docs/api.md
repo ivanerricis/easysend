@@ -94,6 +94,7 @@
 | `SETUP_CODE_EXPIRED` | 410 | The setup code expired; restart the API to get a new one. |
 | `SMTP_TEST_FAILED` | 422 | The test email could not be sent (`details.reason` has a safe summary). |
 | `SMTP_NOT_VERIFIED` | 409 | The SMTP settings were not verified with a successful test. |
+| `SMTP_PASSWORD_REQUIRED` | 422 | The password was omitted but host, port, security or username differ from the saved ones. |
 | `CLOUDFLARE_TOKEN_INVALID` | 422 | The Cloudflare API token is invalid or lacks permissions. |
 | `CLOUDFLARE_ZONE_NOT_FOUND` | 422 | The domain is not managed by the Cloudflare account. |
 | `CLOUDFLARE_RECORD_EXISTS` | 409 | A conflicting DNS record already exists for the hostname. |
@@ -436,6 +437,7 @@ Send a test email to the admin address
 
 - `409` `CONFLICT`: The request conflicts with the current state of the resource.
 - `422` `SMTP_TEST_FAILED`: The test email could not be sent (`details.reason` has a safe summary).
+- `422` `SMTP_PASSWORD_REQUIRED`: The password was omitted but host, port, security or username differ from the saved ones.
 
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`, `409` `SETUP_ALREADY_COMPLETED`.
 
@@ -478,6 +480,7 @@ Save the verified SMTP settings
 **Errors**
 
 - `409` `SMTP_NOT_VERIFIED`: The SMTP settings were not verified with a successful test.
+- `422` `SMTP_PASSWORD_REQUIRED`: The password was omitted but host, port, security or username differ from the saved ones.
 
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`, `409` `SETUP_ALREADY_COMPLETED`.
 
@@ -3675,6 +3678,7 @@ Change the SMTP settings
 **Errors**
 
 - `409` `SMTP_NOT_VERIFIED`: The SMTP settings were not verified with a successful test.
+- `422` `SMTP_PASSWORD_REQUIRED`: The password was omitted but host, port, security or username differ from the saved ones.
 
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `FORBIDDEN`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
 
@@ -3712,6 +3716,7 @@ Send a test email to the current admin
 **Errors**
 
 - `422` `SMTP_TEST_FAILED`: The test email could not be sent (`details.reason` has a safe summary).
+- `422` `SMTP_PASSWORD_REQUIRED`: The password was omitted but host, port, security or username differ from the saved ones.
 
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `FORBIDDEN`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
 

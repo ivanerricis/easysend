@@ -22,7 +22,7 @@ paths:
 ## Impostazioni
 
 - Cache in memoria nel repository delle impostazioni, svuotata da `set`/`delete` (un solo processo; le CLI girano con l'API ferma). Un nuovo setting cifrato va in `ENCRYPTED_KEYS` (rotazione della chiave).
-- Prova SMTP: impronta SHA-256 delle impostazioni provate con successo (password compresa, quella salvata se omessa) in memoria 30 minuti; senza prova `SMTP_NOT_VERIFIED`. Destinatario: admin più vecchio (wizard) o chi chiede (pannello). `SMTP_TEST_FAILED` solo con codici sicuri (EAUTH, ECONNREFUSED, ETIMEDOUT...). 10/ora.
+- Prova SMTP: impronta SHA-256 delle impostazioni provate con successo (password compresa; se omessa quella salvata, ma solo con host, porta, sicurezza e utente invariati, altrimenti `SMTP_PASSWORD_REQUIRED`) in memoria 30 minuti; senza prova `SMTP_NOT_VERIFIED`. Destinatario: admin più vecchio (wizard) o chi chiede (pannello). `SMTP_TEST_FAILED` solo con codici sicuri (EAUTH, ECONNREFUSED, ETIMEDOUT...). 10/ora.
 - Branding: upload con corpo raw (png/jpeg/webp), sharp (`cache(false)`, concorrenza 1, max 25 MP), magic byte e formato reale coerenti col Content-Type, sempre ricodificato (metadati tolti, EXIF applicato). Loghi entro 800×200, favicon PNG 256×256, sfondo entro 2560×1440. File in `BRANDING_DIR`, metadati ed ETag nel setting `branding_assets`; serviti con `max-age=3600` e 304.
 - Avviso di aggiornamento disattivabile con `updateCheck` nelle impostazioni generali.
 

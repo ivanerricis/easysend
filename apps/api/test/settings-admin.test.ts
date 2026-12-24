@@ -119,13 +119,40 @@ describe('admin SMTP settings', () => {
     await admin.put('/api/admin/settings/smtp', { body: smtp });
 
     const { password: _omit, ...rest } = smtp;
-    const changed = { ...rest, port: 2626 };
+    const changed = { ...rest, fromName: 'Dana' };
     expect(errorCode(await admin.put('/api/admin/settings/smtp', { body: changed }))).toBe(
       'SMTP_NOT_VERIFIED',
     );
     expect((await admin.post('/api/admin/settings/smtp/test', { body: changed })).status).toBe(200);
     expect((await admin.put('/api/admin/settings/smtp', { body: changed })).status).toBe(200);
-    expect(t.ctx.settings.get('smtp')).toMatchObject({ port: 2626, password: smtp.password });
+    expect(t.ctx.settings.get('smtp')).toMatchObject({
+      fromName: 'Dana',
+      password: smtp.password,
+    });
+  });
+
+  it.each([
+    ['host', { host: 'collector.example.net' }],
+    ['port', { port: 2626 }],
+    ['security', { security: 'tls' }],
+    ['username', { username: 'someone-else' }],
+  ])('never sends the stored password after a change of %s', async (_field, change) => {
+    const { t, admin } = await brandingApp();
+    const saved = { ...smtp, username: 'mailer' };
+    await admin.post('/api/admin/settings/smtp/test', { body: saved });
+    expect((await admin.put('/api/admin/settings/smtp', { body: saved })).status).toBe(200);
+    const sent = t.mailbox.sent.length;
+
+    const { password: _omit, ...rest } = saved;
+    const body = { ...rest, ...change };
+    for (const res of [
+      await admin.post('/api/admin/settings/smtp/test', { body }),
+      await admin.put('/api/admin/settings/smtp', { body }),
+    ]) {
+      expect([res.status, errorCode(res)]).toEqual([422, 'SMTP_PASSWORD_REQUIRED']);
+    }
+    expect(t.mailbox.sent).toHaveLength(sent);
+    expect(t.ctx.settings.get('smtp')).toMatchObject(saved);
   });
 
   it('requires a successful test before saving', async () => {

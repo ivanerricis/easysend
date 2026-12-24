@@ -19,7 +19,7 @@ import { encryptSecret } from '../crypto/aead.js';
 import { users } from '../db/schema/index.js';
 import { endpointGuards } from '../http/endpoint-guards.js';
 import { AppError } from '../http/errors.js';
-import { assertNotLimited } from '../http/rate-limit.js';
+import { assertNotLimited, limitedError } from '../http/rate-limit.js';
 import { sendJson, validBody } from '../http/validate.js';
 import { saveVerifiedSmtpSettings, testSmtpSettings, toSmtpPublic } from '../settings/smtp.js';
 import {
@@ -71,20 +71,30 @@ export function setupRouter(ctx: AppContext): Router {
     }
     const ipKey = ctx.ipHashOf(req);
     const { setupCodeIp, setupCodeGlobal } = ctx.setupLimiters;
-    assertNotLimited(res, await setupCodeIp.check(ipKey));
-    assertNotLimited(res, await setupCodeGlobal.check('global'));
+    assertNotLimited(res, await setupCodeIp.attempt(ipKey));
+    const global = await setupCodeGlobal.attempt('global');
+    if (global.limited) {
+      await setupCodeIp.reward(ipKey); // nothing was guessed
+      throw limitedError(res, global.retryAfterSeconds);
+    }
 
     const result = ctx.setupCode.verify(validBody<SetupCodeRequest>(req).code);
+    const refund = async () => {
+      await setupCodeIp.reward(ipKey);
+      await setupCodeGlobal.reward('global');
+    };
     if (result === 'expired') {
+      await refund();
       throw new AppError('SETUP_CODE_EXPIRED', 'The setup code expired: a new one is in the logs');
     }
     if (result === 'invalid') {
-      const ip = await setupCodeIp.fail(ipKey);
-      const global = await setupCodeGlobal.fail('global');
+      const ip = await setupCodeIp.failed(ipKey);
+      const all = await setupCodeGlobal.failed('global');
       assertNotLimited(res, ip);
-      assertNotLimited(res, global);
+      assertNotLimited(res, all);
       throw new AppError('SETUP_CODE_INVALID', 'Wrong setup code');
     }
+    await refund();
     setSetupCookie(ctx, res);
     sendJson(res, 'setup.code', 200, { ok: true });
   });
@@ -115,7 +125,7 @@ export function setupRouter(ctx: AppContext): Router {
     }
 
     const ipKey = ctx.ipHashOf(req);
-    assertNotLimited(res, await ctx.setupLimiters.setupCodeIp.check(ipKey));
+    assertNotLimited(res, await ctx.setupLimiters.setupCodeIp.attempt(ipKey));
     const match = verifyTotp({
       secret: pending.totpSecret,
       code,
@@ -123,9 +133,10 @@ export function setupRouter(ctx: AppContext): Router {
       lastCounter: null,
     });
     if (!match) {
-      assertNotLimited(res, await ctx.setupLimiters.setupCodeIp.fail(ipKey));
+      assertNotLimited(res, await ctx.setupLimiters.setupCodeIp.failed(ipKey));
       throw new AppError('INVALID_TOTP_CODE', 'Wrong or expired code');
     }
+    await ctx.setupLimiters.setupCodeIp.reward(ipKey);
 
     const { row, recoveryCodes } = db.transaction((tx) => {
       const created = tx

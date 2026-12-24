@@ -194,6 +194,27 @@ describe('POST /api/auth/login', () => {
       }
     });
 
+    it('verifies at most 5 passwords however many guesses arrive together', async () => {
+      const t = await createTestApp();
+      const user = await t.createUser();
+      const client = await csrfClient(t);
+      const verify = vi.spyOn(t.ctx.passwordHasher, 'verify');
+      const results = await Promise.all(
+        Array.from({ length: 15 }, () => postLogin(client, user, 'wrong-password-1')),
+      );
+      expect(verify).toHaveBeenCalledTimes(5);
+      expect(results.every((r) => r.status === 429 || r.status === 401)).toBe(true);
+      expect(errorCode(await postLogin(client, user))).toBe('ACCOUNT_LOCKED');
+    });
+
+    it('right passwords use up neither the account nor the IP limit', async () => {
+      const t = await createTestApp();
+      const user = await t.createUser({ totp: true });
+      for (let i = 0; i < 25; i++) {
+        expect((await postLogin(await csrfClient(t), user)).status).toBe(200);
+      }
+    });
+
     it('also locks an unknown email, so the lockout does not reveal accounts', async () => {
       const t = await createTestApp();
       const client = await csrfClient(t);

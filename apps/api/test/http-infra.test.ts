@@ -126,33 +126,42 @@ describe('rate limiter', () => {
     expect((await limiter.consume('other')).limited).toBe(false);
   });
 
-  it('fail + check: locks as soon as the threshold is reached', async () => {
+  it('attempt + failed: locks as soon as the threshold is reached', async () => {
     const limiter = createLimiter(policy);
-    expect((await limiter.fail('a')).limited).toBe(false);
-    expect((await limiter.fail('a')).limited).toBe(false);
-    expect((await limiter.check('a')).limited).toBe(false);
-    const third = await limiter.fail('a');
-    expect(third).toEqual({ limited: true, retryAfterSeconds: 60 });
-    expect((await limiter.check('a')).limited).toBe(true);
+    const guess = async () => {
+      expect((await limiter.attempt('a')).limited).toBe(false);
+      return limiter.failed('a');
+    };
+    expect((await guess()).limited).toBe(false);
+    expect((await guess()).limited).toBe(false);
+    expect(await guess()).toEqual({ limited: true, retryAfterSeconds: 60 });
+    expect((await limiter.attempt('a')).limited).toBe(true);
     await limiter.reset('a');
-    expect((await limiter.check('a')).limited).toBe(false);
+    expect((await limiter.attempt('a')).limited).toBe(false);
+  });
+
+  it('attempt: parallel guesses never exceed the limit', async () => {
+    const limiter = createLimiter(policy);
+    const results = await Promise.all(Array.from({ length: 50 }, () => limiter.attempt('a')));
+    expect(results.filter((r) => !r.limited)).toHaveLength(3);
   });
 
   it('reward and block', async () => {
     const limiter = createLimiter(policy);
-    await limiter.fail('a', 2);
-    await limiter.reward('a', 2);
-    expect((await limiter.fail('a')).limited).toBe(false);
+    for (let i = 0; i < 10; i++) {
+      expect((await limiter.attempt('a')).limited).toBe(false);
+      await limiter.reward('a');
+    }
     await limiter.block('b', 30);
-    expect((await limiter.check('b')).limited).toBe(true);
+    expect((await limiter.attempt('b')).limited).toBe(true);
   });
 
   it('every createAuthLimiters call has independent state', async () => {
     const one = createAuthLimiters();
     const two = createAuthLimiters();
-    for (let i = 0; i < 5; i++) await one.loginAccount.fail('a@b.c');
-    expect((await one.loginAccount.check('a@b.c')).limited).toBe(true);
-    expect((await two.loginAccount.check('a@b.c')).limited).toBe(false);
+    for (let i = 0; i < 5; i++) await one.loginAccount.attempt('a@b.c');
+    expect((await one.loginAccount.attempt('a@b.c')).limited).toBe(true);
+    expect((await two.loginAccount.attempt('a@b.c')).limited).toBe(false);
   });
 
   it('middleware answers 429 RATE_LIMITED with Retry-After', async () => {

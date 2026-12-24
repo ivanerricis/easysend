@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { transfers, users } from '../src/db/schema/index.js';
 import { TRANSFER_POLICY } from '../src/transfers/policy.js';
 import { bodyAs, createTestApp, errorCode, makeTempDir, type TestClient } from './helpers.js';
@@ -176,6 +176,15 @@ describe('POST /api/downloads/:token/unlock', () => {
     expect([last.status, errorCode(last)]).toEqual([429, 'RATE_LIMITED']);
     expect(last.headers['retry-after']).toBeDefined();
     expect((await unlock(c, fx.token, 'secret-pass')).status).toBe(429);
+  });
+
+  it('checks no more passwords than allowed when they arrive together', async () => {
+    const t = await setup();
+    const fx = await createTransferFixture(t, { files: small, password: 'secret-pass' });
+    const c = t.client();
+    const verify = vi.spyOn(t.ctx.passwordHasher, 'verify');
+    await Promise.all(Array.from({ length: 30 }, () => unlock(c, fx.token, 'nope')));
+    expect(verify).toHaveBeenCalledTimes(TRANSFER_POLICY.limits.downloadPasswordIp.points);
   });
 
   it('applies the status checks (revoked link)', async () => {
