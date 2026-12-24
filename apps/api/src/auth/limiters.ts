@@ -3,12 +3,18 @@ import { AUTH_POLICY } from './policy.js';
 
 /** Rate limiters of the auth flows, built per app instance from `AUTH_POLICY.limits`. */
 export interface AuthLimiters {
-  /** Failed logins per account (password and second factor share it). Use `attempt`. */
+  /** Wrong passwords per account and IP (key: `accountIpKey`). Use `attempt`. */
+  loginAccountIp: Limiter;
+  /** Wrong passwords per account, from anywhere. Use `attempt`. */
   loginAccount: Limiter;
+  /** Wrong second factors per account, from anywhere. Use `attempt`. */
+  loginSecondFactor: Limiter;
   /** Failed logins per client IP. Use `attempt`. */
   loginIp: Limiter;
   /** Password reset requests per IP. Use `consume`. */
   resetRequestIp: Limiter;
+  /** Password reset requests per email and IP (key: `accountIpKey`). Use `consume`. */
+  resetRequestEmailIp: Limiter;
   /** Password reset requests per email. Use `consume`. */
   resetRequestEmail: Limiter;
   /** Password reset confirmations per IP. Use `consume`. */
@@ -21,12 +27,18 @@ export interface AuthLimiters {
   reauthCode: Limiter;
 }
 
+/** Key of the limits counted per account and address (an email holds no spaces). */
+export const accountIpKey = (email: string, ip: string): string => `${email} ${ip}`;
+
 export function createAuthLimiters(): AuthLimiters {
   const { limits } = AUTH_POLICY;
   return {
+    loginAccountIp: createLimiter(limits.loginAccountIp),
     loginAccount: createLimiter(limits.loginAccount),
+    loginSecondFactor: createLimiter(limits.loginSecondFactor),
     loginIp: createLimiter(limits.loginIp),
     resetRequestIp: createLimiter(limits.resetRequestIp),
+    resetRequestEmailIp: createLimiter(limits.resetRequestEmailIp),
     resetRequestEmail: createLimiter(limits.resetRequestEmail),
     resetConfirmIp: createLimiter(limits.resetConfirmIp),
     reauthPassword: createLimiter(limits.reauth),

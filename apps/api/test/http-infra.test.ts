@@ -159,9 +159,9 @@ describe('rate limiter', () => {
   it('every createAuthLimiters call has independent state', async () => {
     const one = createAuthLimiters();
     const two = createAuthLimiters();
-    for (let i = 0; i < 5; i++) await one.loginAccount.attempt('a@b.c');
-    expect((await one.loginAccount.attempt('a@b.c')).limited).toBe(true);
-    expect((await two.loginAccount.attempt('a@b.c')).limited).toBe(false);
+    for (let i = 0; i < 5; i++) await one.loginAccountIp.attempt('a@b.c');
+    expect((await one.loginAccountIp.attempt('a@b.c')).limited).toBe(true);
+    expect((await two.loginAccountIp.attempt('a@b.c')).limited).toBe(false);
   });
 
   it('middleware answers 429 RATE_LIMITED with Retry-After', async () => {
