@@ -2,9 +2,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { FILENAME_MAX_LENGTH } from '@easysend/shared';
 import { reserveBytes, statfsDiskSpace } from '../src/storage/disk.js';
-import { contentDisposition, dedupeNames, sanitizeFileName } from '../src/storage/filenames.js';
+import { contentDisposition, dedupeNames } from '../src/storage/filenames.js';
 import {
   isStorageEntry,
   storagePartPath,
@@ -15,47 +14,6 @@ import { removeFileQuietly } from '../src/storage/remove.js';
 import { createTestApp, makeTempDir, silentLogger, testConfig } from './helpers.js';
 
 const UUID = '0b8f5c2e-4f61-4a47-9c1d-7e2a3b5c6d7e';
-
-describe('sanitizeFileName', () => {
-  it('keeps ordinary names', () => {
-    expect(sanitizeFileName('report 2024.pdf')).toBe('report 2024.pdf');
-    expect(sanitizeFileName('città è già.txt')).toBe('città è già.txt');
-  });
-
-  it('neutralises path separators and traversal', () => {
-    expect(sanitizeFileName('../../etc/passwd')).toBe('_.._etc_passwd');
-    expect(sanitizeFileName('a\\b/c.txt')).toBe('a_b_c.txt');
-    expect(sanitizeFileName('..')).toBe('file');
-  });
-
-  it('removes control and bidirectional characters', () => {
-    expect(sanitizeFileName('a\u0000b\nc\u202Etxt.exe')).toBe('abctxt.exe');
-  });
-
-  it('strips leading dots and spaces and trailing dots and spaces', () => {
-    expect(sanitizeFileName('  ..hidden.txt. ')).toBe('hidden.txt');
-  });
-
-  it('prefixes Windows reserved names', () => {
-    expect(sanitizeFileName('CON')).toBe('_CON');
-    expect(sanitizeFileName('nul.txt')).toBe('_nul.txt');
-    expect(sanitizeFileName('lpt1.log')).toBe('_lpt1.log');
-    expect(sanitizeFileName('console.txt')).toBe('console.txt');
-  });
-
-  it('falls back to "file" when nothing is left', () => {
-    expect(sanitizeFileName('')).toBe('file');
-    expect(sanitizeFileName('   ')).toBe('file');
-    expect(sanitizeFileName('\u0001\u0002')).toBe('file');
-  });
-
-  it('shortens long names keeping the extension', () => {
-    const result = sanitizeFileName(`${'a'.repeat(400)}.tar.gz`);
-    expect(result).toHaveLength(FILENAME_MAX_LENGTH);
-    expect(result.endsWith('.gz')).toBe(true);
-    expect(sanitizeFileName('b'.repeat(400))).toHaveLength(FILENAME_MAX_LENGTH);
-  });
-});
 
 describe('contentDisposition', () => {
   it('gives an ASCII fallback and the UTF-8 name', () => {

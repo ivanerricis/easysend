@@ -1,45 +1,11 @@
-import { FILE_PATH_MAX_DEPTH, FILE_PATH_MAX_LENGTH, FILENAME_MAX_LENGTH } from '@easysend/shared';
+import {
+  FILE_PATH_MAX_DEPTH,
+  FILE_PATH_MAX_LENGTH,
+  sanitizeFileName,
+  sanitizePathSegments,
+  splitExtension,
+} from '@easysend/shared';
 import { AppError } from '../http/errors.js';
-
-/** Longest extension (with its dot) kept intact when a name has to be shortened. */
-const MAX_EXTENSION_LENGTH = 16;
-const FALLBACK_NAME = 'file';
-const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
-
-// Controls (C0, DEL, C1) and bidirectional overrides that can disguise an extension (U+202E).
-// eslint-disable-next-line no-control-regex
-const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-/** Path separators plus the characters Windows refuses in a file name. */
-const UNSAFE = /[/\\<>:"|?*]/g;
-
-function splitExtension(name: string): { stem: string; ext: string } {
-  const dot = name.lastIndexOf('.');
-  if (dot <= 0 || name.length - dot > MAX_EXTENSION_LENGTH) return { stem: name, ext: '' };
-  return { stem: name.slice(0, dot), ext: name.slice(dot) };
-}
-
-/**
- * Makes a client-supplied file name safe to show, to put in a zip and to use as a download
- * name: no path separators or control characters, no leading dots or spaces, no Windows reserved
- * names, at most `FILENAME_MAX_LENGTH` characters (the extension is preserved). Never empty.
- * Names are only metadata: files on disk are stored under a random UUID.
- */
-export function sanitizeFileName(name: string): string {
-  let clean = name
-    .normalize('NFC')
-    .replace(INVISIBLE, '')
-    .replace(UNSAFE, '_')
-    .replace(/^[.\s]+/, '')
-    .replace(/[.\s]+$/, '');
-  if (clean === '') return FALLBACK_NAME;
-
-  if (clean.length > FILENAME_MAX_LENGTH) {
-    const { stem, ext } = splitExtension(clean);
-    clean = `${stem.slice(0, FILENAME_MAX_LENGTH - ext.length).trimEnd()}${ext}`;
-  }
-  if (WINDOWS_RESERVED.test(splitExtension(clean).stem)) clean = `_${clean}`;
-  return clean;
-}
 
 /** Percent-encoding for `filename*` (RFC 5987 `attr-char`): encodeURIComponent plus `'()*`. */
 const encodeRfc5987 = (value: string): string =>
@@ -86,13 +52,8 @@ export function dedupeNames(names: readonly string[]): string[] {
  * metadata only (zip entry names and the download page): storage never uses it as a path.
  */
 export function sanitizeRelativeDir(raw: string): string {
-  const segments = raw
-    .split(/[/\\]/)
-    .filter((segment) => segment !== '' && segment !== '.')
-    .map((segment) => {
-      if (segment === '..') throw new AppError('VALIDATION_ERROR', 'Invalid folder path');
-      return sanitizeFileName(segment);
-    });
+  const segments = sanitizePathSegments(raw);
+  if (!segments) throw new AppError('VALIDATION_ERROR', 'Invalid folder path');
   if (segments.length > FILE_PATH_MAX_DEPTH) {
     throw new AppError('VALIDATION_ERROR', 'Folder path is too deep', {
       limit: FILE_PATH_MAX_DEPTH,

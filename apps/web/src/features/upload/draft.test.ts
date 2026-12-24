@@ -80,6 +80,20 @@ describe('splitDraftFiles', () => {
   });
 });
 
+describe('names changed by the server', () => {
+  const local = { name: 'e\u0301tude: 1?.txt', size: 1, path: 'con/a:b' };
+
+  it('recognises a file already sent', () => {
+    const stored = { name: 'étude_ 1_.txt', size: 1, path: '_con/a_b' };
+    expect(splitDraftFiles([local], [stored]).map((r) => r.done)).toEqual([true]);
+  });
+
+  it('matches a file picked again with the composed form of the same name', () => {
+    const picked = { file: new File(['x'], 'étude: 1?.txt'), path: 'con/a:b' };
+    expect(matchPickedFiles([local], [picked]).matches[0]).toBe(picked);
+  });
+});
+
 describe('matchPickedFiles', () => {
   it('matches by path, name and size and lists what is missing', () => {
     const a = { file: new File(['abc'], 'a.txt'), path: '' };

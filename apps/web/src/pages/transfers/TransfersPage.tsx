@@ -272,14 +272,15 @@ export default function TransfersPage() {
           <ul className="space-y-3 md:hidden">
             {list.data.items.map((transfer) => (
               <li key={transfer.id} className="flex items-start gap-2">
-                <Link
-                  to={`/transfers/${transfer.id}`}
-                  className="border-border hover:bg-muted/50 block min-w-0 flex-1 space-y-2 border p-4"
-                >
+                {/* The link covers the card with ::after; what can be focused sits above it, not inside. */}
+                <div className="border-border hover:bg-muted/50 relative min-w-0 flex-1 space-y-2 border p-4">
                   <span className="flex items-start justify-between gap-3">
-                    <span className="min-w-0 font-medium break-words">
+                    <Link
+                      to={`/transfers/${transfer.id}`}
+                      className="min-w-0 font-medium break-words after:absolute after:inset-0"
+                    >
                       {transferTitle(transfer, untitled)}
-                    </span>
+                    </Link>
                     <StatusBadge status={transfer.status} />
                   </span>
                   <ReceivedFrom
@@ -287,11 +288,13 @@ export default function TransfersPage() {
                     className="text-muted-foreground flex items-center gap-1 text-xs"
                   />
                   <span className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                    <ModeLabel
-                      mode={transfer.mode}
-                      link={transfer.status === 'active' ? transfer.shareUrl : null}
-                      title={transferTitle(transfer, untitled)}
-                    />
+                    <span className="relative z-10">
+                      <ModeLabel
+                        mode={transfer.mode}
+                        link={transfer.status === 'active' ? transfer.shareUrl : null}
+                        title={transferTitle(transfer, untitled)}
+                      />
+                    </span>
                     <span className="font-mono text-xs">
                       {formatBytes(transfer.totalBytes, locale)} ·{' '}
                       {t('common.units.files', { count: transfer.fileCount })}
@@ -303,10 +306,13 @@ export default function TransfersPage() {
                       <span className="font-mono">{downloadsText(transfer)}</span>
                     </span>
                     <span>
-                      {t('transfers.list.columns.expires')}: <Expires transfer={transfer} />
+                      {t('transfers.list.columns.expires')}:{' '}
+                      <span className="relative z-10">
+                        <Expires transfer={transfer} />
+                      </span>
                     </span>
                   </span>
-                </Link>
+                </div>
                 <TransferActionsMenu transfer={transfer} fallbackTitle={untitled} />
               </li>
             ))}

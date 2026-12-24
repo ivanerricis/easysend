@@ -62,6 +62,13 @@ describe('TransfersPage', () => {
       expect(toasts.notifySuccess).not.toHaveBeenCalled();
     });
 
+    it('puts nothing that can be focused inside a link', async () => {
+      await openList();
+      // Table row and card.
+      expect(await screen.findAllByRole('button', { name: /copy the link of/ })).toHaveLength(2);
+      expect(document.querySelectorAll('a button, a [tabindex]')).toHaveLength(0);
+    });
+
     it('is plain text without a share link', async () => {
       await openList('/transfers', list([makeTransferSummary({ shareUrl: null })]));
       await screen.findAllByRole('link', { name: 'Holiday photos' });

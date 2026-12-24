@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { queryKeys } from '@/app/query';
+import { invalidateTransferData, queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { FormField, TextField, SelectField } from '@/components/common/FormField';
 import { PasswordInput } from '@/components/common/PasswordInput';
@@ -71,8 +71,7 @@ function EditForm({
     mutationFn: (body: ReturnType<typeof buildUpdate>) => updateTransfer(transfer.id, body),
     onSuccess: (updated) => {
       queryClient.setQueryData(queryKeys.transfers.detail(transfer.id), updated);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.transfers.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      invalidateTransferData(queryClient);
       notifySuccess(t('transfers.edit.saved'));
       onOpenChange(false);
     },

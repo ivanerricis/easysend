@@ -1,6 +1,7 @@
 export * from './constants.js';
 export * from './color.js';
 export * from './file-selection.js';
+export * from './filenames.js';
 export * from './format.js';
 export * from './schemas/common.js';
 export * from './schemas/errors.js';

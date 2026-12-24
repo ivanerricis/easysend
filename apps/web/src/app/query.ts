@@ -37,6 +37,8 @@ export const queryKeys = {
     /** Prefix of every users query (lists and details), for invalidation. */
     usersAll: ['admin', 'users'] as const,
     users: (query?: object) => ['admin', 'users', query ?? {}] as const,
+    /** Prefix of the lists of every user's transfers, for invalidation. */
+    transfersAll: ['admin', 'transfers'] as const,
     transfers: (query?: object) => ['admin', 'transfers', query ?? {}] as const,
     storage: ['admin', 'storage'] as const,
     storageSettings: ['admin', 'storage', 'settings'] as const,
@@ -55,3 +57,19 @@ export const queryKeys = {
   submitRequest: (token: string) => ['submit-request', token] as const,
   submission: (token: string, id: string) => ['submit-request', token, 'submission', id] as const,
 };
+
+/**
+ * After a transfer is created, changed or deleted: refreshes its lists and everything that counts
+ * its space, also on the admin pages (they show the same transfers through other queries).
+ */
+export function invalidateTransferData(queryClient: QueryClient): void {
+  for (const queryKey of [
+    queryKeys.transfers.all,
+    queryKeys.me,
+    queryKeys.admin.transfersAll,
+    queryKeys.admin.usersAll,
+    queryKeys.admin.storage,
+  ]) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}

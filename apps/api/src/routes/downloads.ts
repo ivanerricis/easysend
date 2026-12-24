@@ -3,6 +3,7 @@ import { Router, type Response } from 'express';
 import { pipeline, type Readable, type Transform } from 'node:stream';
 import { ZipFile } from 'yazl';
 import {
+  sanitizeFileName,
   decodeFileSelection,
   publicExpiresAt,
   type DownloadInfoResponse,
@@ -26,7 +27,7 @@ import { endpointGuards } from '../http/endpoint-guards.js';
 import { AppError } from '../http/errors.js';
 import { verifyLinkPassword } from '../http/link-password.js';
 import { sendJson, validBody, validParams, validQuery } from '../http/validate.js';
-import { contentDisposition, dedupeZipEntries, sanitizeFileName } from '../storage/filenames.js';
+import { contentDisposition, dedupeZipEntries } from '../storage/filenames.js';
 import type { TransferRow } from '../transfers/service.js';
 
 type FileRow = typeof transferFiles.$inferSelect;

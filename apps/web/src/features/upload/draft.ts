@@ -1,4 +1,9 @@
-import { expiryKeySchema, transferModeSchema } from '@easysend/shared';
+import {
+  expiryKeySchema,
+  sanitizeFileName,
+  sanitizePathSegments,
+  transferModeSchema,
+} from '@easysend/shared';
 import { z } from 'zod';
 import type { PickedFile } from './types';
 import { readStorage, removeStorage, writeStorage } from '@/lib/storage';
@@ -61,6 +66,13 @@ export interface FileRef {
 const sameFile = (a: FileRef, b: FileRef) =>
   a.name === b.name && a.size === b.size && (a.path ?? '') === (b.path ?? '');
 
+/** The file as the server stores it: it cleans names and folders, e.g. `a:b.txt` becomes `a_b.txt`. */
+const asStored = (file: FileRef): FileRef => ({
+  name: sanitizeFileName(file.name),
+  size: file.size,
+  path: sanitizePathSegments(file.path ?? '')?.join('/') ?? file.path,
+});
+
 /**
  * Splits the files of a draft into the ones the server already holds (matched by path, name and
  * size, each server file used once) and the ones still to send.
@@ -71,7 +83,7 @@ export function splitDraftFiles<T extends FileRef>(
 ): { item: T; done: boolean }[] {
   const pool = [...serverFiles];
   return draftFiles.map((item) => {
-    const at = pool.findIndex((f) => sameFile(f, item));
+    const at = pool.findIndex((f) => sameFile(f, asStored(item)));
     if (at === -1) return { item, done: false };
     pool.splice(at, 1);
     return { item, done: true };
@@ -86,7 +98,7 @@ export function matchPickedFiles(
   const pool = [...picked];
   const matches = wanted.map((ref) => {
     const at = pool.findIndex((p) =>
-      sameFile({ name: p.file.name, size: p.file.size, path: p.path }, ref),
+      sameFile(asStored({ name: p.file.name, size: p.file.size, path: p.path }), asStored(ref)),
     );
     if (at === -1) return null;
     return pool.splice(at, 1)[0] ?? null;
