@@ -1,4 +1,4 @@
-import { count, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, lt } from 'drizzle-orm';
 import {
   STORAGE_LOCKABLE_FIELDS,
   STORAGE_TEST_REASONS,
@@ -10,14 +10,15 @@ import {
   type StorageUpdateRequest,
 } from '@easysend/shared';
 import type { AppContext } from '../context.js';
-import { storageMigrations, transferFiles } from '../db/schema/index.js';
+import { storageDeletions, storageMigrations, transferFiles } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
+import { MAX_DELETION_ATTEMPTS } from './deletions.js';
 import { storageEnvDiffers } from './env.js';
 import { storageUsageByDriver } from './usage.js';
 
 type SettingsContext = Pick<
   AppContext,
-  'db' | 'config' | 'settings' | 'storageProbe' | 'storageVerification'
+  'db' | 'config' | 'logger' | 'settings' | 'storageProbe' | 'storageVerification'
 >;
 
 /** Public view of an S3 configuration: never the secret key, only whether one is stored. */
@@ -58,10 +59,38 @@ function s3HasFiles(ctx: Pick<AppContext, 'db'>): boolean {
   );
 }
 
+/**
+ * Objects of the current bucket still waiting to be deleted (or being written): after a change of
+ * bucket the queue would look for them in the new one and leave them in the old one for ever.
+ * Entries that keep failing do not count, otherwise a lost bucket could never be replaced.
+ */
+function s3DeletionsPending(ctx: Pick<AppContext, 'db'>): boolean {
+  return (
+    ctx.db
+      .select({ id: storageDeletions.id })
+      .from(storageDeletions)
+      .where(
+        and(
+          eq(storageDeletions.storage, 's3'),
+          lt(storageDeletions.attempts, MAX_DELETION_ATTEMPTS),
+        ),
+      )
+      .limit(1)
+      .get() !== undefined
+  );
+}
+
+type LockReason = StorageSettingsResponse['locked']['reason'];
+
+function lockReason(ctx: Pick<AppContext, 'db'>): LockReason {
+  if (s3HasFiles(ctx)) return 's3_has_files';
+  return s3DeletionsPending(ctx) ? 's3_deletions_pending' : null;
+}
+
 /** Storage configuration as shown in the panel and the wizard (never the secret key). */
 export function storageSettingsView(ctx: SettingsContext): StorageSettingsResponse {
   const stored = ctx.settings.get('storage');
-  const locked = s3HasFiles(ctx);
+  const reason = lockReason(ctx);
   return {
     driver: stored?.driver ?? 'local',
     s3: stored?.s3 ? toS3Public(stored.s3) : null,
@@ -69,8 +98,8 @@ export function storageSettingsView(ctx: SettingsContext): StorageSettingsRespon
     envDiffers: storageEnvDiffers({ config: ctx.config, settings: ctx.settings }),
     usage: storageUsageByDriver(ctx.db),
     locked: {
-      fields: locked ? [...STORAGE_LOCKABLE_FIELDS] : [],
-      reason: locked ? 's3_has_files' : null,
+      fields: reason ? [...STORAGE_LOCKABLE_FIELDS] : [],
+      reason,
     },
   };
 }
@@ -112,8 +141,8 @@ const sameConfig = (a: S3Config, b: S3Config): boolean =>
  * - `local` without S3 data only switches the driver (the saved S3 configuration is kept);
  * - any S3 data that is new, changed, or used to activate `s3` needs a matching fresh test
  *   (`STORAGE_NOT_VERIFIED`);
- * - endpoint, bucket and prefix cannot change while files live on S3 or a migration is active
- *   (`STORAGE_IN_USE`); access keys and region can always be rotated after a test.
+ * - endpoint, bucket and prefix cannot change while files live on S3, deletions are queued there
+ *   or a migration is active (`STORAGE_IN_USE`); access keys and region can always be rotated after a test.
  */
 export function saveStorageSettings(
   ctx: SettingsContext,
@@ -125,11 +154,13 @@ export function saveStorageSettings(
     throw new AppError('STORAGE_NOT_VERIFIED', 'Test an S3 configuration first');
   }
 
-  if (s3 && saved && !sameLockedFields(s3, saved) && (s3HasFiles(ctx) || migrationActive(ctx))) {
+  const moved = s3 !== undefined && saved !== undefined && !sameLockedFields(s3, saved);
+  const reason = moved ? lockReason(ctx) : null;
+  if (moved && (reason || migrationActive(ctx))) {
     throw new AppError(
       'STORAGE_IN_USE',
-      'Files are stored on S3: move them to the local disk before changing endpoint, bucket or prefix',
-      { fields: STORAGE_LOCKABLE_FIELDS.filter((field) => s3[field] !== saved[field]) },
+      'Files are stored on S3, or still being deleted there: endpoint, bucket and prefix cannot change yet',
+      { reason, fields: STORAGE_LOCKABLE_FIELDS.filter((field) => s3[field] !== saved[field]) },
     );
   }
 
@@ -147,5 +178,15 @@ export function saveStorageSettings(
     source: 'panel',
   });
   ctx.storageVerification.clear();
+  if (moved) {
+    // Only deletions that never worked are left: they belong to the old bucket.
+    const { changes } = ctx.db
+      .delete(storageDeletions)
+      .where(eq(storageDeletions.storage, 's3'))
+      .run();
+    if (changes > 0) {
+      ctx.logger.warn({ objects: changes }, 'objects left in the previous S3 bucket');
+    }
+  }
   return storageSettingsView(ctx);
 }

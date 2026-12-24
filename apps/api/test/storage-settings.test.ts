@@ -1,3 +1,7 @@
+import { randomUUID } from 'node:crypto';
+import { nowSeconds } from '../src/clock.js';
+import { storageDeletions } from '../src/db/schema/index.js';
+import { enqueueDeletion, MAX_DELETION_ATTEMPTS } from '../src/storage/deletions.js';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { S3Config, StorageSettingsResponse } from '@easysend/shared';
@@ -308,6 +312,34 @@ describe('rules while files live on S3', () => {
     await client.post('/api/admin/settings/storage/test', { body: { s3 } });
     const res = await client.put('/api/admin/settings/storage', { body: { driver: 'local', s3 } });
     expect(errorCode(res)).toBe('STORAGE_IN_USE');
+  });
+
+  it('refuses a new bucket while objects are still queued for deletion in the old one', async () => {
+    const { client, t } = await setup();
+    t.ctx.settings.set('storage', { driver: 'local', s3: TEST_S3_CONFIG, source: 'panel' });
+    const now = nowSeconds(t.ctx.clock);
+    enqueueDeletion(t.ctx.db, { storage: 's3', name: randomUUID() }, now, now + 3600);
+    expect((await client.get('/api/admin/settings/storage')).body).toMatchObject({
+      locked: { fields: ['endpoint', 'bucket', 'prefix'], reason: 's3_deletions_pending' },
+    });
+    const s3 = { ...BASE, bucket: 'another-bucket', secretAccessKey: 'k' };
+    const save = async () => {
+      await client.post('/api/admin/settings/storage/test', { body: { s3 } });
+      return client.put('/api/admin/settings/storage', { body: { driver: 's3', s3 } });
+    };
+    expect(errorCode(await save())).toBe('STORAGE_IN_USE');
+
+    // A bucket that is gone must not lock the settings for ever; its entries go with it.
+    t.ctx.db.update(storageDeletions).set({ attempts: MAX_DELETION_ATTEMPTS }).run();
+    enqueueDeletion(t.ctx.db, { storage: 'local', name: randomUUID() }, now);
+    expect((await save()).status).toBe(200);
+    expect(
+      t.ctx.db
+        .select()
+        .from(storageDeletions)
+        .all()
+        .map((r) => r.storage),
+    ).toEqual(['local']);
   });
 
   it('lets the bucket change when S3 holds no files', async () => {

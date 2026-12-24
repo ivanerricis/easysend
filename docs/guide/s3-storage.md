@@ -142,7 +142,7 @@ docker compose exec api node dist/cli/storage-migrate.js --to s3
 docker compose exec api node dist/cli/storage-migrate.js --to local
 ```
 
-(`pnpm storage:migrate -- --to s3|local [--dry-run]` in a development checkout.) It prints the progress and stops cleanly on Ctrl+C. `--to s3` needs the S3 settings to be saved already; `--to local` checks that the disk has room for everything.
+(`pnpm storage:migrate -- --to s3|local [--dry-run]` in a development checkout.) It prints the progress and stops cleanly on Ctrl+C. If the command is killed, the running api continues the move within a couple of minutes. `--to s3` needs the S3 settings to be saved already; `--to local` checks that the disk has room for everything.
 
 ### What happens during a move
 

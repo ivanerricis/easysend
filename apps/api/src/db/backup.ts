@@ -2,14 +2,15 @@ import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import type { Logger } from '../logger.js';
+import { matchMasterKey } from '../master-key.js';
 import type { SqliteDatabase } from './client.js';
 import { backupTimestamp, pruneBackups } from './migrate.js';
 
 export const MANUAL_BACKUPS_TO_KEEP = 10;
 const MANUAL_BACKUP_FILE = /^manual-\d{8}T\d{6}(?:-\d+)?\.sqlite$/;
-/** Backups that can be restored: manual ones and the ones taken before a migration or a restore. */
+/** Backups that can be restored: manual ones and the ones taken before a migration, restore or key rotation. */
 const RESTORABLE_BACKUP_FILE =
-  /^(?:manual-\d{8}T\d{6}(?:-\d+)?|app-pre-[A-Za-z0-9][A-Za-z0-9_.-]*)\.sqlite$/;
+  /^(?:manual-\d{8}T\d{6}(?:-\d+)?|pre-key-rotation-\d{8}T\d{6}|app-pre-[A-Za-z0-9][A-Za-z0-9_.-]*)\.sqlite$/;
 
 export class BackupError extends Error {}
 
@@ -54,7 +55,14 @@ export interface RestoreResult {
  */
 export async function restoreBackup(
   name: string,
-  options: { dbPath: string; backupDir: string; logger: Logger; now?: Date },
+  options: {
+    dbPath: string;
+    backupDir: string;
+    logger: Logger;
+    /** Configured master key: a backup encrypted with another one is refused. */
+    masterKey?: Buffer | undefined;
+    now?: Date;
+  },
 ): Promise<RestoreResult> {
   const { dbPath, backupDir, logger } = options;
   if (!RESTORABLE_BACKUP_FILE.test(name) || name.includes('..')) {
@@ -74,6 +82,12 @@ export async function restoreBackup(
     }
     const tables = backup.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table'");
     if ((tables.get() as { n: number }).n === 0) throw new BackupError(`Empty database: ${name}`);
+    if (options.masterKey && matchMasterKey(backup, options.masterKey) === 'mismatch') {
+      throw new BackupError(
+        `The backup ${name} is encrypted with another master key: put that key back first ` +
+          '(after a key rotation the old one is in secrets/app.key.previous), then restore.',
+      );
+    }
   } catch (error) {
     if (error instanceof BackupError) throw error;
     throw new BackupError(`Not a valid SQLite database: ${name}`);

@@ -179,10 +179,25 @@ describe('StorageSettingsPage form', () => {
     expect(screen.getByText('Some fields are locked')).toBeInTheDocument();
   });
 
+  it('says to wait while old objects are still being deleted', async () => {
+    renderPage({
+      'GET /api/admin/settings/storage': settings({
+        driver: 's3',
+        s3: S3,
+        locked: { fields: ['endpoint', 'bucket', 'prefix'], reason: 's3_deletions_pending' },
+      }),
+    });
+    expect(await screen.findByLabelText('Bucket')).toBeDisabled();
+    expect(screen.getByText('Old files are still being deleted')).toBeInTheDocument();
+    expect(screen.queryByText('Some fields are locked')).not.toBeInTheDocument();
+  });
+
   it('shows STORAGE_IN_USE inline', async () => {
     renderPage({ 'PUT /api/admin/settings/storage': apiError(409, 'STORAGE_IN_USE') });
     fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(/Files are stored on S3/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/cannot change while files are stored on S3/),
+    ).toBeInTheDocument();
   });
 
   it('warns when the .env settings differ from the active ones', async () => {

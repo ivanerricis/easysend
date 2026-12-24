@@ -84,6 +84,16 @@ function resolveSecret(envValue: string | undefined, envName: string, file: stri
   }
 }
 
+/** The configured master key (environment, then `app.key`), or undefined. Never generates one. */
+export function readAppKey(
+  secretsDir: string,
+  env: Record<string, string | undefined>,
+): Buffer | undefined {
+  const fromEnv = env['APP_SECRET_KEY'];
+  if (fromEnv !== undefined && fromEnv.trim() !== '') return parseKey(fromEnv, 'APP_SECRET_KEY');
+  return readKeyFile(path.join(secretsDir, 'app.key'));
+}
+
 /** Key files must not be readable by group or others. POSIX only: Windows has no mode bits. */
 function assertPrivateFile(file: string): void {
   if (process.platform === 'win32') return;

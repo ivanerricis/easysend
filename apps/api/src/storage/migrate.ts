@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { and, asc, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type {
   ErrorCode,
   StorageDriverKind,
@@ -27,6 +28,11 @@ export const SOURCE_GRACE_SECONDS = 3600;
 const COPY_BLOCK_BYTES = 4 * 1024 * 1024;
 /** Failures in a row because a storage is unreachable before the whole job gives up. */
 export const MAX_CONSECUTIVE_UNAVAILABLE = 5;
+/** A process that does not renew its lease for this long is considered dead. */
+export const LEASE_SECONDS = 60;
+const LEASE_RENEW_MS = 15_000;
+/** How often the api looks for a migration left behind by a dead process. */
+const WATCH_INTERVAL_MS = 60_000;
 
 type MigrationContext = Pick<
   AppContext,
@@ -105,10 +111,54 @@ const errorId = (error: unknown): string =>
 
 interface LoopState {
   promise: Promise<void>;
+  /** False once the loop has ended. */
+  active: boolean;
   /** Set on shutdown: the loop stops between two files and leaves the row `running` (resumed later). */
   stop: boolean;
 }
 const loops = new WeakMap<object, LoopState>();
+
+// ---- Lease: one process at a time moves the files (the api and the CLI share the database) ---
+
+/** Identifies this application (process) as the owner of a migration. */
+const owners = new WeakMap<object, string>();
+function ownerId(ctx: object): string {
+  let id = owners.get(ctx);
+  if (!id) owners.set(ctx, (id = randomUUID()));
+  return id;
+}
+
+const leaseUntil = (ctx: MigrationContext): number => nowSeconds(ctx.clock) + LEASE_SECONDS;
+
+/** Takes an active migration nobody is working on; false when a live process owns it. */
+function claimLease(ctx: MigrationContext, id: string): boolean {
+  return (
+    ctx.db
+      .update(storageMigrations)
+      .set({ leaseOwner: ownerId(ctx), leaseExpiresAt: leaseUntil(ctx) })
+      .where(
+        and(
+          eq(storageMigrations.id, id),
+          inArray(storageMigrations.status, ['running', 'cancelling']),
+          or(
+            isNull(storageMigrations.leaseOwner),
+            isNull(storageMigrations.leaseExpiresAt),
+            lte(storageMigrations.leaseExpiresAt, nowSeconds(ctx.clock)),
+          ),
+        ),
+      )
+      .run().changes === 1
+  );
+}
+
+/** Extends the lease of this process, or gives it back with `null`. */
+function setLease(ctx: MigrationContext, id: string, expiresAt: number | null): void {
+  ctx.db
+    .update(storageMigrations)
+    .set({ leaseExpiresAt: expiresAt, ...(expiresAt === null ? { leaseOwner: null } : {}) })
+    .where(and(eq(storageMigrations.id, id), eq(storageMigrations.leaseOwner, ownerId(ctx))))
+    .run();
+}
 
 /** Resolves when the loop running in this process (if any) has ended. For tests and the CLI. */
 export async function waitForMigration(ctx: object): Promise<void> {
@@ -142,7 +192,7 @@ export interface MigrationHandle {
 /**
  * Starts moving every stored file that is not on `target` yet. Refuses while another migration is
  * `running` or `cancelling` (checked in an immediate transaction, so also against the CLI running
- * in another process). Target `s3` needs a saved configuration; target `local` needs room for all
+ * in another process), unless the process behind it is dead: that one is closed as failed. Target `s3` needs a saved configuration; target `local` needs room for all
  * the bytes. The copy then runs in the background, one file at a time.
  */
 export async function startMigration(
@@ -154,7 +204,13 @@ export async function startMigration(
     throw new AppError('CONFLICT', 'Save an S3 configuration before moving files to S3');
   }
   const driver = ctx.storage.forFile(target); // STORAGE_UNAVAILABLE when it cannot be built
-  if (activeRow(ctx)) throw new AppError('MIGRATION_RUNNING', 'A migration is already running');
+  const active = activeRow(ctx);
+  if (active) {
+    if (loops.get(ctx)?.active || !claimLease(ctx, active.id)) {
+      throw new AppError('MIGRATION_RUNNING', 'A migration is already running');
+    }
+    finish(ctx, active.id, 'failed', 'INTERNAL_ERROR');
+  }
 
   const estimate = estimateMigration(ctx, target);
   const capacity = await driver.capacity();
@@ -181,6 +237,8 @@ export async function startMigration(
           startedBy: options.startedBy,
           startedAt: now,
           updatedAt: now,
+          leaseOwner: ownerId(ctx),
+          leaseExpiresAt: leaseUntil(ctx),
         })
         .returning()
         .get();
@@ -203,7 +261,7 @@ export async function startMigration(
 
 /**
  * Asks the running migration to stop after the current file (`cancelling`; the loop then marks it
- * `cancelled`). `CONFLICT` when none is running.
+ * `cancelled`; without a live process behind it, it is closed here). `CONFLICT` when none is running.
  */
 export function cancelMigration(
   ctx: MigrationContext,
@@ -232,17 +290,18 @@ export function cancelMigration(
     ipHash: options.ipHash ?? null,
     now,
   });
-  return toMigrationView(updated);
+  void resumeMigration(ctx);
+  return latestMigration(ctx) ?? toMigrationView(updated);
 }
 
 /**
- * Startup: a migration left `running` by a restart continues where it stopped (files already
- * moved are not listed again); one left `cancelling` is closed as `cancelled`. Returns the loop's
- * promise, or undefined when there was nothing to resume.
+ * A migration left `running` by a dead process continues where it stopped (files already moved
+ * are not listed again); one left `cancelling` is closed as `cancelled`. Returns the loop's
+ * promise, or undefined when there was nothing to resume or a live process is working on it.
  */
 export function resumeMigration(ctx: MigrationContext): Promise<void> | undefined {
   const row = activeRow(ctx);
-  if (!row) return undefined;
+  if (!row || loops.get(ctx)?.active || !claimLease(ctx, row.id)) return undefined;
   if (row.status === 'cancelling') {
     finish(ctx, row.id, 'cancelled', null);
     return Promise.resolve();
@@ -251,20 +310,57 @@ export function resumeMigration(ctx: MigrationContext): Promise<void> | undefine
   return launchLoop(ctx, row.id);
 }
 
+/**
+ * Resumes an interrupted migration now and keeps looking: a CLI killed while the api runs, or a
+ * lease still valid at startup, would otherwise leave the row `running` until the next restart.
+ */
+export function watchMigrations(ctx: MigrationContext): { stop(): void } {
+  const check = (): void => {
+    try {
+      void resumeMigration(ctx);
+    } catch (error) {
+      ctx.logger.warn({ err: errorId(error) }, 'unable to check for interrupted migrations');
+    }
+  };
+  check();
+  const timer = setInterval(check, WATCH_INTERVAL_MS);
+  timer.unref();
+  return { stop: () => clearInterval(timer) };
+}
+
 // ---- The loop ------------------------------------------------------------------------------
 
 function launchLoop(ctx: MigrationContext, id: string): Promise<void> {
   const state: LoopState = {
     stop: false,
+    active: true,
     promise: Promise.resolve(),
   };
+  // A single file can take minutes: the lease is renewed by a timer, not by the loop.
+  const renew = setInterval(() => {
+    try {
+      setLease(ctx, id, leaseUntil(ctx));
+    } catch (error) {
+      ctx.logger.warn({ migrationId: id, err: errorId(error) }, 'unable to renew the lease');
+    }
+  }, LEASE_RENEW_MS);
+  renew.unref();
   state.promise = runLoop(ctx, id, state).catch((error: unknown) => {
     // Unexpected: never leave the row `running` with nothing behind it.
     ctx.logger.error({ migrationId: id, err: errorId(error) }, 'storage migration crashed');
     try {
       finish(ctx, id, 'failed', 'INTERNAL_ERROR');
     } catch {
-      // The database itself is failing: the next start resumes the row.
+      // The database itself is failing: the row is resumed when the lease expires.
+    }
+  });
+  state.promise = state.promise.finally(() => {
+    clearInterval(renew);
+    state.active = false;
+    try {
+      setLease(ctx, id, null); // stopped for a shutdown: the next start resumes at once
+    } catch {
+      // The database is closed already: the lease expires by itself.
     }
   });
   loops.set(ctx, state);
@@ -289,10 +385,18 @@ function finish(
   const now = nowSeconds(ctx.clock);
   const row = ctx.db
     .update(storageMigrations)
-    .set({ status, errorCode, updatedAt: now, finishedAt: now })
-    .where(eq(storageMigrations.id, id))
+    .set({
+      status,
+      errorCode,
+      updatedAt: now,
+      finishedAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+    })
+    .where(and(eq(storageMigrations.id, id), eq(storageMigrations.leaseOwner, ownerId(ctx))))
     .returning()
     .get();
+  if (!row) return; // another process took over: the outcome is its own
   audit(ctx.db, {
     actorId: row.startedBy,
     action: 'storage.migration_finished',
@@ -326,11 +430,16 @@ async function runLoop(ctx: MigrationContext, id: string, state: LoopState): Pro
   try {
     for (const fileId of ids) {
       if (state.stop) return; // shutdown: stays `running`, resumed at the next start
-      const status = ctx.db
-        .select({ status: storageMigrations.status })
+      const current = ctx.db
+        .select({ status: storageMigrations.status, owner: storageMigrations.leaseOwner })
         .from(storageMigrations)
         .where(eq(storageMigrations.id, id))
-        .get()?.status;
+        .get();
+      if (current?.owner !== ownerId(ctx)) {
+        ctx.logger.warn({ migrationId: id }, 'storage migration taken over by another process');
+        return;
+      }
+      const { status } = current;
       if (status === 'cancelling') {
         finish(ctx, id, 'cancelled', null);
         return;

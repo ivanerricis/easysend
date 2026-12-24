@@ -87,8 +87,11 @@ export const storageSettingsResponseSchema = z.object({
   usage: z.object({ local: usageSchema, s3: usageSchema }),
   locked: z.object({
     fields: z.array(z.enum(STORAGE_LOCKABLE_FIELDS)),
-    /** `s3_has_files`: endpoint, bucket and prefix change only after migrating the files away. */
-    reason: z.enum(['s3_has_files']).nullable(),
+    /**
+     * `s3_has_files`: endpoint, bucket and prefix change only after migrating the files away.
+     * `s3_deletions_pending`: objects are still being deleted there, usually for up to two hours.
+     */
+    reason: z.enum(['s3_has_files', 's3_deletions_pending']).nullable(),
   }),
 });
 export type StorageSettingsResponse = z.infer<typeof storageSettingsResponseSchema>;
