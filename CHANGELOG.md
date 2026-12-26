@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.5](https://github.com/ivanerricis/easysend/compare/v0.6.4...v0.6.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* **web:** keep the upload on screen when refreshing its settings fails ([#119](https://github.com/ivanerricis/easysend/issues/119)) ([03457e0](https://github.com/ivanerricis/easysend/commit/03457e0db6b4ee8e44702f92b031f524ae1ac696))
+
 ## [0.6.4](https://github.com/ivanerricis/easysend/compare/v0.6.3...v0.6.4) (2026-12-26)
 
 
