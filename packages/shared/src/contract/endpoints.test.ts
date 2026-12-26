@@ -3,6 +3,7 @@ import { ERROR_CODES } from '../schemas/errors.js';
 import { ENDPOINT_TAGS, SAFE_METHODS, implicitErrors, pathParamNames } from './endpoint.js';
 import { endpoints } from './endpoints.js';
 import { ERROR_MEANINGS } from './doc-text.js';
+import { ENDPOINT_DOCS } from './endpoint-docs.js';
 import { tusHookErrors } from './tus.js';
 import { renderApiDocs } from './render-md.js';
 
@@ -71,6 +72,10 @@ describe('endpoint registry', () => {
       if (e.response.kind === 'json') expect(e.response.schema, e.id).toBeDefined();
       else expect(e.response.schema, e.id).toBeUndefined();
     }
+  });
+
+  it('documents every endpoint and nothing else', () => {
+    expect(Object.keys(ENDPOINT_DOCS).sort()).toEqual(endpoints.map((e) => e.id).sort());
   });
 
   it('covers every tag', () => {

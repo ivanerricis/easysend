@@ -1,11 +1,27 @@
 import { useTranslation } from 'react-i18next';
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { useSession } from '@/app/providers/SessionProvider';
 import { updateMe } from '@/lib/api/me';
 import { readStorage, writeStorage } from '@/lib/storage';
 import { notifyError } from '@/lib/toast';
-import i18next, { LOCALE_STORAGE_KEY, detectLocale, isLocale, setLocale, type Locale } from '.';
+import i18next, {
+  LOCALE_STORAGE_KEY,
+  detectLocale,
+  initialLocaleReady,
+  isLocale,
+  isLocaleLoaded,
+  setLocale,
+  type Locale,
+} from '.';
 
 interface LocaleContextValue {
   /** Active language. */
@@ -18,26 +34,32 @@ const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 /**
  * Language resolution: the logged-in user's `locale`, then the stored choice, then the browser
- * (it* / en*), then the instance `defaultLocale`.
+ * (it* / en*), then the instance `defaultLocale`. Nothing is shown until the first language is
+ * loaded; the providers above ask for the settings and the session meanwhile.
  */
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation();
   const { defaultLocale } = useAppearance();
   const { user, setSessionUser } = useSession();
   const userLocale = user?.locale;
+  const [ready, setReady] = useState(() => isLocaleLoaded(i18n.language));
+
+  useEffect(() => {
+    void initialLocaleReady.then(() => setReady(true));
+  }, []);
 
   useEffect(() => {
     if (userLocale) {
       writeStorage(LOCALE_STORAGE_KEY, userLocale);
-      setLocale(userLocale, false);
+      void setLocale(userLocale, false);
     } else if (!isLocale(readStorage(LOCALE_STORAGE_KEY))) {
-      setLocale(detectLocale(defaultLocale), false);
+      void setLocale(detectLocale(defaultLocale), false);
     }
   }, [userLocale, defaultLocale]);
 
   const changeLocale = useCallback(
     (next: Locale) => {
-      setLocale(next);
+      void setLocale(next);
       if (!user) return;
       const previous = user;
       setSessionUser({ ...user, locale: next });
@@ -53,7 +75,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   const locale: Locale = i18n.language.startsWith('it') ? 'it' : 'en';
   const value = useMemo(() => ({ locale, changeLocale }), [locale, changeLocale]);
-  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+  return <LocaleContext.Provider value={value}>{ready ? children : null}</LocaleContext.Provider>;
 }
 
 export function useLocale(): LocaleContextValue {
