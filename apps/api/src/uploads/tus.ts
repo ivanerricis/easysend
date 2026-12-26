@@ -486,7 +486,7 @@ export function uploadsRouter(ctx: AppContext): Router {
         const cost = anonymousUploadCost(maxFilesPerTransfer(ctx));
         assertNotLimited(
           node.res!,
-          await ctx.transferLimiters.anonymousUploadCreate.consume(ctx.ipHashOf(node), cost),
+          await ctx.transferLimiters.anonymousUploadCreate.consume(ctx.limitKeyOf(node), cost),
         );
       }
       uploadableDraft(db, scope, metadata.transferId);

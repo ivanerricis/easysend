@@ -69,7 +69,7 @@ export function setupRouter(ctx: AppContext): Router {
     if (settings.isSetupCompleted()) {
       throw new AppError('SETUP_ALREADY_COMPLETED', 'The setup is already completed');
     }
-    const ipKey = ctx.ipHashOf(req);
+    const ipKey = ctx.limitKeyOf(req);
     const { setupCodeIp, setupCodeGlobal } = ctx.setupLimiters;
     assertNotLimited(res, await setupCodeIp.attempt(ipKey));
     const global = await setupCodeGlobal.attempt('global');
@@ -124,7 +124,7 @@ export function setupRouter(ctx: AppContext): Router {
       throw new AppError('CONFLICT', 'The email is already in use');
     }
 
-    const ipKey = ctx.ipHashOf(req);
+    const ipKey = ctx.limitKeyOf(req);
     assertNotLimited(res, await ctx.setupLimiters.setupCodeIp.attempt(ipKey));
     const match = verifyTotp({
       secret: pending.totpSecret,

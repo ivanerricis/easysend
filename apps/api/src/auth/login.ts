@@ -1,11 +1,16 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import { auditRequest, type AuditRequestOptions } from '../audit.js';
 import { nowSeconds } from '../clock.js';
 import type { AppContext } from '../context.js';
 import { decryptSecret, encryptSecret } from '../crypto/aead.js';
 import { recoveryCodes, users } from '../db/schema/index.js';
-import { normalizeEmail, replaceRecoveryCodes, toUser } from '../users/service.js';
+import {
+  consumeTotpCounter,
+  normalizeEmail,
+  replaceRecoveryCodes,
+  toUser,
+} from '../users/service.js';
 import { AppError } from '../http/errors.js';
 import { ipNetwork } from '../http/client-ip.js';
 import { limitedError, type LimitedCode, type Limiter } from '../http/rate-limit.js';
@@ -131,22 +136,6 @@ export function createLoginService(ctx: AppContext) {
     }
   };
 
-  /** Stores the matched TOTP counter; false when it was used already (replay, also concurrent). */
-  function consumeCounter(userId: string, counter: number): boolean {
-    return (
-      db
-        .update(users)
-        .set({ totpLastCounter: counter })
-        .where(
-          and(
-            eq(users.id, userId),
-            sql`(${users.totpLastCounter} IS NULL OR ${users.totpLastCounter} < ${counter})`,
-          ),
-        )
-        .run().changes === 1
-    );
-  }
-
   async function verifyCode(
     req: Request,
     res: Response,
@@ -162,7 +151,7 @@ export function createLoginService(ctx: AppContext) {
         verifyTotp({ secret, code, nowMs: clock(), lastCounter: user.totpLastCounter })?.counter ??
         null;
     }
-    if (counter === null || !consumeCounter(user.id, counter)) {
+    if (counter === null || !consumeTotpCounter(db, user.id, counter)) {
       await failure(
         req,
         res,

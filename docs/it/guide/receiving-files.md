@@ -38,6 +38,6 @@ Se il link è scaduto, revocato o ha raggiunto il numero massimo di invii, la pa
 
 - I file sono cifrati su disco come ogni altro trasferimento e contano sulla tua quota.
 - Ogni invio riceve un token di breve durata legato a quel solo caricamento, quindi un visitatore non può toccare i caricamenti degli altri.
-- Il link è protetto da limiti di frequenza: 20 nuovi invii all'ora per indirizzo IP e 100 all'ora per richiesta, 10 password sbagliate in 15 minuti per richiesta e indirizzo IP.
+- Il link è protetto da limiti di frequenza: 20 nuovi invii all'ora per indirizzo IP e 100 all'ora per richiesta, 10 password sbagliate in 15 minuti per richiesta e indirizzo IP. Una rete IPv6 (/64) conta come un solo indirizzo.
 - Le richieste scadute o revocate vengono eliminate dalla pulizia oraria; i trasferimenti ricevuti restano fino alla loro scadenza.
 - Se elimini un utente, l'admin sceglie se le sue richieste passano a un altro utente o vengono eliminate.
