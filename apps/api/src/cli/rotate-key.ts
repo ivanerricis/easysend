@@ -303,7 +303,8 @@ export async function runRotateKey(
     }
 
     if (!fromEnv) {
-      writeKeyFile(previousFile, oldKey);
+      // Run again with the key already in use: app.key.previous holds the real old one, keep it.
+      if (!oldKey.equals(newKey)) writeKeyFile(previousFile, oldKey);
       renameSync(newFile, keyFile);
     }
 

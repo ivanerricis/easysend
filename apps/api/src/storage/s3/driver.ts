@@ -3,6 +3,7 @@ import type { Readable } from 'node:stream';
 import { S3_PART_SIZE_BYTES, type S3Config } from '@easysend/shared';
 import { AppError } from '../../http/errors.js';
 import type { Logger } from '../../logger.js';
+import { isStorageName } from '../paths.js';
 import {
   StorageObjectNotFoundError,
   type StorageDriver,
@@ -14,6 +15,8 @@ import { createS3Client, S3RequestError, type S3Client } from './client.js';
 /** Multipart uploads older than this are leftovers of an interrupted write. */
 const STALE_UPLOAD_MS = 24 * 3600 * 1000;
 const PUT_ATTEMPTS = 3;
+/** S3 refuses a multipart upload with more parts than this. */
+const MAX_PARTS = 10_000;
 const READ_ATTEMPTS = 3;
 /** Name prefix of the objects written by the connection test (never reported by `list`). */
 export const PROBE_PREFIX = '.easysend-probe-';
@@ -23,6 +26,8 @@ export interface S3DriverDeps {
   logger: Logger;
   /** Size of one multipart part. Default `S3_PART_SIZE_BYTES`; tests use small ones. */
   partSize?: number;
+  /** Most parts of one multipart upload. Default `MAX_PARTS`; tests use few. */
+  maxParts?: number;
   /** Base of the linear backoff between attempts, ms. Default 250; tests use 0. */
   retryDelayMs?: number;
   /** Clock in ms. Default `Date.now`. */
@@ -98,6 +103,7 @@ export function createS3Driver(config: S3Config, deps: S3DriverDeps): StorageDri
   });
   const { logger } = deps;
   const partSize = deps.partSize ?? S3_PART_SIZE_BYTES;
+  const maxParts = deps.maxParts ?? MAX_PARTS;
   const delayMs = deps.retryDelayMs ?? 250;
   const now = deps.now ?? Date.now;
 
@@ -107,20 +113,42 @@ export function createS3Driver(config: S3Config, deps: S3DriverDeps): StorageDri
     await withRetry(PUT_ATTEMPTS, delayMs, () => client.putObject(name, body));
   }
 
+  /** Completes with retries. A lost answer may hide a success: then the object is already there. */
+  async function complete(
+    name: string,
+    uploadId: string,
+    parts: { partNumber: number; etag: string }[],
+    size: number,
+  ): Promise<void> {
+    let attempts = 0;
+    try {
+      await withRetry(PUT_ATTEMPTS, delayMs, () => {
+        attempts += 1;
+        return client.completeMultipartUpload(name, uploadId, parts);
+      });
+    } catch (error) {
+      if (attempts === 1) throw error;
+      const stored = await client.headObject(name).catch(() => undefined);
+      if (stored !== size) throw error;
+    }
+  }
+
   async function putMultipart(name: string, source: Readable, size: number): Promise<void> {
     const uploadId = await withRetry(PUT_ATTEMPTS, delayMs, () =>
       client.createMultipartUpload(name),
     );
     try {
       const parts: { partNumber: number; etag: string }[] = [];
-      for await (const part of readParts(source, size, partSize)) {
+      // Files past `MAX_PARTS` parts (about 156 GiB) use bigger ones, and as much more memory.
+      const length = Math.max(partSize, Math.ceil(size / maxParts));
+      for await (const part of readParts(source, size, length)) {
         const partNumber = parts.length + 1;
         const etag = await withRetry(PUT_ATTEMPTS, delayMs, () =>
           client.uploadPart(name, uploadId, partNumber, part),
         );
         parts.push({ partNumber, etag });
       }
-      await client.completeMultipartUpload(name, uploadId, parts);
+      await complete(name, uploadId, parts, size);
     } catch (error) {
       await client.abortMultipartUpload(client.keyOf(name), uploadId).catch(() => {
         logger.warn({ name }, 's3 multipart abort failed; the stale-upload sweep will remove it');
@@ -203,6 +231,8 @@ export function createS3Driver(config: S3Config, deps: S3DriverDeps): StorageDri
         do {
           const page = await client.listMultipartUploads(next);
           for (const upload of page.uploads) {
+            // Without a prefix the bucket may hold uploads of other applications: ours have UUID names.
+            if (!isStorageName(upload.key.slice(client.keyPrefix.length))) continue;
             if (upload.initiatedMs > limit) continue;
             await client.abortMultipartUpload(upload.key, upload.uploadId);
             aborted += 1;
