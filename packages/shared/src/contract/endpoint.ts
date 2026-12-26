@@ -77,6 +77,7 @@ export interface RawBody {
   description: string;
 }
 
+/** The texts for `docs/api.md` are in `endpoint-docs.ts`. */
 export interface EndpointDef {
   /** Stable identifier, `<tag>.<action>`. */
   id: string;
@@ -84,7 +85,6 @@ export interface EndpointDef {
   method: HttpMethod;
   /** Express-style path under `/api`, e.g. `/api/transfers/:id`. */
   path: string;
-  summary: string;
   auth: AuthLevel;
   /** Requires the `X-CSRF-Token` header. */
   csrf: boolean;
@@ -100,7 +100,6 @@ export interface EndpointDef {
   response: EndpointResponse;
   /** Endpoint-specific errors only: generic ones follow from the auth level. */
   errors: readonly ErrorCode[];
-  notes?: string;
 }
 
 /** Input of `defineEndpoint`: `csrf` and `errors` can be omitted. */

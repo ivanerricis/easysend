@@ -1,79 +1,21 @@
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { readStorage, writeStorage } from '@/lib/storage';
-import enAdmin from './locales/en/admin.json';
-import enAuth from './locales/en/auth.json';
-import enCommon from './locales/en/common.json';
-import enDownload from './locales/en/download.json';
-import enErrors from './locales/en/errors.json';
-import enRequests from './locales/en/requests.json';
-import enProfile from './locales/en/profile.json';
-import enSetup from './locales/en/setup.json';
-import enSubmit from './locales/en/submit.json';
-import enTransfers from './locales/en/transfers.json';
-import itAdmin from './locales/it/admin.json';
-import itAuth from './locales/it/auth.json';
-import itCommon from './locales/it/common.json';
-import itDownload from './locales/it/download.json';
-import itErrors from './locales/it/errors.json';
-import itRequests from './locales/it/requests.json';
-import itProfile from './locales/it/profile.json';
-import itSetup from './locales/it/setup.json';
-import itSubmit from './locales/it/submit.json';
-import itTransfers from './locales/it/transfers.json';
 
 export const SUPPORTED_LOCALES = ['it', 'en'] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export const LOCALE_STORAGE_KEY = 'easysend-locale';
 
 /**
- * Translation namespaces. Each one is a file in `locales/<lng>/<name>.json` and is nested under
- * its name inside the single i18next `translation` resource: keys read `common.save`,
- * `auth.title`, ... with the default `t`. To add a namespace, add it here and to `resources`.
+ * Translations of a language, loaded on demand: a visitor only downloads the one in use. Each
+ * namespace is a file in `locales/<lng>/<name>.json`, listed in `locales/<lng>/index.ts` and
+ * nested under its name inside the single i18next `translation` resource: keys read
+ * `common.save`, `auth.title`, ... with the default `t`.
  */
-export const NAMESPACES = [
-  'common',
-  'errors',
-  'auth',
-  'setup',
-  'transfers',
-  'requests',
-  'download',
-  'submit',
-  'profile',
-  'admin',
-] as const;
-
-export const resources = {
-  it: {
-    translation: {
-      common: itCommon,
-      errors: itErrors,
-      auth: itAuth,
-      setup: itSetup,
-      transfers: itTransfers,
-      requests: itRequests,
-      download: itDownload,
-      submit: itSubmit,
-      profile: itProfile,
-      admin: itAdmin,
-    },
-  },
-  en: {
-    translation: {
-      common: enCommon,
-      errors: enErrors,
-      auth: enAuth,
-      setup: enSetup,
-      transfers: enTransfers,
-      requests: enRequests,
-      download: enDownload,
-      submit: enSubmit,
-      profile: enProfile,
-      admin: enAdmin,
-    },
-  },
-} as const;
+const loaders = {
+  it: () => import('./locales/it'),
+  en: () => import('./locales/en'),
+} satisfies Record<Locale, () => Promise<{ default: object }>>;
 
 export function isLocale(value: string | null | undefined): value is Locale {
   return value === 'it' || value === 'en';
@@ -91,25 +33,52 @@ export function detectLocale(fallback: Locale = 'en'): Locale {
   return fallback;
 }
 
-/** Applies a locale; `persist` also stores it as the visitor's explicit choice. */
-export function setLocale(locale: Locale, persist = true): void {
+export const isLocaleLoaded = (locale: string): boolean =>
+  i18next.hasResourceBundle(locale, 'translation');
+
+export async function loadLocale(locale: Locale): Promise<void> {
+  if (isLocaleLoaded(locale)) return;
+  const { default: translations } = await loaders[locale]();
+  i18next.addResourceBundle(locale, 'translation', translations);
+}
+
+/** The last locale asked for: a slower download of an earlier one must not win. */
+let requested: Locale | undefined;
+
+/**
+ * Applies a locale once its translations are here (if they cannot be downloaded the current one
+ * stays); `persist` also stores it as the visitor's explicit choice.
+ */
+export async function setLocale(locale: Locale, persist = true): Promise<void> {
   if (persist) writeStorage(LOCALE_STORAGE_KEY, locale);
-  void i18next.changeLanguage(locale);
+  requested = locale;
+  try {
+    await loadLocale(locale);
+  } catch {
+    return;
+  }
+  if (requested === locale) await i18next.changeLanguage(locale);
 }
 
 function syncHtmlLang(locale: string): void {
   document.documentElement.lang = locale;
 }
 
+const initialLocale = detectLocale();
+
 void i18next.use(initReactI18next).init({
-  resources,
-  lng: detectLocale(),
-  fallbackLng: 'en',
+  resources: {},
+  lng: initialLocale,
+  // Both languages have the same keys (tested), so there is nothing to fall back to.
+  fallbackLng: false,
   supportedLngs: SUPPORTED_LOCALES,
   interpolation: { escapeValue: false },
 });
 
 syncHtmlLang(i18next.language);
 i18next.on('languageChanged', syncHtmlLang);
+
+/** Settles when the first language is loaded, or could not be. `LocaleProvider` waits for it. */
+export const initialLocaleReady: Promise<void> = loadLocale(initialLocale).catch(() => undefined);
 
 export default i18next;

@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { clearUserData, queryKeys } from '@/app/query';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
@@ -8,9 +8,6 @@ import { useSession } from '@/app/providers/SessionProvider';
 import { ErrorState, LoadingState } from '@/components/common/States';
 import { configureApiClient } from '@/lib/api/client';
 import NotFoundPage from '@/pages/NotFoundPage';
-
-/** Public routes where an expired-session redirect would be pointless or loop. */
-const NO_REDIRECT_PATHS = ['/login', '/forgot-password', '/reset-password', '/welcome', '/setup'];
 
 /** Builds `/login?returnTo=<path>` for the current location. */
 export function loginPath(returnTo: string): string {
@@ -22,13 +19,7 @@ export function loginPath(returnTo: string): string {
 /** Registers the API client hooks (setup required, session expired) with the router. */
 export function ApiHooksBridge() {
   const navigate = useNavigate();
-  const location = useLocation();
   const queryClient = useQueryClient();
-  const current = useRef(location);
-
-  useEffect(() => {
-    current.current = location;
-  }, [location]);
 
   useEffect(() => {
     configureApiClient({
@@ -36,14 +27,9 @@ export function ApiHooksBridge() {
         void queryClient.invalidateQueries({ queryKey: queryKeys.publicSettings });
         void navigate('/setup', { replace: true });
       },
-      onUnauthenticated: () => {
-        clearUserData(queryClient);
-        const { pathname, search } = current.current;
-        if (NO_REDIRECT_PATHS.some((p) => pathname.startsWith(p)) || pathname.startsWith('/d/')) {
-          return;
-        }
-        void navigate(loginPath(pathname + search), { replace: true });
-      },
+      // `RequireAuth` sends the protected pages to the login as soon as there is no user. A second
+      // redirect from here could show the login first, which still saw the user and went back.
+      onUnauthenticated: () => clearUserData(queryClient),
     });
     return () => configureApiClient({});
   }, [navigate, queryClient]);

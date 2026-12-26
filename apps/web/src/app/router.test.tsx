@@ -1,6 +1,7 @@
+import { notifyManager } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { makeAdmin, makeUser, renderApp } from '@/test/render';
+import { apiError, makeAdmin, makeUser, renderApp } from '@/test/render';
 
 describe('route guards', () => {
   it('sends everything to /setup while the setup is incomplete', async () => {
@@ -42,6 +43,26 @@ describe('route guards', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(queryClient.getQueryData(['requests', 'list', {}])).toBeUndefined();
+  });
+
+  it('goes to the login once when the session expires, without bouncing back', async () => {
+    // The login page is already loaded, and the providers hear about the logout late.
+    await import('@/pages/auth/LoginPage');
+    notifyManager.setScheduler((callback) => setTimeout(callback, 30));
+    try {
+      const { router } = renderApp({
+        route: '/transfers?page=2',
+        session: makeUser(),
+        routes: { 'GET /api/transfers': apiError(401, 'UNAUTHENTICATED') },
+      });
+      const visited: string[] = [];
+      router.subscribe(({ location }) => visited.push(location.pathname + location.search));
+      expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(visited).toEqual(['/login?returnTo=%2Ftransfers%3Fpage%3D2']);
+    } finally {
+      notifyManager.setScheduler((callback) => setTimeout(callback, 0));
+    }
   });
 
   it('shows the 404 page to non-admins on admin routes', async () => {
