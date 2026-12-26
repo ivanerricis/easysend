@@ -111,6 +111,29 @@ describe('route guards', () => {
     expect(localStorage.getItem('easysend-draft')).toBeNull();
   });
 
+  it('goes to the login once at logout, without the page the user was on', async () => {
+    await import('@/pages/auth/LoginPage');
+    const { router } = renderApp({
+      route: '/profile',
+      session: makeUser(),
+      routes: { 'POST /api/auth/logout': { status: 204 } },
+    });
+    const menu = await screen.findByRole('button', { name: /^User menu/ });
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    const signOut = await screen.findByRole('menuitem', { name: 'Sign out' });
+    const visited: string[] = [];
+    router.subscribe(({ location }) => visited.push(location.pathname + location.search));
+    notifyManager.setScheduler((callback) => setTimeout(callback, 30));
+    try {
+      fireEvent.click(signOut);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(visited).toEqual(['/login']);
+    } finally {
+      notifyManager.setScheduler((callback) => setTimeout(callback, 0));
+    }
+  });
+
   it('shows the 404 page to non-admins on admin routes', async () => {
     renderApp({ route: '/admin/users', session: makeUser() });
     expect(
