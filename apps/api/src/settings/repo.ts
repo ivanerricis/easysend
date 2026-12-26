@@ -31,6 +31,10 @@ export const tunnelSettingSchema = z.object({
   zoneId: z.string().min(1),
   /** Unix seconds. */
   configuredAt: z.number().int(),
+  /** With `configuredAt: 0` (not finished): the configuration that was in use before. */
+  previous: z
+    .object({ hostname: z.string().min(1), tunnelId: z.string().min(1), zoneId: z.string().min(1) })
+    .optional(),
 });
 export type TunnelSetting = z.infer<typeof tunnelSettingSchema>;
 

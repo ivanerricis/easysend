@@ -20,8 +20,8 @@ A complete recent example: `admin.updates` (contract entry, `apps/api/src/routes
 2. **Contract entry**: `summary` and `notes` go in `packages/shared/src/contract/endpoint-docs.ts`, by
    endpoint id (a test keeps it complete; the web app must never bundle those texts). The rest goes
    in `packages/shared/src/contract/endpoints.ts` with `defineEndpoint({...})`:
-   id, tag, method, path, summary, auth, and as needed csrf, rateLimit, params, query, body,
-   response, errors, notes. `auth` is one of `public | mfa-pending | session | admin | setup`. Use stable error
+   id, tag, method, path, auth, and as needed csrf, rateLimit, params, query, body,
+   response, errors. `auth` is one of `public | mfa-pending | session | admin | setup`. Use stable error
    codes; new codes need IT/EN translations in the web `errors` namespace (a test enforces it).
 3. **Route** in `apps/api/src/routes/<area>.ts`:
    `router.<method>(path, ...endpointGuards(ctx.csrf, '<id>'), handler)` and reply with

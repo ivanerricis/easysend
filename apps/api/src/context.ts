@@ -6,7 +6,12 @@ import { systemClock, type Clock } from './clock.js';
 import { deriveKeys, type DerivedKeys } from './crypto/keys.js';
 import type { S3Config, StorageDriverKind } from '@easysend/shared';
 import type { Db, DbHandle } from './db/client.js';
-import { createClientIpResolver, ipHash, type ClientIpResolver } from './http/client-ip.js';
+import {
+  createClientIpResolver,
+  ipHash,
+  type ClientIpResolver,
+  ipNetwork,
+} from './http/client-ip.js';
 import { createCsrf, type CsrfService } from './http/csrf.js';
 import type { Logger } from './logger.js';
 import { createMailer, type MailTransport, type Mailer } from './mail/mailer.js';
@@ -109,6 +114,8 @@ export interface AppContext {
   clientIp: ClientIpResolver;
   /** `ip_hash` value for the audit log and sessions. */
   ipHashOf(req: Parameters<ClientIpResolver>[0]): string;
+  /** Key of the limits counted per client: hash of its `ipNetwork` (a whole /64 for IPv6). */
+  limitKeyOf(req: Parameters<ClientIpResolver>[0]): string;
 }
 
 export function createContext(deps: AppDeps): AppContext {
@@ -190,6 +197,8 @@ export function createContext(deps: AppDeps): AppContext {
     publicUrl,
     clientIp,
     ipHashOf: (req: Parameters<ClientIpResolver>[0]) => ipHash(keys.ipHash, clientIp(req)),
+    limitKeyOf: (req: Parameters<ClientIpResolver>[0]) =>
+      ipHash(keys.ipHash, ipNetwork(clientIp(req))),
   } as AppContext;
   ctx.uploadWorker = createUploadWorker(ctx);
   return ctx;

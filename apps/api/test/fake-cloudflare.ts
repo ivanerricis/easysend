@@ -112,6 +112,11 @@ export class FakeCloudflare {
       }
     }
     m = /^\/zones\/([^/]+)\/dns_records\/([^/]+)$/.exec(pathname);
+    if (m && method === 'PATCH') {
+      const record = this.records.find((r) => r.id === m![2]);
+      if (!record) return this.error(404, 81044, 'Record does not exist.');
+      return this.ok(Object.assign(record, body));
+    }
     if (m && method === 'DELETE') {
       const index = this.records.findIndex((r) => r.id === m![2]);
       if (index < 0) return this.error(404, 81044, 'Record does not exist.');

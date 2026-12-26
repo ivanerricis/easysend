@@ -27,3 +27,4 @@ paths:
 - Nomi di file e cartelle: le regole di pulizia sono in `packages/shared/src/filenames.ts`, usate dal server e dalla ripresa della bozza, che deve confrontare i nomi come li salva il server.
 - Nome accessibile dei pulsanti con testo visibile: deve contenere il testo visibile, meglio all'inizio (WCAG 2.5.3, regola axe `label-content-name-mismatch`, attiva da axe-core 4.14). Es. copia link: "{{label}}: copia il link di {{title}}".
 - Upload con migliaia di file: ogni evento riguarda un file, quindi righe `memo` (`FileRow`) con `content-visibility: auto`, totale incrementale nel runner, file già inviati annunciati nell'evento `files`. L'attesa della cifratura chiede lo stato meno spesso oltre 500 file (al massimo ogni 10 s), al posto di un endpoint dedicato.
+- Fine della sessione (logout o 401): sempre `clearUserData` (`app/query.ts`), che toglie dalla cache tutto tranne `PUBLIC_QUERIES`. Una query pubblica nuova va aggiunta a quell'elenco.

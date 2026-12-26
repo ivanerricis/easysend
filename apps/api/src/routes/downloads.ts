@@ -147,7 +147,7 @@ export function downloadsRouter(ctx: AppContext): Router {
     ...endpointGuards(ctx.csrf, 'downloads.unlock'),
     async (req, res) => {
       const { token } = validParams<{ token: string }>(req);
-      const { transfer, ipHash, nowSec } = await resolveTransfer(ctx, req, res, token);
+      const { transfer, nowSec } = await resolveTransfer(ctx, req, res, token);
       if (transfer.passwordHash === null) {
         res.status(204).end();
         return;
@@ -155,7 +155,7 @@ export function downloadsRouter(ctx: AppContext): Router {
       await verifyLinkPassword(res, ctx.passwordHasher, {
         passwordHash: transfer.passwordHash,
         password: validBody<{ password: string }>(req).password,
-        ipKey: `${token}:${ipHash}`,
+        ipKey: `${token}:${ctx.limitKeyOf(req)}`,
         tokenKey: token,
         byIp: transferLimiters.downloadPasswordIp,
         byToken: transferLimiters.downloadPasswordToken,

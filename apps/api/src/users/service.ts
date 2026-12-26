@@ -1,10 +1,10 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import type { AdminUser, MeResponse, User } from '@easysend/shared';
 import { generateRecoveryCodes, hashRecoveryCode } from '../auth/recovery-codes.js';
 import type { UserRow } from '../auth/session.js';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/client.js';
-import { recoveryCodes, users } from '../db/schema/index.js';
+import { passwordResetTokens, recoveryCodes, users } from '../db/schema/index.js';
 
 /** Email as stored and compared: trimmed and lower-case (same normalization as the login). */
 export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
@@ -64,6 +64,34 @@ export function clearTwoFactor(db: Pick<Db, 'update' | 'delete'>, userId: string
   db.update(users)
     .set({ totpSecretEnc: null, totpLastCounter: null, totpEnabled: false })
     .where(eq(users.id, userId))
+    .run();
+}
+
+/** Stores the matched TOTP counter; false when it was used already (replay, also concurrent). */
+export function consumeTotpCounter(
+  db: Pick<Db, 'update'>,
+  userId: string,
+  counter: number,
+): boolean {
+  return (
+    db
+      .update(users)
+      .set({ totpLastCounter: counter })
+      .where(
+        and(
+          eq(users.id, userId),
+          sql`(${users.totpLastCounter} IS NULL OR ${users.totpLastCounter} < ${counter})`,
+        ),
+      )
+      .run().changes === 1
+  );
+}
+
+/** Cancels the reset and welcome links of the user that were sent but not used yet. */
+export function cancelResetTokens(db: Pick<Db, 'update'>, userId: string, now: number): void {
+  db.update(passwordResetTokens)
+    .set({ usedAt: now })
+    .where(and(eq(passwordResetTokens.userId, userId), isNull(passwordResetTokens.usedAt)))
     .run();
 }
 

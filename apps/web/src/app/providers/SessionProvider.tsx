@@ -1,7 +1,7 @@
 import type { User } from '@easysend/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
-import { queryKeys } from '@/app/query';
+import { clearUserData, queryKeys } from '@/app/query';
 import { logout as apiLogout, getSession } from '@/lib/api/auth';
 
 export interface SessionContextValue {
@@ -40,14 +40,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const setSessionUser = useCallback(
     (next: User | null) => {
-      queryClient.setQueryData<User | null>(queryKeys.session, next);
-      if (!next) {
-        // Drop everything user specific; keep the session itself and the public settings.
-        queryClient.removeQueries({
-          predicate: (q) =>
-            q.queryKey[0] !== queryKeys.session[0] && q.queryKey[0] !== queryKeys.publicSettings[0],
-        });
-      }
+      if (next) queryClient.setQueryData<User | null>(queryKeys.session, next);
+      else clearUserData(queryClient);
     },
     [queryClient],
   );

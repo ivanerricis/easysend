@@ -15,7 +15,12 @@ import {
   uploadRequests,
   uploads,
 } from '../db/schema/index.js';
-import { liveObject, MAX_DELETION_ATTEMPTS, sizeOnDriver } from '../storage/deletions.js';
+import {
+  liveObject,
+  MAX_DELETION_ATTEMPTS,
+  runDeletions,
+  sizeOnDriver,
+} from '../storage/deletions.js';
 import { isStorageName } from '../storage/paths.js';
 import { removeFileQuietly, removeTusFiles } from '../storage/remove.js';
 import type { StorageDriver } from '../storage/types.js';
@@ -35,7 +40,7 @@ export interface CleanupReport {
   orphanFiles: number;
   /** Objects in the bucket this instance does not know: only counted, never deleted. */
   unknownRemoteObjects: number;
-  /** Queued storage deletions carried out (storage_deletions). */
+  /** Encrypted files deleted through the queue (storage_deletions), those of `deletedTransfers` included. */
   deletedQueued: number;
   /** Queued storage deletions that failed and stay queued for the next run. */
   retriedDeletions: number;
@@ -124,7 +129,7 @@ function selectDoomedTransfers(
 async function cleanTransfers(ctx: AppContext, now: number): Promise<number> {
   let deleted = 0;
   for (const { id, reason } of selectDoomedTransfers(ctx, now)) {
-    if (await deleteTransfer(ctx, id, { actorId: null, reason })) deleted += 1;
+    if (await deleteTransfer(ctx, id, { actorId: null, reason, queueOnly: true })) deleted += 1;
   }
   return deleted;
 }
@@ -305,26 +310,23 @@ async function tryDelete(
 async function processDeletionQueue(ctx: AppContext, now: number): Promise<DeletionsOutcome> {
   const outcome: DeletionsOutcome = { deleted: 0, retried: 0, postponed: 0 };
   const isDue = lte(storageDeletions.deleteAfter, now);
-  const due = ctx.db.select({ id: storageDeletions.id }).from(storageDeletions).where(isDue).all();
-  for (const { id } of due) {
+
+  /** The row as it is now; undefined when there is nothing left to delete for it. */
+  const stillDue = (id: string) => {
     const byId = eq(storageDeletions.id, id);
     const row = ctx.db.select().from(storageDeletions).where(and(byId, isDue)).get();
-    if (!row) continue;
-    if (liveObject(ctx.db, row.name)?.storage === row.storage) {
-      ctx.db.delete(storageDeletions).where(byId).run();
-      continue;
-    }
-    if (await tryDelete(ctx, row.storage, row.name)) {
-      ctx.db.delete(storageDeletions).where(byId).run();
-      outcome.deleted += 1;
-      continue;
-    }
+    if (!row || liveObject(ctx.db, row.name)?.storage !== row.storage) return row;
+    ctx.db.delete(storageDeletions).where(byId).run();
+    return undefined;
+  };
+
+  const recordFailure = (row: typeof storageDeletions.$inferSelect): void => {
     const attempts = row.attempts + 1;
     const slow = attempts >= MAX_DELETION_ATTEMPTS;
     ctx.db
       .update(storageDeletions)
       .set({ attempts, ...(slow ? { deleteAfter: now + SLOW_RETRY_SECONDS } : {}) })
-      .where(and(byId, isDue))
+      .where(and(eq(storageDeletions.id, row.id), isDue))
       .run();
     if (slow) {
       outcome.postponed += 1;
@@ -335,6 +337,34 @@ async function processDeletionQueue(ctx: AppContext, now: number): Promise<Delet
     } else {
       outcome.retried += 1;
     }
+  };
+
+  // The ones that failed least first: objects that always fail must not keep the others waiting.
+  const due = ctx.db
+    .select({ id: storageDeletions.id, storage: storageDeletions.storage })
+    .from(storageDeletions)
+    .where(isDue)
+    .orderBy(storageDeletions.attempts)
+    .all();
+  const skipped = await runDeletions(due, async ({ id }) => {
+    const row = stillDue(id);
+    if (!row) return true;
+    if (!(await tryDelete(ctx, row.storage, row.name))) {
+      recordFailure(row);
+      return false;
+    }
+    ctx.db.delete(storageDeletions).where(eq(storageDeletions.id, id)).run();
+    outcome.deleted += 1;
+    return true;
+  });
+  // Their storage is down: a failed attempt for them too, or a lost bucket could not be replaced
+  // for weeks (its deletions stop blocking the change after `MAX_DELETION_ATTEMPTS`).
+  for (const { id } of skipped) {
+    const row = stillDue(id);
+    if (row) recordFailure(row);
+  }
+  if (skipped.length > 0) {
+    ctx.logger.warn({ objects: skipped.length }, 'storage not answering: deletions not tried');
   }
   return outcome;
 }

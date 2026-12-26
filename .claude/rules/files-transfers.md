@@ -21,7 +21,7 @@ paths:
 - Cifratura asincrona: il PATCH tus finale risponde 204, l'upload passa a `processing`, un worker (uno alla volta) calcola SHA-256 e cifra. `finalize` = `UPLOAD_INCOMPLETE` finché c'è un upload `in_progress`/`processing`; HEAD su `processing`/`completed` risponde `Upload-Offset = Upload-Length`; al riavvio il worker riprende i `processing` e cancella i `*.part`.
 - Cifratura fallita = upload `aborted`: `finalize` risponde `UPLOAD_FAILED` finché il file non si rimanda (stesso nome, percorso e dimensione: la nuova creazione sostituisce la riga `aborted`). La pulizia non tocca le righe `aborted` di una bozza ancora viva, e un upload scaduto di una bozza viva diventa `aborted` invece di sparire. Il runner segna i file in errore e "Riprova" rimanda solo quelli.
 - Formato v1: AES-256-GCM a segmenti da 64 KiB, record `ciphertext ‖ tag`, nonce = prefisso casuale 7 byte ‖ indice uint32 ‖ flag ultimo (STREAM); chiave dati per file wrapped con la chiave `file` in formato `v1:`.
-- `used_bytes` = somma in chiaro dei file completati. Quota: `used_bytes + upload in volo + Upload-Length ≤ quota`; spazio: su disco locale `libero − riserva ≥ 2 × dimensione`, con S3 `libero(TMP_UPLOAD_DIR) − riserva ≥ 1 × dimensione` (vedi `storage.md`), sottraendo ciò che gli altri upload dello stesso trasferimento devono ancora scrivere (controllo nella transazione di `registerUpload`).
+- `used_bytes` = somma in chiaro dei file completati. Quota: `used_bytes + upload in volo + Upload-Length ≤ quota`; spazio: su disco locale `libero − riserva ≥ 2 × dimensione`, con S3 `libero(TMP_UPLOAD_DIR) − riserva ≥ 1 × dimensione` (vedi `storage.md`), sottraendo ciò che gli altri upload devono ancora scrivere: tutti quelli dello stesso trasferimento, più quelli altrui in cifratura o attivi negli ultimi 15 minuti (`holdsSpace`, controllo nella transazione di `registerUpload`).
 - Upload di un ospite (richiesta di file): lo spazio è riservato sulla quota del proprietario, quindi scade prima: 1 ora se non arriva nulla, poi 6 ore senza attività (`GUEST_UPLOAD_*`), mai oltre `INCOMPLETE_UPLOAD_TTL_HOURS`. Revocare o eliminare la richiesta cancella gli invii in corso.
 - Id degli upload tus validati con lo schema Zod prima di ogni accesso al DB. Non si usa `cleanUpExpiredUploads` di tus (cancellerebbe upload in elaborazione).
 - Migrazioni all'avvio: backup `sqlite.backup()` prima di ogni migrazione su DB non vuoto (ultimi 5).
@@ -39,7 +39,7 @@ paths:
 - Limite stretto: raggiunto il limite si rifiutano anche i Range.
 - Zip in streaming senza compressione (`yazl`, store, ZIP64 automatico) con `Content-Length` calcolato, un file aperto alla volta. Il primo file si apre prima di contare il download: storage irraggiungibile = 503 senza consumarlo. Selezione parziale nella query `selection` (`encodeFileSelection`: un bit per file nell'ordine di `downloads.info`, 834 caratteri per 5000 file); `fileIds` resta per liste corte.
 - `transfers.notified_at` = solo "mittente avvisato del primo download"; se l'invio fallisce torna NULL e il download successivo riprova.
-- Rate limit (`transfers/policy.ts`): creazione e reinvio 30/ora per utente, download 600/10 min per IP, password 10 errori/15 min per link+IP e 50/ora per link.
+- Rate limit (`transfers/policy.ts`): creazione e reinvio 30/ora per utente, download 600/10 min per IP, password 10 errori/15 min per link+IP e 50/ora per link. "Per IP" vuol dire `ctx.limitKeyOf` (rete /64 per IPv6).
 
 ## Pulizia ed eliminazioni
 

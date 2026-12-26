@@ -5,7 +5,7 @@ import { nowSeconds } from '../clock.js';
 import type { AppContext } from '../context.js';
 import { randomToken, sha256Hex } from '../crypto/hash.js';
 import { passwordResetTokens, users } from '../db/schema/index.js';
-import { normalizeEmail } from '../users/service.js';
+import { cancelResetTokens, normalizeEmail } from '../users/service.js';
 import { AppError } from '../http/errors.js';
 import { accountIpKey } from './limiters.js';
 import { ipNetwork } from '../http/client-ip.js';
@@ -64,7 +64,7 @@ export function createPasswordResetService(ctx: AppContext) {
       res: Response,
       input: { token: string; newPassword: string },
     ): Promise<void> {
-      assertNotLimited(res, await limiters.resetConfirmIp.consume(ctx.clientIp(req)));
+      assertNotLimited(res, await limiters.resetConfirmIp.consume(ipNetwork(ctx.clientIp(req))));
 
       const tokenHash = sha256Hex(input.token);
       const invalid = () => new AppError('RESET_TOKEN_INVALID', 'Invalid or expired link');
@@ -94,10 +94,7 @@ export function createPasswordResetService(ctx: AppContext) {
 
         tx.update(users).set({ passwordHash: newHash }).where(eq(users.id, user.id)).run();
         // Burns this token and every other pending one (older reset or welcome links).
-        tx.update(passwordResetTokens)
-          .set({ usedAt: now })
-          .where(and(eq(passwordResetTokens.userId, user.id), isNull(passwordResetTokens.usedAt)))
-          .run();
+        cancelResetTokens(tx, user.id, now);
         ctx.sessions.revokeAllForUser(user.id);
         audit(tx, {
           actorId: user.id,
