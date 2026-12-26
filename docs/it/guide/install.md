@@ -7,7 +7,7 @@ Le immagini sono pubbliche su GHCR: `ghcr.io/ivanerricis/easysend-api`, `-web` e
 ```sh
 sudo mkdir -p /opt/easysend && sudo chown "$USER": /opt/easysend
 cd /opt/easysend
-V=0.6.3   # la release che vuoi
+V=0.6.4   # la release che vuoi
 RAW=https://raw.githubusercontent.com/ivanerricis/easysend/v$V
 mkdir -p scripts/lib
 curl -fsSL -o docker-compose.yml $RAW/docker-compose.yml
@@ -19,7 +19,7 @@ chmod +x scripts/*.sh
 cp .env.example .env
 chmod 600 .env
 ./scripts/deploy.sh          # ultima release
-# oppure: ./scripts/deploy.sh 0.6.3
+# oppure: ./scripts/deploy.sh 0.6.4
 ```
 
 <!-- x-release-please-end -->

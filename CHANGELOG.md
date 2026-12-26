@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.4](https://github.com/ivanerricis/easysend/compare/v0.6.3...v0.6.4) (2026-12-26)
+
+
+### Bug Fixes
+
+* **api:** protect the disk reserve across transfers, keep the old domain while the tunnel changes and queue file deletions ([#113](https://github.com/ivanerricis/easysend/issues/113)) ([58d55b6](https://github.com/ivanerricis/easysend/commit/58d55b64d0c8a93cdf7c4747dd0df99ea230e970))
+* keep link tokens out of the nginx log, count IPv6 networks in every limit and cancel old reset links ([#111](https://github.com/ivanerricis/easysend/issues/111)) ([70791ac](https://github.com/ivanerricis/easysend/commit/70791acfbe4ecbcd0ea4d9fa0e75a7609e72569e))
+* **web:** keep the upload page fast with thousands of files and make the first load lighter ([#116](https://github.com/ivanerricis/easysend/issues/116)) ([dcd9153](https://github.com/ivanerricis/easysend/commit/dcd9153bf9183ba11bab0074791f9feaf04796e5))
+
 ## [0.6.3](https://github.com/ivanerricis/easysend/compare/v0.6.2...v0.6.3) (2026-12-24)
 
 
