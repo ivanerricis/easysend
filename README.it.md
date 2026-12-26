@@ -31,7 +31,7 @@ Su un LXC Debian 12 (o qualsiasi host Linux) con Docker e il plugin Compose. La 
 
 ```sh
 sudo mkdir -p /opt/easysend && sudo chown "$USER": /opt/easysend && cd /opt/easysend
-V=0.6.4; RAW=https://raw.githubusercontent.com/ivanerricis/easysend/v$V; mkdir -p scripts/lib
+V=0.6.5; RAW=https://raw.githubusercontent.com/ivanerricis/easysend/v$V; mkdir -p scripts/lib
 curl -fsSL -o docker-compose.yml $RAW/docker-compose.yml && curl -fsSL -o .env.example $RAW/.env.example
 for f in deploy.sh rollback.sh backup.sh uninstall.sh update-runner.sh update-service.sh lib/common.sh; do curl -fsSL -o scripts/$f $RAW/scripts/$f; done
 chmod +x scripts/*.sh && cp .env.example .env && chmod 600 .env
