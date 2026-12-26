@@ -87,6 +87,7 @@
 | `REQUEST_NOT_FOUND` | 404 | No such upload request, or not visible to the caller (existence is never revealed). |
 | `REQUEST_EXPIRED` | 410 | The upload request is expired. |
 | `REQUEST_REVOKED` | 410 | The upload request was revoked by its owner or an admin. |
+| `REQUEST_SUSPENDED` | 403 | The owner of the upload request is disabled: the link works again once they are enabled. |
 | `REQUEST_FULL` | 410 | The maximum number of submissions of the upload request was reached. |
 | `REQUEST_SIZE_LIMIT` | 413 | The upload would exceed the total size limit of the upload request. |
 | `SETUP_ALREADY_COMPLETED` | 409 | The setup wizard was already completed. |
@@ -2410,7 +2411,8 @@ Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_IN
 - The PATCH carrying the last byte answers 204 immediately: SHA-256 and encryption run afterwards in a background queue and the upload status becomes `processing`. The file appears in the transfer `files` (and leaves `uploads`) once processed; poll `GET /api/transfers/:id`. `finalize` answers `UPLOAD_INCOMPLETE` while any upload is `in_progress` or `processing`.
 - A `HEAD` on an upload that is `processing` or `completed` answers `Upload-Offset` equal to `Upload-Length`, so clients do not restart it. If processing fails the upload becomes `aborted`: `finalize` answers `UPLOAD_FAILED` until the file (same name, path and size) is uploaded again.
 - Interrupted uploads resume with `HEAD` (reads `Upload-Offset`) followed by `PATCH` from that offset. Incomplete uploads expire after 24 hours (`Upload-Expires` header, `expiration` extension) and are cleaned up by the periodic job.
-- Only the owner of the draft transfer can create or continue an upload; uploads of other users answer 404.
+- Only the owner of the draft transfer can create or continue an upload; uploads of other users answer 404. The upload of a received draft answers 404 to its owner too: only the `X-Submission-Token` of the guest drives it.
+- Methods accepted: `POST`, `HEAD`, `PATCH`, `DELETE` and `OPTIONS`. An upload cannot be read back: `GET` answers 404.
 - A transfer accepts at most `limits.maxFilesPerTransfer` files (see `GET /api/config`): creating more answers 400 `VALIDATION_ERROR` with `details.limit`.
 - Hook errors are returned in the standard error shape (`{ error: { code, message, requestId, details? } }`), not as plain text.
 - Space check at creation: the free space minus the reserve must be at least twice the file size (encryption needs temporary room), plus what the other unfinished uploads of the same transfer still have to write, otherwise 507 `INSUFFICIENT_DISK_SPACE`; the user quota is checked against `Upload-Length`, otherwise 413 `QUOTA_EXCEEDED`.
@@ -3036,6 +3038,7 @@ Public information of an upload request
 - `404` `REQUEST_NOT_FOUND`: No such upload request, or not visible to the caller (existence is never revealed).
 - `410` `REQUEST_EXPIRED`: The upload request is expired.
 - `410` `REQUEST_REVOKED`: The upload request was revoked by its owner or an admin.
+- `403` `REQUEST_SUSPENDED`: The owner of the upload request is disabled: the link works again once they are enabled.
 - `410` `REQUEST_FULL`: The maximum number of submissions of the upload request was reached.
 
 Also possible: `400` `VALIDATION_ERROR`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
@@ -3078,6 +3081,7 @@ Response headers:
 - `404` `REQUEST_NOT_FOUND`: No such upload request, or not visible to the caller (existence is never revealed).
 - `410` `REQUEST_EXPIRED`: The upload request is expired.
 - `410` `REQUEST_REVOKED`: The upload request was revoked by its owner or an admin.
+- `403` `REQUEST_SUSPENDED`: The owner of the upload request is disabled: the link works again once they are enabled.
 - `410` `REQUEST_FULL`: The maximum number of submissions of the upload request was reached.
 
 Also possible: `400` `VALIDATION_ERROR`, `403` `CSRF_INVALID`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
@@ -3125,6 +3129,7 @@ Start a submission (creates a draft transfer for the owner)
 - `404` `REQUEST_NOT_FOUND`: No such upload request, or not visible to the caller (existence is never revealed).
 - `410` `REQUEST_EXPIRED`: The upload request is expired.
 - `410` `REQUEST_REVOKED`: The upload request was revoked by its owner or an admin.
+- `403` `REQUEST_SUSPENDED`: The owner of the upload request is disabled: the link works again once they are enabled.
 - `410` `REQUEST_FULL`: The maximum number of submissions of the upload request was reached.
 
 Also possible: `403` `CSRF_INVALID`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
@@ -3179,6 +3184,7 @@ State of a submission (polled while files are processed)
 - `404` `REQUEST_NOT_FOUND`: No such upload request, or not visible to the caller (existence is never revealed).
 - `410` `REQUEST_EXPIRED`: The upload request is expired.
 - `410` `REQUEST_REVOKED`: The upload request was revoked by its owner or an admin.
+- `403` `REQUEST_SUSPENDED`: The owner of the upload request is disabled: the link works again once they are enabled.
 
 Also possible: `400` `VALIDATION_ERROR`, `500` `INTERNAL_ERROR`.
 
@@ -3223,6 +3229,7 @@ Complete the submission and notify the owner
 - `404` `REQUEST_NOT_FOUND`: No such upload request, or not visible to the caller (existence is never revealed).
 - `410` `REQUEST_EXPIRED`: The upload request is expired.
 - `410` `REQUEST_REVOKED`: The upload request was revoked by its owner or an admin.
+- `403` `REQUEST_SUSPENDED`: The owner of the upload request is disabled: the link works again once they are enabled.
 - `410` `REQUEST_FULL`: The maximum number of submissions of the upload request was reached.
 
 Also possible: `400` `VALIDATION_ERROR`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.

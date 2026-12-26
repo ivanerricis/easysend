@@ -20,7 +20,7 @@ import {
   isRequestUnlocked,
   loadRequestByToken,
   loadSubmission,
-  requestClosedError,
+  requestBlockedError,
   requestUnavailableError,
   setRequestUnlockCookie,
   signSubmissionToken,
@@ -61,7 +61,7 @@ export function submissionsRouter(ctx: AppContext): Router {
     }
     const request = loadRequestByToken(ctx, token);
     const nowSec = nowSeconds(ctx.clock);
-    const error = requestUnavailableError(request, nowSec);
+    const error = requestUnavailableError(db, request, nowSec);
     if (error) throw error;
     return { request, nowSec };
   }
@@ -166,8 +166,8 @@ export function submissionsRouter(ctx: AppContext): Router {
     const { token, id } = validParams<SubmissionParams>(req);
     const request = loadRequestByToken(ctx, token);
     const row = loadSubmission(ctx, req, request, id);
-    const closed = requestClosedError(request, nowSeconds(ctx.clock));
-    if (closed) throw closed;
+    const blocked = requestBlockedError(db, request, nowSeconds(ctx.clock));
+    if (blocked) throw blocked;
     const detail = toTransferDetail(ctx, row, nowSeconds(ctx.clock));
     sendJson(res, 'submissions.get', 200, {
       transferId: row.id,
@@ -185,8 +185,8 @@ export function submissionsRouter(ctx: AppContext): Router {
       const request = loadRequestByToken(ctx, token);
       const row = loadSubmission(ctx, req, request, id);
       const now = nowSeconds(ctx.clock);
-      const closed = requestClosedError(request, now);
-      if (closed) throw closed;
+      const blocked = requestBlockedError(db, request, now);
+      if (blocked) throw blocked;
       if (row.status !== 'uploading') {
         throw new AppError('TRANSFER_NOT_UPLOADABLE', 'The submission is already complete');
       }
@@ -248,7 +248,7 @@ export function submissionsRouter(ctx: AppContext): Router {
           .where(eq(uploadRequests.id, request.id))
           .get();
         throw (
-          (current && requestUnavailableError(current, now)) ??
+          (current && requestUnavailableError(db, current, now)) ??
           new AppError('REQUEST_NOT_FOUND', 'Upload request not found')
         );
       }

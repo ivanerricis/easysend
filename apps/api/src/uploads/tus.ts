@@ -31,7 +31,7 @@ import { AppError } from '../http/errors.js';
 import { assertNotLimited } from '../http/rate-limit.js';
 import { getRequestId } from '../http/request-id.js';
 import {
-  requestClosedError,
+  requestBlockedError,
   SUBMISSION_TOKEN_HEADER,
   verifySubmissionToken,
 } from '../requests/service.js';
@@ -45,6 +45,8 @@ import { uploadFits, uploadRoom, type UploadRoom } from '../storage/disk.js';
 import { maxFilesPerTransfer } from './limits.js';
 import { sanitizeRelativeDir } from '../storage/filenames.js';
 import { tusFilePaths } from '../storage/paths.js';
+
+const TUS_METHODS = new Set(['POST', 'HEAD', 'PATCH', 'DELETE', 'OPTIONS']);
 
 type TusRequest = Parameters<NonNullable<ServerOptions['onIncomingRequest']>>[0];
 type ResponseMapping = { status_code: number; body: string };
@@ -228,9 +230,21 @@ export function uploadsRouter(ctx: AppContext): Router {
       .where(eq(uploadRequests.id, requestId))
       .get();
     if (!request) throw new AppError('REQUEST_NOT_FOUND', 'Upload request not found');
-    const closed = requestClosedError(request, nowSeconds(ctx.clock));
-    if (closed) throw closed;
+    const blocked = requestBlockedError(reader, request, nowSeconds(ctx.clock));
+    if (blocked) throw blocked;
     return request;
+  }
+
+  /** Whether the scope may see this upload: a received one belongs to the guest who sends it. */
+  function canAccess(scope: UploaderScope, row: typeof uploads.$inferSelect): boolean {
+    if (row.ownerId !== scope.userId) return false;
+    if (scope.requestId !== null || row.transferId === null) return true;
+    const transfer = db
+      .select({ source: transfers.source })
+      .from(transfers)
+      .where(eq(transfers.id, row.transferId))
+      .get();
+    return transfer?.source !== 'received';
   }
 
   /** Draft owned by the scope's user (admins do not upload into other people's drafts). */
@@ -472,7 +486,7 @@ export function uploadsRouter(ctx: AppContext): Router {
       const row = db.select().from(uploads).where(eq(uploads.id, uploadId)).get();
       if (!row || row.status === 'aborted') throw new AppError('NOT_FOUND', 'Upload not found');
       const scope = scopeFor(node, row.transferId);
-      if (row.ownerId !== scope.userId) throw new AppError('NOT_FOUND', 'Upload not found');
+      if (!canAccess(scope, row)) throw new AppError('NOT_FOUND', 'Upload not found');
       // A revoked or expired request refuses the next chunk (but still lets a submission cancel).
       if (scope.requestId !== null && req.method !== 'DELETE') openRequestOf(db, scope.requestId);
       if (req.method === 'PATCH' || req.method === 'DELETE') {
@@ -588,7 +602,7 @@ export function uploadsRouter(ctx: AppContext): Router {
     if (!row || (row.status !== 'processing' && row.status !== 'completed')) return next();
     try {
       const scope = scopeFor(req, row.transferId);
-      if (row.ownerId !== scope.userId) return next();
+      if (!canAccess(scope, row)) return next();
       if (scope.requestId !== null) openRequestOf(db, scope.requestId);
     } catch {
       // The tus hooks raise the proper error for this request.
@@ -610,10 +624,15 @@ export function uploadsRouter(ctx: AppContext): Router {
     tus.handle(req, res).catch(next);
   };
 
+  /** tus would also serve `GET`, which reads back a file that is not encrypted yet. */
+  const onlyTusMethods: RequestHandler = (req, _res, next) =>
+    next(TUS_METHODS.has(req.method) ? undefined : 'route');
+
   const router = Router();
   // Absolute paths: `handle()` reads the raw URL, so the router is mounted at the root.
   router.all(
     [TUS_BASE_PATH, `${TUS_BASE_PATH}/*splat`],
+    onlyTusMethods,
     cookieParser,
     ctx.csrf.rejectCrossSite,
     ctx.sessions.loadSession,

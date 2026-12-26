@@ -352,6 +352,55 @@ describe('upload requests: public API', () => {
     ).toBe('REQUEST_EXPIRED');
   });
 
+  it('is suspended while the owner is disabled and works again afterwards', async () => {
+    const { t, client, owner } = await setup();
+    const req = await createRequest(client);
+    const s = await startSubmission(t, req.token);
+    const data = randomBytes(20);
+    const location = String((await tusCreate(s, data.length)).headers.location);
+    const setDisabled = (disabled: boolean) =>
+      t.db.db.update(users).set({ disabled }).where(eq(users.id, owner.id)).run();
+
+    setDisabled(true);
+    for (const res of [
+      await s.anon.get(`/api/r/${req.token}`),
+      await s.anon.post(`/api/r/${req.token}/submissions`, { body: {} }),
+      await s.anon.get(submissionPath(req.token, s), withToken(s)),
+      await tusCreate(s, 10),
+      await tusPatch(s, location, data),
+      await s.anon.post(submissionPath(req.token, s, '/finalize'), withToken(s)),
+    ]) {
+      expect(res.status).toBe(403);
+      expect(errorCode(res)).toBe('REQUEST_SUSPENDED');
+    }
+
+    setDisabled(false);
+    expect((await tusPatch(s, location, data)).status).toBe(204);
+    await settle(t);
+    const done = await s.anon.post(submissionPath(req.token, s, '/finalize'), withToken(s));
+    expect(done.status).toBe(200);
+  });
+
+  it("does not let the owner's session touch the upload of a guest", async () => {
+    const { t, client } = await setup();
+    const req = await createRequest(client);
+    const s = await startSubmission(t, req.token);
+    const location = String((await tusCreate(s, 10)).headers.location);
+    const headers = { 'Tus-Resumable': '1.0.0' };
+    const patch = await client.patch(location, {
+      headers: {
+        ...headers,
+        'Content-Type': 'application/offset+octet-stream',
+        'Upload-Offset': '0',
+      },
+      body: Buffer.alloc(10),
+    });
+    expect(patch.status).toBe(404);
+    expect((await client.delete(location, { headers })).status).toBe(404);
+    // The guest goes on as if nothing had happened.
+    expect((await tusPatch(s, location, Buffer.alloc(10))).status).toBe(204);
+  });
+
   it('stops at max_submissions with REQUEST_FULL', async () => {
     const { t, client } = await setup();
     const req = await createRequest(client, { maxSubmissions: 1 });

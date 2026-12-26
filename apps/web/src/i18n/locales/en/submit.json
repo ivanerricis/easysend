@@ -57,6 +57,10 @@
       "title": "Link closed",
       "description": "The owner has closed this upload link. Ask them for a new one if you still need to send files."
     },
+    "suspended": {
+      "title": "Link not available",
+      "description": "This link is not accepting files at the moment. Try again later or contact the person who sent it to you."
+    },
     "full": {
       "title": "No more uploads accepted",
       "description": "This link has reached its maximum number of uploads. Ask the owner for a new link."

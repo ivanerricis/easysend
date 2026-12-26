@@ -274,6 +274,19 @@ describe('tus metadata and ownership', () => {
     expect((await tusHead(t, owner, location)).headers['upload-offset']).toBe('0');
   });
 
+  it('never gives an upload back with GET, not even to its owner', async () => {
+    const t = await createUploadApp();
+    const { client } = await userWithClient(t);
+    const draft = await createDraft(client);
+    const created = await tusCreate(t, client, { transferId: draft.id, size: 100 });
+    const location = String(created.headers.location);
+    await tusPatch(t, client, location, 0, randomBytes(100));
+
+    const res = await client.get(location, { headers: { 'Tus-Resumable': '1.0.0' } });
+    expect(res.status).toBe(404);
+    expect(errorCode(res)).toBe('NOT_FOUND');
+  });
+
   it('answers 404 to upload ids that fail the contract schema, before any DB lookup', async () => {
     const t = await createUploadApp();
     const { client } = await userWithClient(t);
