@@ -90,11 +90,12 @@ const mtimeSeconds = async (file: string): Promise<number | undefined> => {
  * Transfers to delete: expired `active` ones, `revoked` ones, and drafts
  * (`uploading`) idle for longer than the TTL. Draft activity is the latest of the transfer's
  * creation and its uploads' `last_activity_at`; a draft with an upload still `processing` is
- * never touched (the worker is encrypting its file).
+ * never touched (the worker is encrypting its file). With `id`, only that transfer is checked.
  */
 function selectDoomedTransfers(
   ctx: AppContext,
   now: number,
+  id?: string,
 ): { id: string; reason: 'expired' | 'revoked' | 'draft_abandoned' }[] {
   const { db } = ctx;
   const draftCutoff = now - ctx.config.incompleteUploadTtlHours * 3600;
@@ -103,9 +104,12 @@ function selectDoomedTransfers(
     .select({ id: transfers.id, status: transfers.status, expiresAt: transfers.expiresAt })
     .from(transfers)
     .where(
-      or(
-        and(eq(transfers.status, 'active'), lte(transfers.expiresAt, now)),
-        eq(transfers.status, 'revoked'),
+      and(
+        id === undefined ? undefined : eq(transfers.id, id),
+        or(
+          and(eq(transfers.status, 'active'), lte(transfers.expiresAt, now)),
+          eq(transfers.status, 'revoked'),
+        ),
       ),
     )
     .all()
@@ -118,6 +122,7 @@ function selectDoomedTransfers(
     .all<{ id: string }>(
       sql`SELECT t.id AS id FROM transfers t
           WHERE t.status = 'uploading'
+            AND (${id ?? null} IS NULL OR t.id = ${id ?? null})
             AND max(t.created_at, COALESCE((SELECT max(u.last_activity_at) FROM uploads u WHERE u.transfer_id = t.id), 0)) <= ${draftCutoff}
             AND NOT EXISTS (SELECT 1 FROM uploads u WHERE u.transfer_id = t.id AND u.status = 'processing')`,
     )
@@ -129,7 +134,10 @@ function selectDoomedTransfers(
 async function cleanTransfers(ctx: AppContext, now: number): Promise<number> {
   let deleted = 0;
   for (const { id, reason } of selectDoomedTransfers(ctx, now)) {
-    if (await deleteTransfer(ctx, id, { actorId: null, reason, queueOnly: true })) deleted += 1;
+    // The list was read before the previous deletions: a draft may have been completed since.
+    const stillDoomed = () => selectDoomedTransfers(ctx, now, id).length > 0;
+    const context = { actorId: null, reason, queueOnly: true, stillDoomed };
+    if (await deleteTransfer(ctx, id, context)) deleted += 1;
   }
   return deleted;
 }
@@ -144,31 +152,40 @@ async function cleanTransfers(ctx: AppContext, now: number): Promise<number> {
 async function cleanUploads(ctx: AppContext, now: number): Promise<number> {
   const { db } = ctx;
   const abortedCutoff = now - ctx.config.incompleteUploadTtlHours * 3600;
-  const rows = db
-    .select({ id: uploads.id, draft: transfers.status })
-    .from(uploads)
-    .leftJoin(transfers, eq(transfers.id, uploads.transferId))
-    .where(
-      or(
-        and(eq(uploads.status, 'in_progress'), lte(uploads.expiresAt, now)),
-        and(
-          eq(uploads.status, 'aborted'),
-          lte(uploads.lastActivityAt, abortedCutoff),
-          sql`NOT EXISTS (SELECT 1 FROM transfers t WHERE t.id = ${uploads.transferId} AND t.status = 'uploading')`,
-        ),
-      ),
-    )
-    .all();
-  for (const { id, draft } of rows) {
+  const doomed = or(
+    and(eq(uploads.status, 'in_progress'), lte(uploads.expiresAt, now)),
+    and(
+      eq(uploads.status, 'aborted'),
+      lte(uploads.lastActivityAt, abortedCutoff),
+      sql`NOT EXISTS (SELECT 1 FROM transfers t WHERE t.id = ${uploads.transferId} AND t.status = 'uploading')`,
+    ),
+  );
+  const rows = db.select({ id: uploads.id }).from(uploads).where(doomed).all();
+  let removed = 0;
+  for (const { id } of rows) {
+    // Checked again, and the row changed, before touching the files: the last bytes may have
+    // arrived since the list was read, and the worker needs them.
+    const taken = db.transaction((tx) => {
+      const row = tx
+        .select({ draft: transfers.status })
+        .from(uploads)
+        .leftJoin(transfers, eq(transfers.id, uploads.transferId))
+        .where(and(eq(uploads.id, id), doomed))
+        .get();
+      if (!row) return false;
+      // `last_activity_at` is left alone: it decides how long the draft lives.
+      if (row.draft === 'uploading') {
+        tx.update(uploads).set({ status: 'aborted' }).where(eq(uploads.id, id)).run();
+      } else {
+        tx.delete(uploads).where(eq(uploads.id, id)).run();
+      }
+      return true;
+    });
+    if (!taken) continue;
     await removeTusFiles(ctx.config, id, ctx.logger);
-    // `last_activity_at` is left alone: it decides how long the draft lives.
-    if (draft === 'uploading') {
-      db.update(uploads).set({ status: 'aborted' }).where(eq(uploads.id, id)).run();
-    } else {
-      db.delete(uploads).where(eq(uploads.id, id)).run();
-    }
+    removed += 1;
   }
-  return rows.length;
+  return removed;
 }
 
 /**

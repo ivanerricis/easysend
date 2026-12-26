@@ -101,6 +101,34 @@ describe('cleanup: transfers', () => {
   });
 });
 
+describe('cleanup: rows that change while it runs', () => {
+  // The triggers change the other row between the list and its turn, as a request would.
+  it('leaves a draft completed after the list was read', async () => {
+    const { t, owner } = await setup({ INCOMPLETE_UPLOAD_TTL_HOURS: '24' });
+    const draft = { ownerId: owner.id, status: 'uploading', createdAgo: 30 * HOUR } as const;
+    const ids = [insertTransfer(t, draft), insertTransfer(t, draft)];
+    t.db.sqlite.exec(`CREATE TEMP TRIGGER completed AFTER DELETE ON transfers BEGIN
+      UPDATE transfers SET status = 'active' WHERE status = 'uploading'; END`);
+    expect((await runCleanup(t.ctx)).deletedTransfers).toBe(1);
+    const left = ids.map((id) => transferRow(t, id)).filter((row) => row !== undefined);
+    expect(left.map((row) => row.status)).toEqual(['active']);
+  });
+
+  it('leaves an expired upload whose last bytes arrived after the list was read', async () => {
+    const { t, owner } = await setup();
+    const expired = { ownerId: owner.id, status: 'in_progress', expiresIn: HOUR } as const;
+    const both = [insertUpload(t, expired), insertUpload(t, expired)];
+    t.clock.advance(2 * HOUR);
+    t.db.sqlite.exec(`CREATE TEMP TRIGGER received AFTER DELETE ON uploads BEGIN
+      UPDATE uploads SET status = 'processing' WHERE status = 'in_progress'; END`);
+    expect((await runCleanup(t.ctx)).abortedUploads).toBe(1);
+    const left = t.db.db.select().from(uploads).all();
+    expect(left.map((row) => row.status)).toEqual(['processing']);
+    const kept = both.find((upload) => upload.id === left[0]!.id)!;
+    expect(exists(kept.data) && exists(kept.info)).toBe(true);
+  });
+});
+
 describe('cleanup: uploads and orphan files', () => {
   it('removes expired in_progress uploads (row and tus files) but never processing ones', async () => {
     const { t, owner } = await setup();
