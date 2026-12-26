@@ -1,7 +1,14 @@
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { generateTotpCode } from '../src/auth/totp.js';
-import { auditLog, recoveryCodes, sessions, users } from '../src/db/schema/index.js';
+import { sha256Hex } from '../src/crypto/hash.js';
+import {
+  auditLog,
+  passwordResetTokens,
+  recoveryCodes,
+  sessions,
+  users,
+} from '../src/db/schema/index.js';
 import { bodyAs, errorCode, createTestApp, type TestApp, type TestUser } from './helpers.js';
 import { loginAs } from './session-helpers.js';
 
@@ -39,6 +46,32 @@ describe('POST /api/me/password', () => {
     expect((await other.get('/api/me')).status).toBe(401);
     expect((await client.get('/api/me')).status).toBe(200);
     expect(actions(t)).toContain('auth.password_changed');
+  });
+
+  it('cancels the reset links sent before', async () => {
+    const t = await createTestApp();
+    const user = await t.createUser();
+    const other = await t.createUser();
+    const now = Math.floor(t.clock() / 1000);
+    for (const [userId, token] of [
+      [user.id, 'link-of-the-user'],
+      [other.id, 'link-of-another-user'],
+    ] as const) {
+      t.db.db
+        .insert(passwordResetTokens)
+        .values({ userId, tokenHash: sha256Hex(token), expiresAt: now + 1800, createdAt: now })
+        .run();
+    }
+    const changed = await loginAs(t, user).post('/api/me/password', {
+      body: { currentPassword: user.password, newPassword: 'a-brand-new-password' },
+    });
+    expect(changed.status).toBe(204);
+    const pending = t.db.db
+      .select()
+      .from(passwordResetTokens)
+      .where(isNull(passwordResetTokens.usedAt))
+      .all();
+    expect(pending.map((token) => token.userId)).toEqual([other.id]);
   });
 
   it('refuses a wrong current password and locks after 5 failures with Retry-After', async () => {
@@ -193,6 +226,17 @@ describe('POST /api/me/2fa/disable', () => {
     });
     expect(errorCode(wrongCode)).toBe('INVALID_TOTP_CODE');
     expect(row(t, user.id).totpEnabled).toBe(true);
+  });
+
+  it('accepts a code once when two requests arrive together', async () => {
+    const t = await createTestApp();
+    const user = await t.createUser({ totp: true });
+    const client = loginAs(t, user);
+    const body = { password: user.password, code: code(t, user) };
+    const results = await Promise.all(
+      [1, 2].map(() => client.post('/api/me/2fa/recovery-codes', { body })),
+    );
+    expect(results.filter((res) => res.status === 200)).toHaveLength(1);
   });
 
   it('does not accept the same code twice (replay) and locks after repeated failures', async () => {

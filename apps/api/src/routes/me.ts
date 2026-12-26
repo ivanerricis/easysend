@@ -3,6 +3,7 @@ import { Router, type Request, type Response } from 'express';
 import { staticConfig, type ReauthRequest, type UpdateMeRequest } from '@easysend/shared';
 import { generateTotpEnrollment, verifyTotp } from '../auth/totp.js';
 import { auditRequest } from '../audit.js';
+import { nowSeconds } from '../clock.js';
 import type { AppContext } from '../context.js';
 import { decryptSecret, encryptSecret } from '../crypto/aead.js';
 import { users } from '../db/schema/index.js';
@@ -12,7 +13,13 @@ import { assertNotLimited, limitedError, type Limiter } from '../http/rate-limit
 import { sendJson, validBody } from '../http/validate.js';
 import { chunkSizeBytes } from '../uploads/chunk-size.js';
 import { maxFilesPerTransfer } from '../uploads/limits.js';
-import { clearTwoFactor, replaceRecoveryCodes, toMe } from '../users/service.js';
+import {
+  cancelResetTokens,
+  clearTwoFactor,
+  consumeTotpCounter,
+  replaceRecoveryCodes,
+  toMe,
+} from '../users/service.js';
 
 export function meRouter(ctx: AppContext): Router {
   const router = Router();
@@ -74,7 +81,8 @@ export function meRouter(ctx: AppContext): Router {
             nowMs: ctx.clock(),
             lastCounter: user.totpLastCounter,
           });
-    if (!verified) {
+    // Only one of two parallel requests with the same code can store its counter.
+    if (!verified || !consumeTotpCounter(db, user.id, verified.counter)) {
       throw await reauthFailure(
         res,
         limiters.reauthCode,
@@ -82,7 +90,6 @@ export function meRouter(ctx: AppContext): Router {
         new AppError('INVALID_TOTP_CODE'),
       );
     }
-    db.update(users).set({ totpLastCounter: verified.counter }).where(eq(users.id, user.id)).run();
     await limiters.reauthCode.reset(user.id);
   }
 
@@ -106,7 +113,11 @@ export function meRouter(ctx: AppContext): Router {
     await checkCurrentPassword(res, user, body.currentPassword);
 
     const passwordHash = await ctx.passwordHasher.hash(body.newPassword);
-    db.update(users).set({ passwordHash }).where(eq(users.id, user.id)).run();
+    db.transaction((tx) => {
+      tx.update(users).set({ passwordHash }).where(eq(users.id, user.id)).run();
+      // A reset link sent before must not undo the change.
+      cancelResetTokens(tx, user.id, nowSeconds(ctx.clock));
+    });
     // Every other device is logged out; the current one gets a fresh session id.
     ctx.sessions.revokeAllForUser(user.id, req.auth!.session.id);
     ctx.sessions.start(req, res, { userId: user.id, mfaVerified: true });

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { transfers, users } from '../src/db/schema/index.js';
+import { ipNetwork } from '../src/http/client-ip.js';
 import { TRANSFER_POLICY } from '../src/transfers/policy.js';
 import { bodyAs, createTestApp, errorCode, makeTempDir, type TestClient } from './helpers.js';
 import { createTransferFixture } from './transfer-fixtures.js';
@@ -176,6 +177,22 @@ describe('POST /api/downloads/:token/unlock', () => {
     expect([last.status, errorCode(last)]).toEqual([429, 'RATE_LIMITED']);
     expect(last.headers['retry-after']).toBeDefined();
     expect((await unlock(c, fx.token, 'secret-pass')).status).toBe(429);
+  });
+
+  it('counts a whole IPv6 network as one address', async () => {
+    const t = await setup();
+    const fx = await createTransferFixture(t, { files: small, password: 'secret-pass' });
+    const c = t.client();
+    let ip = '';
+    t.ctx.limitKeyOf = () => ipNetwork(ip);
+    for (let i = 1; i <= TRANSFER_POLICY.limits.downloadPasswordIp.points; i += 1) {
+      ip = `2001:db8:0:7::${i.toString(16)}`;
+      await unlock(c, fx.token, 'nope');
+    }
+    ip = '2001:db8:0:7::ffff';
+    expect((await unlock(c, fx.token, 'secret-pass')).status).toBe(429);
+    ip = '2001:db8:0:8::1';
+    expect((await unlock(c, fx.token, 'secret-pass')).status).toBe(204);
   });
 
   it('checks no more passwords than allowed when they arrive together', async () => {
