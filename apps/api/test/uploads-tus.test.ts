@@ -429,9 +429,12 @@ describe('tus limits', () => {
     expect(errorCode(over)).toBe('INSUFFICIENT_DISK_SPACE');
     expect((await tusCreate(t, client, { transferId: draft.id, size: MB })).status).toBe(201);
 
-    // Another transfer is not blocked by an unfinished one.
+    // They hold the space against another transfer too, until they stop: abandoned drafts do not.
     const other = await createDraft(client);
-    expect((await tusCreate(t, client, { transferId: other.id, size: 2 * MB })).status).toBe(201);
+    const another = () => tusCreate(t, client, { transferId: other.id, size: 2 * MB });
+    expect(errorCode(await another())).toBe('INSUFFICIENT_DISK_SPACE');
+    t.clock.advance(15 * 60);
+    expect((await another()).status).toBe(201);
   });
 
   it('limits the number of files per transfer with the general setting', async () => {
