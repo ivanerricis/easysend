@@ -147,6 +147,24 @@ describe('POST /api/admin/users', () => {
     );
   });
 
+  it('answers EMAIL_ALREADY_EXISTS to the slower of two simultaneous creations', async () => {
+    const { client } = await adminSetup();
+    const create = () =>
+      client.post('/api/admin/users', {
+        body: { email: 'twin@example.com', password: 'long-enough-password' },
+      });
+    const results = await Promise.all([create(), create()]);
+    expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+    expect(errorCode(results.find((res) => res.status === 409)!)).toBe('EMAIL_ALREADY_EXISTS');
+  });
+
+  it('answers 400 to a badly encoded id', async () => {
+    const { client } = await adminSetup();
+    const res = await client.get('/api/admin/users/%ZZ');
+    expect(res.status).toBe(400);
+    expect(errorCode(res)).toBe('VALIDATION_ERROR');
+  });
+
   it('rejects a duplicate email (case-insensitive) with EMAIL_ALREADY_EXISTS', async () => {
     const { client } = await adminSetup();
     const res = await client.post('/api/admin/users', {

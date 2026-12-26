@@ -29,6 +29,13 @@ function httpErrorCode(error: unknown): ErrorCode | undefined {
   if (type === 'entity.too.large') return 'PAYLOAD_TOO_LARGE';
   if (type === 'entity.parse.failed' || type === 'encoding.unsupported') return 'VALIDATION_ERROR';
   if (type === 'charset.unsupported' || status === 415) return 'UNSUPPORTED_MEDIA_TYPE';
+  // Express reports a badly encoded URL (`%ZZ`) as a URIError.
+  if (error instanceof URIError) return 'VALIDATION_ERROR';
+  // `expose` marks the client errors of http-errors: an upstream answer with a status has none.
+  const { expose } = error as { expose?: unknown };
+  if (expose === true && typeof status === 'number' && status >= 400 && status < 500) {
+    return 'VALIDATION_ERROR';
+  }
   return undefined;
 }
 
@@ -62,7 +69,7 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
 
     const code = httpErrorCode(error);
     if (code) {
-      send(res, requestId, code, code === 'VALIDATION_ERROR' ? 'Malformed request body' : code);
+      send(res, requestId, code, code === 'VALIDATION_ERROR' ? 'Malformed request' : code);
       return;
     }
 

@@ -19,6 +19,8 @@ services:
     <<: *common
     image: ${IMAGE_PREFIX:-ghcr.io/ivanerricis/easysend}-api:${APP_VERSION:?set APP_VERSION in .env}
     init: true
+    # The api takes up to 10 s to close the connections, stop a storage migration and close the DB.
+    stop_grace_period: 20s
     read_only: true
     tmpfs:
       - /tmp

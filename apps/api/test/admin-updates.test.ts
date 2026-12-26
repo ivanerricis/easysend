@@ -354,6 +354,24 @@ describe('update service cache periods', () => {
     expect(github.requests).toHaveLength(2);
   });
 
+  it('keeps the last known releases when a later check fails', async () => {
+    const { github, clock, status } = build();
+    await status();
+    github.mode = 'network';
+    clock.advance(25 * 3600);
+    expect(await status()).toMatchObject({
+      status: 'unavailable',
+      updateAvailable: true,
+      latestVersion: '0.2.0',
+      availableVersions: [{ version: '0.2.0' }],
+    });
+    // Asked again after the failure period, not after 24 hours.
+    github.mode = 'ok';
+    clock.advance(61 * 60);
+    expect((await status()).status).toBe('ok');
+    expect(github.requests).toHaveLength(3);
+  });
+
   it('retries a failure at once with refresh', async () => {
     const { github, status } = build();
     github.mode = 'timeout';
