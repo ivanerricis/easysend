@@ -1,4 +1,4 @@
-import { USER_ROLES, type AdminUser, type UserRole } from '@easysend/shared';
+import { USER_ROLES, type AdminUser, type UserRole, SEARCH_MAX_LENGTH } from '@easysend/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, ShieldCheck, ShieldOff, Trash2, UserPlus, KeyRound } from 'lucide-react';
 import { useState } from 'react';
@@ -28,7 +28,7 @@ import {
 } from './components/DataTable';
 import { SelectInput } from '@/components/common/SelectInput';
 import { UsageMeter } from './components/UsageMeter';
-import { useUrlSearch, useUrlState } from '@/hooks/use-url-state';
+import { readSearch, useLastPageFallback, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 import { CreateUserDialog, DeleteUserDialog, EditUserDialog } from './users/UserDialogs';
 
 const PAGE_SIZE = 20;
@@ -43,7 +43,7 @@ export default function UsersPage() {
   const queryClient = useQueryClient();
   const { params, update, page } = useUrlState();
 
-  const q = params.get('q') ?? '';
+  const q = readSearch(params);
   const role = parseRole(params.get('role'));
 
   const [search, setSearch] = useUrlSearch(q, update);
@@ -74,6 +74,7 @@ export default function UsersPage() {
     onError: (error) => notifyError(errorMessage(t, error)),
   });
 
+  const changingPage = useLastPageFallback(users, page, update);
   const filtered = q !== '' || role !== undefined;
 
   return (
@@ -100,6 +101,7 @@ export default function UsersPage() {
             autoComplete="off"
             placeholder={t('admin.users.filters.searchPlaceholder')}
             value={search}
+            maxLength={SEARCH_MAX_LENGTH}
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
@@ -119,7 +121,7 @@ export default function UsersPage() {
         </div>
       </div>
 
-      {users.isPending ? (
+      {users.isPending || changingPage ? (
         <LoadingState variant="skeleton" lines={5} />
       ) : users.isError ? (
         <ErrorState error={users.error} onRetry={() => void users.refetch()} />

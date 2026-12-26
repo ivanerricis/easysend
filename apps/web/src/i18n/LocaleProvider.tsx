@@ -12,6 +12,7 @@ import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { useSession } from '@/app/providers/SessionProvider';
 import { updateMe } from '@/lib/api/me';
 import { readStorage, writeStorage } from '@/lib/storage';
+import { hasErrorCode } from '@/lib/errors';
 import { notifyError } from '@/lib/toast';
 import i18next, {
   LOCALE_STORAGE_KEY,
@@ -65,7 +66,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       setSessionUser({ ...user, locale: next });
       updateMe({ locale: next })
         .then((result) => setSessionUser(result.user))
-        .catch(() => {
+        .catch((error: unknown) => {
+          // The session is over: putting the user back would undo the redirect to the login.
+          if (hasErrorCode(error, 'UNAUTHENTICATED')) return;
           setSessionUser(previous);
           notifyError(i18next.t('common.languageSaveFailed'));
         });

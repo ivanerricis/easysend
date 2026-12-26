@@ -99,6 +99,11 @@
     "total_one": "{{count}} elemento",
     "total_other": "{{count}} elementi"
   },
+  "crash": {
+    "title": "Qualcosa è andato storto",
+    "description": "La pagina non si è aperta per un errore imprevisto. Ricaricala; se succede di nuovo, avvisa l'amministratore.",
+    "reload": "Ricarica la pagina"
+  },
   "notFound": {
     "title": "Pagina non trovata",
     "description": "L'indirizzo che hai aperto non esiste o non è più disponibile.",

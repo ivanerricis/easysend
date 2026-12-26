@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { chooseOption } from '@/test/select';
-import { apiError, makeAdmin, renderWithProviders } from '@/test/render';
+import { renderApp, apiError, makeAdmin, renderWithProviders } from '@/test/render';
 import UsersPage from './UsersPage';
 import { makeAdminListAdmin, makeAdminListUser, userList } from './testData';
 
@@ -56,6 +56,18 @@ describe('UsersPage', () => {
         true,
       ),
     );
+  });
+
+  it('cuts a search the API would refuse', async () => {
+    const { api } = renderApp({
+      route: `/admin/users?q=${'x'.repeat(150)}`,
+      session: makeAdmin(),
+      routes: { 'GET /api/admin/users': { items: [], total: 0, page: 1, pageSize: 20 } },
+    });
+    const box = await screen.findByRole('searchbox');
+    expect(box).toHaveAttribute('maxLength', '100');
+    await waitFor(() => expect(api.callsTo('GET /api/admin/users').length).toBeGreaterThan(0));
+    expect(api.callsTo('GET /api/admin/users')[0]?.query.get('q')).toHaveLength(100);
   });
 
   it('creates a user without a password and explains the welcome email', async () => {

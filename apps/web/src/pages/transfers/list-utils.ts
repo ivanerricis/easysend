@@ -4,6 +4,7 @@ import {
   transferStatusSchema,
   type TransferSummary,
 } from '@easysend/shared';
+import { readSearch } from '@/hooks/use-url-state';
 
 /** Reads the list filters from the URL, ignoring anything that is not valid. */
 export function readListParams(params: URLSearchParams) {
@@ -11,12 +12,11 @@ export function readListParams(params: URLSearchParams) {
   const mode = transferModeSchema.safeParse(params.get('mode'));
   const source = transferSourceSchema.safeParse(params.get('source'));
   const page = Number(params.get('page'));
-  const q = params.get('q')?.trim().slice(0, 100) ?? '';
   return {
     status: status.success ? status.data : undefined,
     mode: mode.success ? mode.data : undefined,
     source: source.success ? source.data : undefined,
-    q,
+    q: readSearch(params),
     page: Number.isInteger(page) && page >= 1 ? page : 1,
   };
 }

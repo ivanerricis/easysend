@@ -1,3 +1,4 @@
+import { SEARCH_MAX_LENGTH } from '@easysend/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -23,6 +24,32 @@ export function useUrlState() {
   );
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1);
   return { params, update, page };
+}
+
+/** The search text in the URL, cut to what the API accepts. */
+export const readSearch = (params: URLSearchParams): string =>
+  (params.get('q') ?? '').trim().slice(0, SEARCH_MAX_LENGTH).trim();
+
+/**
+ * Goes to the last page that exists when the current one is past the end, e.g. after deleting its
+ * only item. Returns true meanwhile: show the list as loading, not as empty.
+ */
+export function useLastPageFallback(
+  list: {
+    data?: { items: readonly unknown[]; total: number; pageSize: number };
+    isPlaceholderData: boolean;
+  },
+  page: number,
+  update: (patch: Record<string, string | undefined>) => void,
+): boolean {
+  const { data, isPlaceholderData } = list;
+  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const empty = data !== undefined && data.items.length === 0 && data.total > 0;
+  const beyond = empty && !isPlaceholderData && page > lastPage;
+  useEffect(() => {
+    if (beyond) update({ page: String(lastPage) });
+  }, [beyond, lastPage, update]);
+  return beyond || (empty && isPlaceholderData);
 }
 
 /** Value that follows `value` after `delay` ms without changes. */

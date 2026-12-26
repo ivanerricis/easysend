@@ -99,6 +99,11 @@
     "total_one": "{{count}} item",
     "total_other": "{{count}} items"
   },
+  "crash": {
+    "title": "Something went wrong",
+    "description": "The page could not be shown because of an unexpected error. Reload it; if it happens again, tell your administrator.",
+    "reload": "Reload the page"
+  },
   "notFound": {
     "title": "Page not found",
     "description": "The address you opened does not exist or is no longer available.",

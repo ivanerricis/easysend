@@ -1,5 +1,5 @@
 import type { TransferMode, TransferSource, TransferStatus } from '@easysend/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Copy, Eye, Mail, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,8 @@ import { queryKeys } from '@/app/query';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RowActionsMenu, restoreRowFocus } from '@/components/common/RowActionsMenu';
 import { getTransfer } from '@/lib/api/transfers';
+import { errorMessage } from '@/lib/errors';
+import { notifyError } from '@/lib/toast';
 import { EditTransferDialog } from '../detail/EditTransferDialog';
 import { useTransferActions } from './useTransferActions';
 
@@ -29,18 +31,27 @@ interface TransferActionsMenuProps {
  */
 export function TransferActionsMenu({ transfer, fallbackTitle }: TransferActionsMenuProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const isDraft = transfer.status === 'uploading';
   const isActive = transfer.status === 'active';
   const actions = useTransferActions(transfer.id, { isDraft });
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<'revoke' | 'delete' | null>(null);
 
-  // The edit dialog needs the full transfer (share link, recipients...): fetched when it opens.
-  const detail = useQuery({
+  // The edit dialog needs the full transfer (share link, recipients...): read before it opens.
+  const detailQuery = {
     queryKey: queryKeys.transfers.detail(transfer.id),
     queryFn: () => getTransfer(transfer.id),
-    enabled: editing,
-  });
+  };
+  const detail = useQuery({ ...detailQuery, enabled: editing });
+  const edit = async () => {
+    try {
+      await queryClient.fetchQuery({ ...detailQuery, staleTime: 0 });
+      setEditing(true);
+    } catch (error) {
+      notifyError(errorMessage(t, error));
+    }
+  };
 
   return (
     <>
@@ -65,7 +76,7 @@ export function TransferActionsMenu({ transfer, fallbackTitle }: TransferActions
             label: t('common.actions.edit'),
             icon: Pencil,
             hidden: !isActive,
-            onSelect: () => setEditing(true),
+            onSelect: () => void edit(),
           },
           {
             key: 'resend',

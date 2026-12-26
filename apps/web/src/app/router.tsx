@@ -6,6 +6,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { Toaster } from '@/components/ui/sonner';
 import NotFoundPage from '@/pages/NotFoundPage';
+import RouteErrorPage from '@/pages/RouteErrorPage';
 
 const SetupPage = lazy(() => import('@/pages/setup/SetupPage'));
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
@@ -61,6 +62,7 @@ function NotFoundRoute() {
 export const appRoutes: RouteObject[] = [
   {
     element: <RootRoute />,
+    errorElement: <RouteErrorPage />,
     children: [
       {
         element: <PublicLayout />,

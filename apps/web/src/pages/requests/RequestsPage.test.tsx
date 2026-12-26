@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeTransferSummary } from '@/features/upload/fixtures';
 import { chooseOption, getSelect } from '@/test/select';
-import { makeUser, renderApp } from '@/test/render';
+import { apiError, makeUser, renderApp } from '@/test/render';
 
 const SHARE = 'http://localhost:8080/r/tok123';
 
@@ -88,6 +88,39 @@ describe('RequestsPage list', () => {
       expect(lastQuery(api.callsTo('GET /api/requests'))?.get('status')).toBe('expired'),
     );
     expect(lastQuery(api.callsTo('GET /api/requests'))?.get('page')).toBe('1');
+  });
+
+  it('goes back to the last page when the current one is empty', async () => {
+    const { router } = await openList('/requests?page=2&status=active', {
+      'GET /api/requests': ({ query }: { query: URLSearchParams }) =>
+        query.get('page') === '2'
+          ? { items: [], total: 20, page: 2, pageSize: 20 }
+          : { items: [makeRequest()], total: 20, page: 1, pageSize: 20 },
+    });
+    expect((await screen.findAllByRole('link', { name: 'Contract documents' })).length).toBe(2);
+    expect(router.state.location.search).toBe('?page=1&status=active');
+  });
+
+  it('says when the request to edit cannot be read, and opens it at the next try', async () => {
+    let down = true;
+    await openList('/requests', {
+      'GET /api/requests': list(),
+      'GET /api/requests/r1': () => (down ? apiError(502, 'INTERNAL_ERROR') : makeDetail()),
+    });
+    const edit = async () => {
+      fireEvent.keyDown((await screen.findAllByRole('button', { name: /Actions for/ }))[0]!, {
+        key: 'Enter',
+      });
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    };
+    await edit();
+    expect((await screen.findAllByText(/server error|unexpected error/i)).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    down = false;
+    await edit();
+    expect(await screen.findByRole('dialog')).toBeVisible();
   });
 
   it('copies the link of an active request from the row menu', async () => {

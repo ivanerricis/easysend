@@ -1,7 +1,46 @@
 import { notifyManager } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { TEST_CSRF, apiError, makeAdmin, makeUser, renderApp } from '@/test/render';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { RouterProvider, createMemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { AppProviders } from '@/app/AppProviders';
+import { createQueryClient } from '@/app/query';
+import { appRoutes } from '@/app/router';
+import {
+  TEST_CSRF,
+  apiError,
+  makeAdmin,
+  makePublicSettings,
+  makeUser,
+  mockApi,
+  renderApp,
+} from '@/test/render';
+
+describe('page that fails', () => {
+  it('shows a translated error with a way out', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const Broken = () => {
+      throw new Error('boom');
+    };
+    mockApi({
+      'GET /api/public/settings': makePublicSettings(),
+      'GET /api/auth/session': { authenticated: false },
+    });
+    const router = createMemoryRouter([
+      { ...appRoutes[0], index: false, children: [{ path: '*', element: <Broken /> }] },
+    ]);
+    render(
+      <AppProviders queryClient={createQueryClient()}>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Something went wrong' }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Reload the page' })).toBeVisible();
+    expect(screen.queryByText(/boom/)).toBeNull();
+    logged.mockRestore();
+  });
+});
 
 describe('route guards', () => {
   it('sends everything to /setup while the setup is incomplete', async () => {

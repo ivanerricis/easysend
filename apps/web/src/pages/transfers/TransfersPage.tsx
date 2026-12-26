@@ -1,4 +1,9 @@
-import { PAGE_SIZE_DEFAULT, type TransferMode, type TransferSummary } from '@easysend/shared';
+import {
+  PAGE_SIZE_DEFAULT,
+  type TransferMode,
+  type TransferSummary,
+  SEARCH_MAX_LENGTH,
+} from '@easysend/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link2, Mail, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +14,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/common/States
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useUrlSearch, useUrlState } from '@/hooks/use-url-state';
+import { useLastPageFallback, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 import { Pager } from '@/components/common/Pager';
 import {
   Table,
@@ -80,6 +85,7 @@ export default function TransfersPage() {
     placeholderData: keepPreviousData,
   });
 
+  const changingPage = useLastPageFallback(list, page, update);
   const filtered = Boolean(status || mode || source || q);
   const pages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1;
   const untitled = t('transfers.list.untitled');
@@ -120,7 +126,7 @@ export default function TransfersPage() {
             id="transfers-search"
             type="search"
             value={search}
-            maxLength={100}
+            maxLength={SEARCH_MAX_LENGTH}
             placeholder={t('transfers.list.searchPlaceholder')}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
@@ -172,7 +178,7 @@ export default function TransfersPage() {
         </div>
       </form>
 
-      {list.isPending ? (
+      {list.isPending || changingPage ? (
         <LoadingState variant="skeleton" lines={5} />
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />

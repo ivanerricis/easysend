@@ -1,4 +1,9 @@
-import { TRANSFER_MODES, TRANSFER_SOURCES, TRANSFER_STATUSES } from '@easysend/shared';
+import {
+  TRANSFER_MODES,
+  TRANSFER_SOURCES,
+  TRANSFER_STATUSES,
+  SEARCH_MAX_LENGTH,
+} from '@easysend/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +31,7 @@ import {
   DataTable,
 } from './components/DataTable';
 import { SelectInput } from '@/components/common/SelectInput';
-import { useUrlSearch, useUrlState } from '@/hooks/use-url-state';
+import { readSearch, useLastPageFallback, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 
 const PAGE_SIZE = 20;
 
@@ -34,7 +39,7 @@ export default function AdminTransfersPage() {
   const { t, i18n } = useTranslation();
   const { params, update, page } = useUrlState();
 
-  const q = params.get('q') ?? '';
+  const q = readSearch(params);
   const status = TRANSFER_STATUSES.find((value) => value === params.get('status'));
   const mode = TRANSFER_MODES.find((value) => value === params.get('mode'));
   const source = TRANSFER_SOURCES.find((value) => value === params.get('source'));
@@ -62,6 +67,7 @@ export default function AdminTransfersPage() {
     placeholderData: (previous) => previous,
   });
 
+  const changingPage = useLastPageFallback(transfers, page, update);
   const filtered =
     q !== '' ||
     status !== undefined ||
@@ -87,6 +93,7 @@ export default function AdminTransfersPage() {
             autoComplete="off"
             placeholder={t('admin.transfers.filters.searchPlaceholder')}
             value={search}
+            maxLength={SEARCH_MAX_LENGTH}
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
@@ -160,7 +167,7 @@ export default function AdminTransfersPage() {
         </div>
       </div>
 
-      {transfers.isPending ? (
+      {transfers.isPending || changingPage ? (
         <LoadingState variant="skeleton" lines={5} />
       ) : transfers.isError ? (
         <ErrorState error={transfers.error} onRetry={() => void transfers.refetch()} />

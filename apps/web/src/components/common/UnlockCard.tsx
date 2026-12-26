@@ -12,7 +12,7 @@ import { PasswordInput } from '@/components/common/PasswordInput';
 import { PublicCard } from '@/components/layout/PublicLayout';
 import { Button } from '@/components/ui/button';
 import { isApiError } from '@/lib/api/client';
-import { hasErrorCode } from '@/lib/errors';
+import { errorMessage, hasErrorCode } from '@/lib/errors';
 import { formatDuration } from '@/lib/format';
 
 const unlockFormSchema = z.object({
@@ -71,9 +71,15 @@ export function UnlockCard({
               })
             : t('errors.RATE_LIMITED'),
         );
-      } else {
+      } else if (
+        isApiError(error) &&
+        (error.status === 404 || error.status === 410 || error.code === 'REQUEST_SUSPENDED')
+      ) {
         // Expired, revoked, deleted...: reload the info to show the matching state.
         await onUnlocked();
+      } else {
+        // Network or server trouble: say so and keep the password, so it can be sent again.
+        setServerError(errorMessage(t, error));
       }
     }
   });

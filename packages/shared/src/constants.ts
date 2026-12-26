@@ -79,6 +79,8 @@ export const FILENAME_MAX_LENGTH = 255;
 export const INSTANCE_NAME_MAX_LENGTH = 60;
 export const DISPLAY_NAME_MAX_LENGTH = 80;
 export const FOOTER_MAX_LENGTH = 200;
+/** Search box of the lists (`q`). */
+export const SEARCH_MAX_LENGTH = 100;
 export const MAX_RECIPIENTS = 20;
 /** Default and hard cap of the admin-configurable limit of files per transfer. */
 export const MAX_FILES_PER_TRANSFER_DEFAULT = 1000;

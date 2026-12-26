@@ -4,6 +4,7 @@ import {
   MAX_SUBMISSIONS_LIMIT,
   MESSAGE_MAX_LENGTH,
   SENDER_NAME_MAX_LENGTH,
+  SEARCH_MAX_LENGTH,
   TITLE_MAX_LENGTH,
   UPLOAD_REQUEST_STATUSES,
 } from '../constants.js';
@@ -82,7 +83,7 @@ export type UpdateUploadRequest = z.infer<typeof updateUploadRequestSchema>;
 export const listUploadRequestsQuerySchema = paginationQuerySchema.extend({
   status: uploadRequestEffectiveStatusSchema.optional(),
   /** Matches the title. */
-  q: z.string().min(1).max(100).optional(),
+  q: z.string().min(1).max(SEARCH_MAX_LENGTH).optional(),
 });
 export type ListUploadRequestsQuery = z.infer<typeof listUploadRequestsQuerySchema>;
 

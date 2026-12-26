@@ -1,4 +1,4 @@
-import { PAGE_SIZE_DEFAULT, type UploadRequestDetail } from '@easysend/shared';
+import { PAGE_SIZE_DEFAULT, type UploadRequestDetail, SEARCH_MAX_LENGTH } from '@easysend/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Lock, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useUrlSearch, useUrlState } from '@/hooks/use-url-state';
+import { useLastPageFallback, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 import { listUploadRequests } from '@/lib/api/requests';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -76,6 +76,7 @@ export default function RequestsPage() {
     placeholderData: keepPreviousData,
   });
 
+  const changingPage = useLastPageFallback(list, page, update);
   const filtered = Boolean(status || q);
   const pages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1;
 
@@ -114,7 +115,7 @@ export default function RequestsPage() {
             id="requests-search"
             type="search"
             value={search}
-            maxLength={100}
+            maxLength={SEARCH_MAX_LENGTH}
             placeholder={t('requests.list.searchPlaceholder')}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
@@ -136,7 +137,7 @@ export default function RequestsPage() {
         </div>
       </form>
 
-      {list.isPending ? (
+      {list.isPending || changingPage ? (
         <LoadingState variant="skeleton" lines={5} />
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />

@@ -78,6 +78,19 @@ describe('DownloadPage', () => {
     expect(await screen.findByText('The password you entered is incorrect.')).toBeInTheDocument();
   });
 
+  it('says that the unlock did not go through when the server fails', async () => {
+    const { api } = renderPage({
+      [INFO_KEY]: { locked: true, expiresAt: future },
+      [`POST /api/downloads/${TOKEN}/unlock`]: apiError(502, 'INTERNAL_ERROR'),
+    });
+    const field = await screen.findByLabelText('Password');
+    fireEvent.change(field, { target: { value: 'secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/error/i);
+    expect(field).toHaveValue('secret');
+    expect(api.callsTo(INFO_KEY)).toHaveLength(1);
+  });
+
   it('shows the retry time when the unlock is rate limited', async () => {
     renderPage({
       [INFO_KEY]: { locked: true, expiresAt: future },
