@@ -103,7 +103,9 @@ describe('storage migration service', () => {
     expect(existsSync(path)).toBe(true);
     t.clock.advance(SOURCE_GRACE_SECONDS + 5);
     const report = await runCleanup(t.ctx);
-    expect(report.deletedQueued).toBe(3);
+    // The transfer expired meanwhile: its 3 objects on S3 go with the 3 local sources.
+    expect(report.deletedTransfers).toBe(1);
+    expect(report.deletedQueued).toBe(6);
     expect(existsSync(path)).toBe(false);
   });
 

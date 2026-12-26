@@ -22,7 +22,7 @@ import {
   users,
 } from '../db/schema/index.js';
 import { AppError } from '../http/errors.js';
-import { deleteStoredObjects } from '../storage/deletions.js';
+import { deleteStoredObjects, enqueueDeletion } from '../storage/deletions.js';
 import { tusPathList } from '../storage/paths.js';
 import { removeFileQuietly } from '../storage/remove.js';
 import { TRANSFER_POLICY } from './policy.js';
@@ -206,6 +206,8 @@ export interface DeleteContext {
   ipHash?: string | null;
   /** Why, for the log only (`user`, `admin`, `expired`, `revoked`, `draft_abandoned`...). */
   reason: string;
+  /** Only queue the encrypted files: the cleanup job deletes them in its own step. */
+  queueOnly?: boolean;
 }
 
 export interface DeleteTransferResult {
@@ -213,7 +215,7 @@ export interface DeleteTransferResult {
   fileCount: number;
   /** Plaintext bytes released from the owner's `used_bytes`. */
   freedBytes: number;
-  /** Encrypted files and tus temporary files that could not be unlinked (the orphan sweep retries). */
+  /** Encrypted files not deleted yet (they stay queued) and tus files that could not be unlinked. */
   unlinkFailures: number;
 }
 
@@ -223,8 +225,9 @@ const minusBytes = (bytes: number) => sql`max(0, ${users.usedBytes} - ${bytes})`
 /**
  * Deletes a transfer. The database part is one transaction: the owner's `used_bytes` shrinks by
  * the size of its files and the transfer row goes away (foreign keys cascade to files,
- * recipients, download logs and uploads). Only after the commit are the files unlinked, so a
- * crash can leave orphan files (the cleanup job sweeps them) but never rows pointing at nothing.
+ * recipients, download logs and uploads). The encrypted files are
+ * queued for deletion in the same transaction and unlinked after the commit: a crash never leaves
+ * rows pointing at nothing, nor files that nobody deletes.
  * Returns null when the transfer does not exist.
  */
 export async function deleteTransfer(
@@ -259,6 +262,9 @@ export async function deleteTransfer(
         .run();
     }
     tx.delete(transfers).where(eq(transfers.id, transferId)).run();
+    const now = nowSeconds(ctx.clock);
+    const stored = files.map((f) => ({ storage: f.storage, name: f.storageName }));
+    for (const ref of stored) enqueueDeletion(tx, ref, now);
     if (context.actorId) {
       audit(tx, {
         actorId: context.actorId,
@@ -273,7 +279,7 @@ export async function deleteTransfer(
     return {
       ownerId: row.ownerId,
       freedBytes,
-      stored: files.map((f) => ({ storage: f.storage, name: f.storageName })),
+      stored,
       uploadIds,
     };
   });
@@ -281,7 +287,7 @@ export async function deleteTransfer(
 
   // Stored (encrypted) files go through their driver, failures into the retry queue; the tus
   // temporary files are always on the local disk.
-  let unlinkFailures = await deleteStoredObjects(ctx, outcome.stored);
+  let unlinkFailures = context.queueOnly ? 0 : await deleteStoredObjects(ctx, outcome.stored);
   for (const target of outcome.uploadIds.flatMap((id) => tusPathList(ctx.config, id))) {
     if (!(await removeFileQuietly(target, ctx.logger))) unlinkFailures += 1;
   }
@@ -312,7 +318,7 @@ export async function deleteTransferFile(
   ctx: ServiceContext,
   transferId: string,
   fileId: string,
-  context: Omit<DeleteContext, 'reason'>,
+  context: Omit<DeleteContext, 'reason' | 'queueOnly'>,
 ): Promise<boolean> {
   const outcome = ctx.db.transaction((tx) => {
     const row = tx.select().from(transfers).where(eq(transfers.id, transferId)).get();
@@ -346,7 +352,9 @@ export async function deleteTransferFile(
         now: nowSeconds(ctx.clock),
       });
     }
-    return { storage: file.storage, name: file.storageName };
+    const ref = { storage: file.storage, name: file.storageName };
+    enqueueDeletion(tx, ref, nowSeconds(ctx.clock));
+    return ref;
   });
   if (outcome === null) return false;
   await deleteStoredObjects(ctx, [outcome]);
