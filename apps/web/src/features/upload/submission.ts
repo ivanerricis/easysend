@@ -8,7 +8,7 @@ import {
   getSubmission,
 } from '@/lib/api/submissions';
 import { readStorage, removeStorage, writeStorage } from '@/lib/storage';
-import { draftFileSchema } from './draft';
+import { SUBMISSION_DRAFT_PREFIX, draftFileSchema } from './draft';
 import type { RunnerDeps } from './runner';
 import { createFileUpload } from './tus-file';
 
@@ -58,7 +58,8 @@ const submissionDraftSchema = z.object({
 
 export type SubmissionDraft = z.infer<typeof submissionDraftSchema>;
 
-export const submissionDraftKey = (requestToken: string) => `easysend-submission-${requestToken}`;
+export const submissionDraftKey = (requestToken: string) =>
+  `${SUBMISSION_DRAFT_PREFIX}${requestToken}`;
 
 /** The stored draft of a request link, or null when missing, invalid or past its token expiry. */
 export function loadSubmissionDraft(

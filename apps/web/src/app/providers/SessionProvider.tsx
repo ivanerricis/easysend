@@ -2,19 +2,26 @@ import type { User } from '@easysend/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { clearUserData, queryKeys } from '@/app/query';
+import { forgetUploads } from '@/features/upload/draft';
 import { logout as apiLogout, getSession } from '@/lib/api/auth';
+import { hasErrorCode } from '@/lib/errors';
 
 export interface SessionContextValue {
   /** Logged-in user, or null for an anonymous visitor. */
   user: User | null;
   /** True until the first `GET /api/auth/session` answer. */
   isLoading: boolean;
+  /** The server could not say who is logged in (it does not mean "nobody"). */
+  error: Error | null;
   isAdmin: boolean;
   /** Re-reads the session from the server. */
   refresh: () => Promise<void>;
   /** Overwrites the cached user (after login, profile edits); `null` clears the session. */
   setSessionUser: (user: User | null) => void;
-  /** Ends the session on the server and clears per-user caches. */
+  /**
+   * Ends the session on the server, then drops what the browser keeps about the user. Rejects, and
+   * leaves everything as it is, when the server did not confirm.
+   */
   logout: () => Promise<void>;
 }
 
@@ -49,21 +56,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       await apiLogout();
-    } finally {
-      setSessionUser(null);
+    } catch (error) {
+      // The session may still be open on the server: do not pretend it is over.
+      if (!hasErrorCode(error, 'UNAUTHENTICATED')) throw error;
     }
+    forgetUploads();
+    setSessionUser(null);
   }, [setSessionUser]);
 
   const value = useMemo<SessionContextValue>(
     () => ({
       user,
       isLoading: query.isPending,
+      // Only while nothing is known: a failed refresh does not change who is logged in.
+      error: query.data === undefined ? query.error : null,
       isAdmin: user?.role === 'admin',
       refresh,
       setSessionUser,
       logout,
     }),
-    [user, query.isPending, refresh, setSessionUser, logout],
+    [user, query.data, query.error, query.isPending, refresh, setSessionUser, logout],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

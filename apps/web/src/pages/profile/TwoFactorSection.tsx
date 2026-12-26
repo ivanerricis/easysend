@@ -28,22 +28,27 @@ const reauthFormSchema = z.object({
   }),
 });
 type ReauthForm = z.infer<typeof reauthFormSchema>;
+/** Enabling 2FA: there is no code to ask for yet. */
+const passwordOnlySchema = reauthFormSchema.extend({ code: z.string() });
+
+type ReauthAction = 'enable' | 'regenerate' | 'disable';
 
 type Mode =
   | { kind: 'idle' }
+  | { kind: 'enable' }
   | { kind: 'setup'; secret: string; uri: string }
   | { kind: 'codes'; codes: readonly string[]; note: string }
   | { kind: 'regenerate' }
   | { kind: 'disable' };
 
-/** Password + current TOTP code, used to regenerate recovery codes or disable 2FA. */
+/** Password (and current TOTP code, once 2FA is on) before a change to 2FA. */
 function ReauthPanel({
   action,
   onDone,
   onCancel,
 }: {
-  action: 'regenerate' | 'disable';
-  onDone: (codes: readonly string[] | null) => void;
+  action: ReauthAction;
+  onDone: (next: Mode) => void;
   onCancel: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -55,7 +60,7 @@ function ReauthPanel({
     setFocus,
     formState: { errors, submitCount, isSubmitting },
   } = useForm<ReauthForm>({
-    resolver: zodResolver(reauthFormSchema),
+    resolver: zodResolver(action === 'enable' ? passwordOnlySchema : reauthFormSchema),
     defaultValues: { password: '', code: '' },
   });
   const prefix = `reauth-${action}`;
@@ -63,12 +68,19 @@ function ReauthPanel({
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     try {
-      if (action === 'regenerate') {
+      if (action === 'enable') {
+        const result = await start2faSetup({ password: values.password });
+        onDone({ kind: 'setup', secret: result.secret, uri: result.otpauthUri });
+      } else if (action === 'regenerate') {
         const result = await regenerateRecoveryCodes(values);
-        onDone(result.recoveryCodes);
+        onDone({
+          kind: 'codes',
+          codes: result.recoveryCodes,
+          note: t('profile.twoFactor.codesRegeneratedNote'),
+        });
       } else {
         await disable2fa(values);
-        onDone(null);
+        onDone({ kind: 'idle' });
       }
     } catch (error) {
       if (hasErrorCode(error, 'PASSWORD_INCORRECT')) {
@@ -84,10 +96,20 @@ function ReauthPanel({
     }
   });
 
-  const help =
-    action === 'regenerate'
-      ? t('profile.twoFactor.regenerateHelp')
-      : t('profile.twoFactor.disableHelp');
+  const { help, submit } = {
+    enable: {
+      help: t('profile.twoFactor.enableHelp'),
+      submit: t('profile.twoFactor.enableSubmit'),
+    },
+    regenerate: {
+      help: t('profile.twoFactor.regenerateHelp'),
+      submit: t('profile.twoFactor.regenerateSubmit'),
+    },
+    disable: {
+      help: t('profile.twoFactor.disableHelp'),
+      submit: t('profile.twoFactor.disableSubmit'),
+    },
+  }[action];
 
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-4 border-t pt-4">
@@ -103,23 +125,25 @@ function ReauthPanel({
           <PasswordInput autoComplete="current-password" {...field} {...controlProps} />
         )}
       </FormField>
-      <FormField
-        control={control}
-        name="code"
-        idPrefix={prefix}
-        label={t('profile.twoFactor.reauthCode')}
-      >
-        {({ field, controlProps }) => (
-          <OtpInput
-            value={field.value}
-            onChange={field.onChange}
-            aria-label={t('profile.twoFactor.reauthCode')}
-            id={controlProps.id}
-            aria-invalid={controlProps['aria-invalid']}
-            aria-describedby={controlProps['aria-describedby']}
-          />
-        )}
-      </FormField>
+      {action === 'enable' ? null : (
+        <FormField
+          control={control}
+          name="code"
+          idPrefix={prefix}
+          label={t('profile.twoFactor.reauthCode')}
+        >
+          {({ field, controlProps }) => (
+            <OtpInput
+              value={field.value}
+              onChange={field.onChange}
+              aria-label={t('profile.twoFactor.reauthCode')}
+              id={controlProps.id}
+              aria-invalid={controlProps['aria-invalid']}
+              aria-describedby={controlProps['aria-describedby']}
+            />
+          )}
+        </FormField>
+      )}
       {formError ? (
         <p role="alert" className="text-destructive text-sm">
           {formError}
@@ -131,9 +155,7 @@ function ReauthPanel({
           variant={action === 'disable' ? 'destructive' : 'default'}
           disabled={isSubmitting}
         >
-          {action === 'regenerate'
-            ? t('profile.twoFactor.regenerateSubmit')
-            : t('profile.twoFactor.disableSubmit')}
+          {submit}
         </Button>
         <Button type="button" variant="outline" onClick={onCancel}>
           {t('profile.twoFactor.cancel')}
@@ -211,8 +233,6 @@ export function TwoFactorSection() {
   const { user, setSessionUser, isAdmin } = useSession();
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
 
   if (!user) return null;
   const enabled = user.totpEnabled;
@@ -220,19 +240,6 @@ export function TwoFactorSection() {
   const updateUser = (totpEnabled: boolean) => {
     setSessionUser({ ...user, totpEnabled });
     void queryClient.invalidateQueries({ queryKey: queryKeys.me });
-  };
-
-  const startSetup = async () => {
-    setStarting(true);
-    setStartError(null);
-    try {
-      const result = await start2faSetup();
-      setMode({ kind: 'setup', secret: result.secret, uri: result.otpauthUri });
-    } catch (error) {
-      setStartError(errorMessage(t, error));
-    } finally {
-      setStarting(false);
-    }
   };
 
   const idle = mode.kind === 'idle';
@@ -250,10 +257,7 @@ export function TwoFactorSection() {
           secret={mode.secret}
           uri={mode.uri}
           onCancel={() => setMode({ kind: 'idle' })}
-          onRestart={() => {
-            setMode({ kind: 'idle' });
-            void startSetup();
-          }}
+          onRestart={() => setMode({ kind: 'enable' })}
           onEnabled={(codes) => {
             updateUser(true);
             setMode({ kind: 'codes', codes, note: t('profile.twoFactor.codesEnabledNote') });
@@ -265,20 +269,14 @@ export function TwoFactorSection() {
         <CodesPanel codes={mode.codes} note={mode.note} onDone={() => setMode({ kind: 'idle' })} />
       ) : null}
 
-      {mode.kind === 'regenerate' || mode.kind === 'disable' ? (
+      {mode.kind === 'enable' || mode.kind === 'regenerate' || mode.kind === 'disable' ? (
         <ReauthPanel
           action={mode.kind}
           onCancel={() => setMode({ kind: 'idle' })}
-          onDone={(codes) => {
-            if (codes) {
-              setMode({
-                kind: 'codes',
-                codes,
-                note: t('profile.twoFactor.codesRegeneratedNote'),
-              });
-            } else {
+          onDone={(next) => {
+            setMode(next);
+            if (mode.kind === 'disable') {
               updateUser(false);
-              setMode({ kind: 'idle' });
               notifySuccess(t('profile.twoFactor.disabledDone'));
             }
           }}
@@ -286,16 +284,9 @@ export function TwoFactorSection() {
       ) : null}
 
       {idle && !enabled ? (
-        <div className="space-y-2">
-          <Button type="button" onClick={() => void startSetup()} disabled={starting}>
-            {starting ? t('profile.twoFactor.starting') : t('profile.twoFactor.enable')}
-          </Button>
-          {startError ? (
-            <p role="alert" className="text-destructive text-sm">
-              {startError}
-            </p>
-          ) : null}
-        </div>
+        <Button type="button" onClick={() => setMode({ kind: 'enable' })}>
+          {t('profile.twoFactor.enable')}
+        </Button>
       ) : null}
 
       {idle && enabled ? (

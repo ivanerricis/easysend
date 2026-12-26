@@ -1,7 +1,7 @@
 import { notifyManager } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { apiError, makeAdmin, makeUser, renderApp } from '@/test/render';
+import { TEST_CSRF, apiError, makeAdmin, makeUser, renderApp } from '@/test/render';
 
 describe('route guards', () => {
   it('sends everything to /setup while the setup is incomplete', async () => {
@@ -63,6 +63,52 @@ describe('route guards', () => {
     } finally {
       notifyManager.setScheduler((callback) => setTimeout(callback, 0));
     }
+  });
+
+  it('offers a retry, not the login, when the server cannot tell who is logged in', async () => {
+    let down = true;
+    const user = makeUser();
+    const { router } = renderApp({
+      route: '/transfers',
+      routes: {
+        'GET /api/auth/session': () =>
+          down
+            ? apiError(502, 'INTERNAL_ERROR')
+            : { authenticated: true, user, csrfToken: TEST_CSRF },
+        'GET /api/transfers': { items: [], page: 1, pageSize: 20, total: 0 },
+      },
+    });
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(router.state.location.pathname).toBe('/transfers');
+    down = false;
+    fireEvent.click(retry);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Transfers' })).toBeVisible();
+  });
+
+  it('stays signed in when the logout fails and forgets the uploads when it works', async () => {
+    let down = true;
+    localStorage.setItem('easysend-draft', '{"title":"private"}');
+    const { router } = renderApp({
+      route: '/profile',
+      session: makeUser(),
+      routes: {
+        'POST /api/auth/logout': () => (down ? apiError(502, 'INTERNAL_ERROR') : { status: 204 }),
+      },
+    });
+    const signOut = async () => {
+      const menu = await screen.findByRole('button', { name: /^User menu/ });
+      fireEvent.keyDown(menu, { key: 'Enter' });
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+    };
+    await signOut();
+    expect((await screen.findAllByText(/you are still signed in/)).length).toBeGreaterThan(0);
+    expect(router.state.location.pathname).toBe('/profile');
+    expect(localStorage.getItem('easysend-draft')).not.toBeNull();
+
+    down = false;
+    await signOut();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(localStorage.getItem('easysend-draft')).toBeNull();
   });
 
   it('shows the 404 page to non-admins on admin routes', async () => {

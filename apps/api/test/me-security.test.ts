@@ -121,7 +121,15 @@ describe('2FA enrolment', () => {
     const user = await t.createUser();
     const client = loginAs(t, user);
 
-    const setup = await client.post('/api/me/2fa/setup');
+    const setupWith = (password: string) =>
+      client.post('/api/me/2fa/setup', { body: { password } });
+
+    // A session alone is not enough: whoever stole it could lock the owner out.
+    expect((await client.post('/api/me/2fa/setup')).status).toBe(400);
+    expect(errorCode(await setupWith('not-the-password'))).toBe('PASSWORD_INCORRECT');
+    expect(row(t, user.id).totpSecretEnc).toBeNull();
+
+    const setup = await setupWith(user.password);
     expect(setup.status).toBe(200);
     expect(setup.body.otpauthUri).toMatch(/^otpauth:\/\/totp\//);
     expect(setup.body.otpauthUri).toContain(encodeURIComponent(user.email));
@@ -158,7 +166,9 @@ describe('2FA enrolment', () => {
 
     const enabled = await t.createUser({ totp: true });
     const client = loginAs(t, enabled);
-    expect(errorCode(await client.post('/api/me/2fa/setup'))).toBe('CONFLICT');
+    expect(
+      errorCode(await client.post('/api/me/2fa/setup', { body: { password: enabled.password } })),
+    ).toBe('CONFLICT');
     const again = await client.post('/api/me/2fa/enable', { body: { code: code(t, enabled) } });
     expect(errorCode(again)).toBe('CONFLICT');
   });
@@ -167,7 +177,9 @@ describe('2FA enrolment', () => {
     const t = await createTestApp();
     const user = await t.createUser();
     const client = loginAs(t, user);
-    const { secret } = bodyAs<{ secret: string }>(await client.post('/api/me/2fa/setup'));
+    const { secret } = bodyAs<{ secret: string }>(
+      await client.post('/api/me/2fa/setup', { body: { password: user.password } }),
+    );
     const otp = generateTotpCode(secret, t.clock());
     expect((await client.post('/api/me/2fa/enable', { body: { code: otp } })).status).toBe(200);
     // Back to the pending state with the counter already consumed.

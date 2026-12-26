@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useSession } from '@/app/providers/SessionProvider';
 import { invalidateTransferData, queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -41,11 +42,12 @@ export default function NewTransferPage() {
   const queryClient = useQueryClient();
   const config = useQuery({ queryKey: queryKeys.config, queryFn: getConfig, staleTime: 60_000 });
   const me = useMe();
+  const userId = useSession().user?.id ?? ''; // `RequireAuth` guarantees a user
 
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [filesError, setFilesError] = useState<string | null>(null);
   const [fileNotice, setFileNotice] = useState('');
-  const [draft, setDraft] = useState<DraftRecord | null>(() => loadDraft());
+  const [draft, setDraft] = useState<DraftRecord | null>(() => loadDraft(userId));
   const filesRef = useRef<PickedFile[]>(files);
   useEffect(() => {
     filesRef.current = files;
@@ -60,9 +62,10 @@ export default function NewTransferPage() {
 
   const handleEvent = useCallback(
     (event: RunnerEvent) => {
-      if (event.type === 'transfer' && loadDraft()?.transferId !== event.transferId) {
+      if (event.type === 'transfer' && loadDraft(userId)?.transferId !== event.transferId) {
         const current = form.getValues();
         saveDraft({
+          userId,
           transferId: event.transferId,
           values: {
             mode: current.mode,
@@ -95,7 +98,7 @@ export default function NewTransferPage() {
         clearDraft();
       }
     },
-    [form, queryClient, t],
+    [form, queryClient, t, userId],
   );
 
   const mode = useWatch({ control: form.control, name: 'mode' });
