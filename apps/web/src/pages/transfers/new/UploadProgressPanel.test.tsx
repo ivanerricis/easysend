@@ -1,11 +1,15 @@
-import { renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, renderHook, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import {
   initialSessionState,
   type FileStatus,
   type UploadSessionState,
 } from '@/features/upload/types';
-import { useProgressAnnouncement } from './UploadProgressPanel';
+import { sessionReducer } from '@/features/upload/types';
+import * as metrics from '@/features/upload/metrics';
+import { renderWithProviders } from '@/test/render';
+import { UploadProgressPanel, useProgressAnnouncement } from './UploadProgressPanel';
 
 function stateWith(statuses: FileStatus[]): UploadSessionState {
   return {
@@ -32,5 +36,36 @@ describe('useProgressAnnouncement', () => {
     expect(result.current).toContain('f2.txt');
     rerender({ state: stateWith(['uploaded', 'uploading', 'uploaded']) });
     expect(result.current).toContain('f0.txt');
+  });
+});
+
+describe('UploadProgressPanel', () => {
+  it('draws again only the row of the file that moved', async () => {
+    let state = stateWith(['uploading', ...Array.from({ length: 50 }, () => 'queued' as const)]);
+    let update: (next: UploadSessionState) => void = () => undefined;
+    const noop = () => undefined;
+    function Harness() {
+      const [current, setCurrent] = useState(state);
+      update = setCurrent;
+      return (
+        <UploadProgressPanel
+          state={current}
+          onPause={noop}
+          onResume={noop}
+          onCancel={noop}
+          onRetry={noop}
+          onBack={noop}
+        />
+      );
+    }
+    renderWithProviders(<Harness />);
+    await screen.findByText('f50.txt');
+
+    const percentOf = vi.spyOn(metrics, 'percentOf');
+    state = sessionReducer(state, { type: 'progress', index: 0, sent: 500, speed: 1 });
+    act(() => update(state));
+    expect(screen.getByText(/50%$/)).toBeInTheDocument();
+    // The totals (panel and announcement, twice after its effect) and one row, not 51.
+    expect(percentOf.mock.calls.length).toBeLessThan(10);
   });
 });

@@ -40,7 +40,7 @@ export interface UploadSessionState {
 export type RunnerEvent =
   | { type: 'phase'; phase: UploadPhase }
   | { type: 'transfer'; transferId: string }
-  | { type: 'files'; files: { name: string; size: number; path: string }[] }
+  | { type: 'files'; files: { name: string; size: number; path: string; uploaded?: boolean }[] }
   | { type: 'fileStatus'; index: number; status: FileStatus }
   | { type: 'progress'; index: number; sent: number; speed: number }
   | { type: 'done'; result: RunResult }
@@ -90,8 +90,8 @@ export function sessionReducer(state: UploadSessionState, event: RunnerEvent): U
           name: file.name,
           path: file.path,
           size: file.size,
-          sent: 0,
-          status: 'queued',
+          sent: file.uploaded ? file.size : 0,
+          status: file.uploaded ? 'uploaded' : 'queued',
         })),
       };
     case 'fileStatus':

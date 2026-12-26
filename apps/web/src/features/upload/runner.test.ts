@@ -134,6 +134,44 @@ describe('TransferRunner', () => {
     expect(state.files.map((f) => f.status)).toEqual(['ready', 'ready']);
   });
 
+  it('announces the files already sent all at once, not one event each', async () => {
+    const { runner, events } = setup();
+    const files = Array.from({ length: 5 }, (_, i) => ({
+      name: `f${i}`,
+      size: 10,
+      path: '',
+      file: null,
+      uploaded: true,
+    }));
+    await runner.run({ transferId: 'draft1', files, chunkSize: 1024 });
+    expect(events.filter((event) => event.type === 'fileStatus')).toEqual([]);
+    const first = sessionReducer(initialSessionState, events[0]!);
+    expect(first.files.every((f) => f.status === 'uploaded' && f.sent === 10)).toBe(true);
+  });
+
+  it('asks for the draft less often when it has thousands of files', async () => {
+    vi.useFakeTimers();
+    try {
+      const busy = { uploads: [{ status: 'processing', fileName: 'x', path: '', totalSize: 1 }] };
+      const getTransfer = vi.fn(() => Promise.resolve(busy as never));
+      const { runner } = setup({ getTransfer, pollIntervalMs: 1500 });
+      const files = Array.from({ length: 2000 }, (_, i) => ({
+        name: `f${i}`,
+        size: 1,
+        path: '',
+        file: null,
+      }));
+      void runner.run({ transferId: 'draft1', files, chunkSize: 1024 });
+      await vi.advanceTimersByTimeAsync(5900);
+      expect(getTransfer).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(getTransfer).toHaveBeenCalledTimes(2);
+      await runner.cancel();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops at the first failing file and reports the error', async () => {
     const error = new ApiError({ status: 413, code: 'QUOTA_EXCEEDED', message: 'no space' });
     const h = setup(

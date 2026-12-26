@@ -1,6 +1,7 @@
 import { displayPath } from '@/features/upload/folders';
 import { AlertCircle, CheckCircle2, Loader2, Pause, Play, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PAGE_BOUND_PHASES } from '@/features/upload/useUploadSession';
@@ -16,6 +17,7 @@ import {
   sentBytes,
   totalBytes,
   type FileStatus,
+  type UploadFileState,
   type UploadSessionState,
 } from '@/features/upload/types';
 
@@ -81,6 +83,53 @@ function fileStatusKey(status: FileStatus, phase: UploadSessionState['phase']): 
   if (status === 'uploaded') return phase === 'processing' ? 'encrypting' : 'uploaded';
   return status;
 }
+
+/**
+ * One file of the list. Memoised, and its layout is skipped while it is off screen: there can be
+ * thousands of rows and several progress events per second, each about a single file.
+ */
+const FileRow = memo(function FileRow({
+  file,
+  statusKey,
+  locale,
+  t,
+}: {
+  file: UploadFileState;
+  statusKey: string;
+  locale: string;
+  t: TFunction;
+}) {
+  const percent = file.status === 'queued' ? 0 : percentOf(file.sent, file.size);
+  return (
+    <li className="space-y-1.5 px-3 py-2.5 [contain-intrinsic-size:auto_3.75rem] [content-visibility:auto]">
+      <div className="flex items-start justify-between gap-3">
+        <span className="min-w-0 text-sm break-all">{displayPath(file.path, file.name)}</span>
+        <span className="text-muted-foreground shrink-0 font-mono text-xs">
+          {formatBytes(file.size, locale)}
+        </span>
+      </div>
+      <div className="flex items-center gap-2 text-xs">
+        {file.status === 'uploaded' || file.status === 'ready' ? (
+          <CheckCircle2 aria-hidden="true" className="text-primary size-3.5" />
+        ) : file.status === 'error' ? (
+          <AlertCircle aria-hidden="true" className="text-destructive size-3.5" />
+        ) : null}
+        <span className={file.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}>
+          {t(`transfers.progress.file.${statusKey}`)}
+          {file.status === 'uploading' ? ` · ${percent}%` : ''}
+        </span>
+      </div>
+      {file.status === 'uploading' ? (
+        <Progress
+          value={percent}
+          aria-label={t('transfers.progress.fileProgress', { name: file.name })}
+          aria-valuetext={`${percent}%`}
+          className="h-1.5"
+        />
+      ) : null}
+    </li>
+  );
+});
 
 /** Progress of a running transfer: total bar, per-file rows, controls and the error state. */
 export function UploadProgressPanel({
@@ -193,43 +242,15 @@ export function UploadProgressPanel({
         className="divide-border border-border divide-y border"
         aria-label={t('transfers.new.selectedFiles')}
       >
-        {state.files.map((file) => {
-          const filePercent = file.status === 'queued' ? 0 : percentOf(file.sent, file.size);
-          const key = fileStatusKey(file.status, state.phase);
-          return (
-            <li key={file.key} className="space-y-1.5 px-3 py-2.5">
-              <div className="flex items-start justify-between gap-3">
-                <span className="min-w-0 text-sm break-all">
-                  {displayPath(file.path, file.name)}
-                </span>
-                <span className="text-muted-foreground shrink-0 font-mono text-xs">
-                  {formatBytes(file.size, locale)}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                {file.status === 'uploaded' || file.status === 'ready' ? (
-                  <CheckCircle2 aria-hidden="true" className="text-primary size-3.5" />
-                ) : file.status === 'error' ? (
-                  <AlertCircle aria-hidden="true" className="text-destructive size-3.5" />
-                ) : null}
-                <span
-                  className={file.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}
-                >
-                  {t(`transfers.progress.file.${key}`)}
-                  {file.status === 'uploading' ? ` · ${filePercent}%` : ''}
-                </span>
-              </div>
-              {file.status === 'uploading' ? (
-                <Progress
-                  value={filePercent}
-                  aria-label={t('transfers.progress.fileProgress', { name: file.name })}
-                  aria-valuetext={`${filePercent}%`}
-                  className="h-1.5"
-                />
-              ) : null}
-            </li>
-          );
-        })}
+        {state.files.map((file) => (
+          <FileRow
+            key={file.key}
+            file={file}
+            statusKey={fileStatusKey(file.status, state.phase)}
+            locale={locale}
+            t={t}
+          />
+        ))}
       </ul>
 
       <p role="status" aria-live="polite" className="sr-only">
