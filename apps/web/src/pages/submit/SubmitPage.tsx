@@ -31,11 +31,16 @@ function errorStateKey(error: unknown): string {
   }
 }
 
+/** The link may still be good: the same question can get another answer later. */
+function isTemporary(error: unknown): boolean {
+  return ['rateLimited', 'generic'].includes(errorStateKey(error));
+}
+
 /** Full-page state with its own h1 (not found, expired, revoked, full, rate limit, generic). */
 function ErrorView({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { t } = useTranslation();
   const key = errorStateKey(error);
-  const retryable = key === 'rateLimited' || key === 'generic';
+  const retryable = isTemporary(error);
   const requestId = isApiError(error) ? error.requestId : undefined;
   return (
     <PublicCard width="default">
@@ -69,7 +74,9 @@ export default function SubmitPage() {
 
   const refetch = () => queryClient.invalidateQueries({ queryKey: queryKeys.submitRequest(token) });
 
-  if (query.isError) {
+  // Reading an open request again can fail for a moment: the upload on the page must stay visible.
+  const isOpen = query.data?.locked === false;
+  if (query.isError && !(isOpen && isTemporary(query.error))) {
     return <ErrorView error={query.error} onRetry={() => void query.refetch()} />;
   }
   if (!query.data) {

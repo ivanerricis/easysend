@@ -226,7 +226,9 @@ export default function NewTransferPage() {
       </>
     );
   }
-  if (config.isError) {
+  // Only when there are no limits at all: they are read again when the connection comes back, and a
+  // failure then must not hide a running upload.
+  if (!config.data) {
     return (
       <>
         <PageHeader title={pageTitle} />
