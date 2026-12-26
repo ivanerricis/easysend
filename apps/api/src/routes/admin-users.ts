@@ -203,6 +203,10 @@ export function adminUsersRouter(ctx: AppContext): Router {
     ...endpointGuards(ctx.csrf, 'users.reset2fa'),
     (req, res) => {
       const { id } = validParams<{ id: string }>(req);
+      // Your own 2FA is a matter for the profile page, which asks for the password and a code.
+      if (id === req.auth!.user.id) {
+        throw new AppError('CONFLICT', 'You cannot reset your own 2FA');
+      }
       db.transaction((tx) => {
         findUser(id);
         clearTwoFactor(tx, id);

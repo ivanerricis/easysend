@@ -134,7 +134,8 @@ export const ENDPOINT_DOCS: Readonly<Record<string, EndpointDoc>> = {
   },
   'me.2faSetup': {
     summary: 'Start TOTP enrolment: returns the secret',
-    notes: '`CONFLICT` when 2FA is already enabled. The secret becomes active only after `enable`.',
+    notes:
+      'Requires the password. `CONFLICT` when 2FA is already enabled. The secret becomes active only after `enable`.',
   },
   'me.2faEnable': {
     summary: 'Confirm the first code and enable 2FA',
@@ -167,7 +168,7 @@ export const ENDPOINT_DOCS: Readonly<Record<string, EndpointDoc>> = {
   'users.reset2fa': {
     summary: 'Reset the 2FA of a user (lost device)',
     notes:
-      'Removes the TOTP secret and recovery codes and destroys the sessions. A regular user can log in with the password only (and enable 2FA again); an admin must enrol 2FA again at the next login (`mfa_setup_required`).',
+      'Removes the TOTP secret and recovery codes and destroys the sessions. A regular user can log in with the password only (and enable 2FA again); an admin must enrol 2FA again at the next login (`mfa_setup_required`). Resetting your own 2FA is not allowed (`CONFLICT`).',
   },
   'users.delete': {
     summary: 'Delete a user and delete or reassign their transfers',

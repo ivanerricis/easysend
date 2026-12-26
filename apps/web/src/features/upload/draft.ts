@@ -6,10 +6,14 @@ import {
 } from '@easysend/shared';
 import { z } from 'zod';
 import type { PickedFile } from './types';
-import { readStorage, removeStorage, writeStorage } from '@/lib/storage';
+import { readStorage, removeStorage, storageKeys, writeStorage } from '@/lib/storage';
 
 /** Browser storage key of the interrupted-upload draft. */
 export const DRAFT_STORAGE_KEY = 'easysend-draft';
+/** Drafts sent through a request link: this prefix, then the token of the link. */
+export const SUBMISSION_DRAFT_PREFIX = 'easysend-submission-';
+/** Where tus-js-client keeps the upload URLs, followed by our fingerprint (`uploadFingerprint`). */
+const TUS_KEY_PREFIX = 'tus::easysend-';
 
 /** Drafts stored before folders existed have no path: they mean the root. */
 export const draftFileSchema = z.object({
@@ -20,6 +24,8 @@ export const draftFileSchema = z.object({
 });
 
 const draftSchema = z.object({
+  /** Whose draft it is: on a shared computer nobody else may see it. */
+  userId: z.string().min(1),
   transferId: z.string().min(1),
   /** Form values without the password (never stored). */
   values: z.object({
@@ -37,15 +43,18 @@ const draftSchema = z.object({
 export type DraftRecord = z.infer<typeof draftSchema>;
 export type DraftFile = DraftRecord['files'][number];
 
-export function loadDraft(): DraftRecord | null {
+/** The interrupted draft of `userId`. One that belongs to someone else (or to nobody) is removed. */
+export function loadDraft(userId: string): DraftRecord | null {
   const raw = readStorage(DRAFT_STORAGE_KEY);
-  if (!raw) return null;
+  if (!raw || !userId) return null;
   try {
     const parsed = draftSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : null;
+    if (parsed.success && parsed.data.userId === userId) return parsed.data;
   } catch {
-    return null;
+    // Not a draft: removed below.
   }
+  clearDraft();
+  return null;
 }
 
 export function saveDraft(draft: DraftRecord): void {
@@ -54,6 +63,23 @@ export function saveDraft(draft: DraftRecord): void {
 
 export function clearDraft(): void {
   removeStorage(DRAFT_STORAGE_KEY);
+}
+
+/**
+ * Logout: removes the draft and what tus stores to resume its uploads (keys with file names).
+ * The uploads sent through a request link stay: they do not belong to the account.
+ */
+export function forgetUploads(): void {
+  clearDraft();
+  const keys = storageKeys();
+  const guestTransfers = keys
+    .filter((key) => key.startsWith(SUBMISSION_DRAFT_PREFIX))
+    .map((key) => /"transferId":"([^"]+)"/.exec(readStorage(key) ?? '')?.[1])
+    .filter((id) => id !== undefined);
+  for (const key of keys) {
+    if (!key.startsWith(TUS_KEY_PREFIX)) continue;
+    if (!guestTransfers.some((id) => key.startsWith(`${TUS_KEY_PREFIX}${id}-`))) removeStorage(key);
+  }
 }
 
 export interface FileRef {

@@ -95,6 +95,10 @@ export const reauthRequestSchema = z.object({
 });
 export type ReauthRequest = z.infer<typeof reauthRequestSchema>;
 
+/** Starting 2FA from an open session: a stolen session must not lock the owner out. */
+export const twoFactorSetupRequestSchema = z.object({ password: currentPasswordSchema });
+export type TwoFactorSetupRequest = z.infer<typeof twoFactorSetupRequestSchema>;
+
 /** Pending TOTP enrolment: the secret is also shown as text next to the QR code. */
 export const twoFactorSetupResponseSchema = z.object({
   secret: z.string().min(16).max(128),

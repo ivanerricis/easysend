@@ -164,12 +164,15 @@ describe('ProfilePage two-factor', () => {
     });
     await ready();
     fireEvent.click(screen.getByRole('button', { name: 'Enable two-factor authentication' }));
+    fill('Your password', 'my-password-123');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByText('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP');
     fireEvent.change(screen.getByLabelText(/Enter the 6-digit code/), {
       target: { value: '123456' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Verify and enable' }));
     await screen.findByText('aaaa-bbbb-cccc');
+    expect(api.callsTo('POST /api/me/2fa/setup')[0]?.body).toEqual({ password: 'my-password-123' });
     expect(api.callsTo('POST /api/me/2fa/enable')[0]?.body).toEqual({ code: '123456' });
     const done = screen.getByRole('button', { name: 'Done' });
     expect(done).toBeDisabled();
@@ -182,6 +185,24 @@ describe('ProfilePage two-factor', () => {
     expect(screen.queryByText('aaaa-bbbb-cccc')).not.toBeInTheDocument();
   });
 
+  it('does not start the 2FA setup without the right password', async () => {
+    const { api } = renderProfile(makeUser({ totpEnabled: false }), {
+      'POST /api/me/2fa/setup': apiError(403, 'PASSWORD_INCORRECT'),
+    });
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: 'Enable two-factor authentication' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect((await screen.findAllByText('Enter your current password.')).length).toBeGreaterThan(0);
+    expect(api.callsTo('POST /api/me/2fa/setup')).toHaveLength(0);
+
+    fill('Your password', 'wrong');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      (await screen.findAllByText('The password you entered is incorrect.')).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByLabelText(/Enter the 6-digit code/)).toBeNull();
+  });
+
   it('shows INVALID_TOTP_CODE when enabling with a wrong code', async () => {
     renderProfile(makeUser({ totpEnabled: false }), {
       'POST /api/me/2fa/setup': {
@@ -192,6 +213,8 @@ describe('ProfilePage two-factor', () => {
     });
     await ready();
     fireEvent.click(screen.getByRole('button', { name: 'Enable two-factor authentication' }));
+    fill('Your password', 'my-password-123');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByText('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP');
     fireEvent.change(screen.getByLabelText(/Enter the 6-digit code/), {
       target: { value: '000000' },

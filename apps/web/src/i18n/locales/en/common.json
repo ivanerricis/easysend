@@ -25,7 +25,8 @@
     "profile": "Profile",
     "theme": "Theme",
     "language": "Language",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "logoutFailed": "Sign out failed: you are still signed in. Try again."
   },
   "theme": {
     "label": "Theme",

@@ -92,6 +92,8 @@ test('the user enables 2FA; the admin resets it', async ({ page, newSession }) =
   await login(memberPage, member);
   await memberPage.goto('/profile');
   await memberPage.getByRole('button', { name: 'Attiva la verifica in due passaggi' }).click();
+  await memberPage.getByLabel('La tua password', { exact: true }).fill(member.password);
+  await memberPage.getByRole('button', { name: 'Continua' }).click();
   const secretBox = memberPage.locator('code.font-mono').first();
   await expect(secretBox).toBeVisible();
   const secret = ((await secretBox.textContent()) ?? '').replace(/\s/g, '');

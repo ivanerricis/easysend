@@ -7,6 +7,14 @@ export function readStorage(key: string): string | null {
   }
 }
 
+export function storageKeys(): string[] {
+  try {
+    return Object.keys(window.localStorage);
+  } catch {
+    return [];
+  }
+}
+
 export function writeStorage(key: string, value: string): void {
   try {
     window.localStorage.setItem(key, value);

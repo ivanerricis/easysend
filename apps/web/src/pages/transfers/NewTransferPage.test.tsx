@@ -1,6 +1,7 @@
 import { staticConfig } from '@easysend/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useSession } from '@/app/providers/SessionProvider';
 import { queryKeys } from '@/app/query';
 import { DRAFT_STORAGE_KEY, loadDraft, saveDraft } from '@/features/upload/draft';
 import { makeTransferDetail } from '@/features/upload/fixtures';
@@ -47,8 +48,13 @@ function pickFiles(files: File[]) {
   fireEvent.change(screen.getByTestId('file-input'), { target: { files } });
 }
 
+/** The page as `RequireAuth` shows it: only once the user is known. */
+function LoggedInPage() {
+  return useSession().user ? <NewTransferPage /> : null;
+}
+
 async function renderPage(extra: Record<string, unknown> = {}) {
-  const view = renderWithProviders(<NewTransferPage />, {
+  const view = renderWithProviders(<LoggedInPage />, {
     session: makeUser(),
     routes: baseRoutes(extra),
   });
@@ -256,7 +262,7 @@ describe('NewTransferPage upload flow', () => {
         await waitFor(() => expect(uploads.pause).toHaveBeenCalled()); // the page is gone
         expect(screen.queryByRole('alertdialog')).toBeNull();
         expect(router.state.location.pathname).toBe('/transfers');
-        expect(loadDraft()?.transferId).toBe('draft1');
+        expect(loadDraft(makeUser().id)?.transferId).toBe('draft1');
         expect(api.callsTo('DELETE /api/transfers/draft1')).toHaveLength(0);
       },
       15_000,
@@ -275,7 +281,7 @@ describe('NewTransferPage upload flow', () => {
         () => expect(api.callsTo('POST /api/transfers/draft1/finalize')).toHaveLength(1),
         { timeout: 4000 },
       );
-      await waitFor(() => expect(loadDraft()).toBeNull());
+      await waitFor(() => expect(loadDraft(makeUser().id)).toBeNull());
     }, 15_000);
   });
 
@@ -362,6 +368,7 @@ describe('NewTransferPage upload flow', () => {
 
 describe('NewTransferPage interrupted upload', () => {
   const draft = {
+    userId: makeUser().id,
     transferId: 'draft1',
     values: {
       mode: 'link' as const,
@@ -419,7 +426,7 @@ describe('NewTransferPage interrupted upload', () => {
     expect(uploads.calls.map((c) => [c.transferId, c.file.name])).toEqual([
       ['draft1', 'photo.jpg'],
     ]);
-    expect(loadDraft()).toBeNull();
+    expect(loadDraft(makeUser().id)).toBeNull();
   });
 
   it('does not ask again for a file the server is still encrypting', async () => {
@@ -456,13 +463,13 @@ describe('NewTransferPage interrupted upload', () => {
     await waitFor(() =>
       expect(screen.queryByText('An upload was interrupted')).not.toBeInTheDocument(),
     );
-    expect(loadDraft()).toBeNull();
+    expect(loadDraft(makeUser().id)).toBeNull();
   });
 
   it('forgets a draft that no longer exists on the server', async () => {
     saveDraft(draft);
     await renderPage({ 'GET /api/transfers/draft1': apiError(404, 'TRANSFER_NOT_FOUND') });
-    await waitFor(() => expect(loadDraft()).toBeNull());
+    await waitFor(() => expect(loadDraft(makeUser().id)).toBeNull());
     expect(screen.queryByText('An upload was interrupted')).not.toBeInTheDocument();
   });
 });

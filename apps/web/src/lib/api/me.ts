@@ -5,6 +5,7 @@ import type {
   ReauthRequest,
   RecoveryCodesResponse,
   TwoFactorEnableRequest,
+  TwoFactorSetupRequest,
   TwoFactorSetupResponse,
   UpdateMeRequest,
 } from '@easysend/shared';
@@ -37,8 +38,9 @@ export function changePassword(body: ChangePasswordRequest): Promise<void> {
   return api.call('me.password', { body });
 }
 
-export function start2faSetup(): Promise<TwoFactorSetupResponse> {
-  return api.call('me.2faSetup');
+/** Starts the enrolment; needs the password of the logged-in user. */
+export function start2faSetup(body: TwoFactorSetupRequest): Promise<TwoFactorSetupResponse> {
+  return api.call('me.2faSetup', { body });
 }
 
 /** Confirms the TOTP code and returns the recovery codes (shown once). */

@@ -100,6 +100,7 @@ import {
   reauthRequestSchema,
   recoveryCodesResponseSchema,
   twoFactorEnableRequestSchema,
+  twoFactorSetupRequestSchema,
   twoFactorSetupResponseSchema,
   updateMeRequestSchema,
   updateUserRequestSchema,
@@ -406,8 +407,10 @@ export const endpoints: readonly EndpointDef[] = [
     method: 'POST',
     path: '/api/me/2fa/setup',
     auth: 'session',
+    body: twoFactorSetupRequestSchema,
+    rateLimit: 'reauth',
     response: json(200, twoFactorSetupResponseSchema),
-    errors: ['CONFLICT'],
+    errors: ['PASSWORD_INCORRECT', 'ACCOUNT_LOCKED', 'CONFLICT'],
   }),
   defineEndpoint({
     id: 'me.2faEnable',
@@ -499,7 +502,7 @@ export const endpoints: readonly EndpointDef[] = [
     auth: 'admin',
     params: idParamsSchema,
     response: empty(204),
-    errors: ['USER_NOT_FOUND'],
+    errors: ['USER_NOT_FOUND', 'CONFLICT'],
   }),
   defineEndpoint({
     id: 'users.delete',

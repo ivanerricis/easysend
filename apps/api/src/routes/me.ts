@@ -1,6 +1,11 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { Router, type Request, type Response } from 'express';
-import { staticConfig, type ReauthRequest, type UpdateMeRequest } from '@easysend/shared';
+import {
+  staticConfig,
+  type ReauthRequest,
+  type TwoFactorSetupRequest,
+  type UpdateMeRequest,
+} from '@easysend/shared';
 import { generateTotpEnrollment, verifyTotp } from '../auth/totp.js';
 import { auditRequest } from '../audit.js';
 import { nowSeconds } from '../clock.js';
@@ -129,21 +134,25 @@ export function meRouter(ctx: AppContext): Router {
     res.status(204).end();
   });
 
-  router.post('/me/2fa/setup', ...endpointGuards(ctx.csrf, 'me.2faSetup'), (req, res) => {
+  router.post('/me/2fa/setup', ...endpointGuards(ctx.csrf, 'me.2faSetup'), async (req, res) => {
     const user = sessionUser(req);
     if (user.totpEnabled) throw new AppError('CONFLICT', '2FA is already enabled');
+    await checkCurrentPassword(res, user, validBody<TwoFactorSetupRequest>(req).password);
     const enrollment = generateTotpEnrollment({
       email: user.email,
       issuer: ctx.settings.getInstanceName(),
     });
     // The pending secret stays inactive (totp_enabled = 0) until `enable`; a new setup replaces it.
-    db.update(users)
+    const { changes } = db
+      .update(users)
       .set({
         totpSecretEnc: encryptSecret(ctx.keys.totp, 'totp', enrollment.secret),
         totpLastCounter: null,
       })
-      .where(eq(users.id, user.id))
+      // Checked again: another request may have enabled 2FA while the password was being verified.
+      .where(and(eq(users.id, user.id), eq(users.totpEnabled, false)))
       .run();
+    if (changes === 0) throw new AppError('CONFLICT', '2FA is already enabled');
     sendJson(res, 'me.2faSetup', 200, enrollment);
   });
 

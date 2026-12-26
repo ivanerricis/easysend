@@ -221,7 +221,7 @@ function UserMenu() {
       await logout();
       void navigate('/login', { replace: true });
     } catch {
-      notifyError(t('errors.generic'));
+      notifyError(t('common.userMenu.logoutFailed'));
     }
   };
 
