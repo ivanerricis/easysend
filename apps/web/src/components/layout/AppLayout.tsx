@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { useSession } from '@/app/providers/SessionProvider';
 import { MyQuotaMeter } from '@/components/common/QuotaMeter';
@@ -209,7 +209,6 @@ function SettingsNav() {
 
 function UserMenu() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { user, logout } = useSession();
   const { isMobile } = useSidebar();
   if (!user) return null;
@@ -218,8 +217,8 @@ function UserMenu() {
 
   const onLogout = async () => {
     try {
+      // `RequireAuth` goes to the login: a second redirect from here made the page bounce.
       await logout();
-      void navigate('/login', { replace: true });
     } catch {
       notifyError(t('common.userMenu.logoutFailed'));
     }

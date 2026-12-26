@@ -1,6 +1,6 @@
 import type { User } from '@easysend/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { clearUserData, queryKeys } from '@/app/query';
 import { forgetUploads } from '@/features/upload/draft';
 import { logout as apiLogout, getSession } from '@/lib/api/auth';
@@ -14,6 +14,8 @@ export interface SessionContextValue {
   /** The server could not say who is logged in (it does not mean "nobody"). */
   error: Error | null;
   isAdmin: boolean;
+  /** The user logged out here: the next login does not go back to the page they were on. */
+  loggedOut: boolean;
   /** Re-reads the session from the server. */
   refresh: () => Promise<void>;
   /** Overwrites the cached user (after login, profile edits); `null` clears the session. */
@@ -30,6 +32,7 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 /** Session state backed by the `session` query (data: `User | null`). */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const [loggedOut, setLoggedOut] = useState(false);
   const query = useQuery({
     queryKey: queryKeys.session,
     queryFn: async (): Promise<User | null> => {
@@ -47,8 +50,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const setSessionUser = useCallback(
     (next: User | null) => {
-      if (next) queryClient.setQueryData<User | null>(queryKeys.session, next);
-      else clearUserData(queryClient);
+      if (next) {
+        setLoggedOut(false);
+        queryClient.setQueryData<User | null>(queryKeys.session, next);
+      } else clearUserData(queryClient);
     },
     [queryClient],
   );
@@ -61,6 +66,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!hasErrorCode(error, 'UNAUTHENTICATED')) throw error;
     }
     forgetUploads();
+    setLoggedOut(true);
     setSessionUser(null);
   }, [setSessionUser]);
 
@@ -71,11 +77,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // Only while nothing is known: a failed refresh does not change who is logged in.
       error: query.data === undefined ? query.error : null,
       isAdmin: user?.role === 'admin',
+      loggedOut,
       refresh,
       setSessionUser,
       logout,
     }),
-    [user, query.data, query.error, query.isPending, refresh, setSessionUser, logout],
+    [user, query.data, query.error, query.isPending, loggedOut, refresh, setSessionUser, logout],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

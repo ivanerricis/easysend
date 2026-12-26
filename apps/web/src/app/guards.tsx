@@ -60,13 +60,14 @@ export function SetupGate({ children }: { children: ReactNode }) {
 /** Layout-route guard: anonymous visitors go to `/login?returnTo=<current path>`. */
 export function RequireAuth() {
   const { t } = useTranslation();
-  const { user, isLoading, error, refresh } = useSession();
+  const { user, isLoading, error, loggedOut, refresh } = useSession();
   const location = useLocation();
   if (isLoading)
     return <LoadingState label={t('common.states.loadingPage')} className="min-h-dvh" />;
   if (error) return <ErrorState error={error} onRetry={() => void refresh()} />;
   if (!user) {
-    return <Navigate to={loginPath(location.pathname + location.search)} replace />;
+    const returnTo = loggedOut ? '' : location.pathname + location.search;
+    return <Navigate to={loginPath(returnTo)} replace />;
   }
   return <Outlet />;
 }
