@@ -22,7 +22,11 @@ import {
 import { escapeLike } from '../db/like.js';
 import { endpointGuards } from '../http/endpoint-guards.js';
 import { AppError } from '../http/errors.js';
-import { deleteStoredObjects, type StoredObjectRef } from '../storage/deletions.js';
+import {
+  deleteStoredObjects,
+  enqueueDeletion,
+  type StoredObjectRef,
+} from '../storage/deletions.js';
 import { tusPathList } from '../storage/paths.js';
 import { removeFileQuietly } from '../storage/remove.js';
 import { sendJson, validBody, validParams, validQuery } from '../http/validate.js';
@@ -281,7 +285,9 @@ export function adminUsersRouter(ctx: AppContext): Router {
             .innerJoin(transfers, eq(transfers.id, transferFiles.transferId))
             .where(eq(transfers.ownerId, id))
             .all()) {
-            storedToRemove.push({ storage: row.storage, name: row.storageName });
+            const ref = { storage: row.storage, name: row.storageName };
+            enqueueDeletion(tx, ref, nowSeconds(ctx.clock));
+            storedToRemove.push(ref);
           }
           for (const row of tx
             .select({ id: uploads.id })

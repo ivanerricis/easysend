@@ -125,7 +125,6 @@ export function createUploadWorker(ctx: AppContext): UploadWorker {
 
     if (outcome === 'stale') {
       // The transfer or the upload disappeared while encrypting: nothing references the file.
-      releaseObject(db, object);
       await deleteStoredObjects(ctx, [object]);
       const stale = db.select().from(uploads).where(eq(uploads.id, uploadId)).get();
       if (stale?.status === 'processing') {

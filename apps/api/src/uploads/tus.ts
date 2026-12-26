@@ -6,7 +6,7 @@ import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { FileStore } from '@tus/file-store';
 import { ERRORS, EVENTS, Server, type ServerOptions } from '@tus/server';
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import {
   Router,
   type NextFunction,
@@ -52,6 +52,11 @@ type ResponseMapping = { status_code: number; body: string };
 const UNSAFE_METHODS = new Set(['POST', 'PATCH', 'DELETE']);
 /** Upload statuses that still hold space (counted against the quota and the file limit). */
 const ACTIVE_UPLOAD_STATUSES = ['in_progress', 'processing'] as const;
+/**
+ * An upload of another transfer holds disk space while it had activity (its creation or the start
+ * of a chunk) in this time: the largest chunk, 50 MB, over a line of about 0.5 Mbit/s.
+ */
+const ACTIVITY_WINDOW_SECONDS = 15 * 60;
 
 /**
  * `FileStore` limited to the extensions the contract advertises (no deferred length) whose
@@ -265,12 +270,29 @@ export function uploadsRouter(ctx: AppContext): Router {
     return parsed.data;
   }
 
-  /** Bytes on disk of the uploads of a transfer that are still being received, by upload id. */
-  async function receivedBytesOf(transferId: string): Promise<Map<string, number>> {
+  /**
+   * Uploads that still have to write on the disk: the ones of this transfer and, of the others,
+   * those being encrypted or received right now. Abandoned drafts do not hold space until they
+   * expire.
+   */
+  const holdsSpace = (transferId: string) =>
+    or(
+      eq(uploads.status, 'processing'),
+      and(
+        eq(uploads.status, 'in_progress'),
+        or(
+          eq(uploads.transferId, transferId),
+          gt(uploads.lastActivityAt, nowSeconds(ctx.clock) - ACTIVITY_WINDOW_SECONDS),
+        ),
+      ),
+    );
+
+  /** Bytes on disk of the uploads that hold space and are still being received, by upload id. */
+  async function receivedBytesFor(transferId: string): Promise<Map<string, number>> {
     const rows = db
       .select({ id: uploads.id })
       .from(uploads)
-      .where(and(eq(uploads.transferId, transferId), eq(uploads.status, 'in_progress')))
+      .where(and(holdsSpace(transferId), eq(uploads.status, 'in_progress')))
       .all();
     const sizes = await Promise.all(
       rows.map(async ({ id }): Promise<[string, number]> => {
@@ -305,17 +327,16 @@ export function uploadsRouter(ctx: AppContext): Router {
         .where(eq(transferFiles.transferId, metadata.transferId))
         .get()!.n;
       const pending = tx
-        .select({ id: uploads.id, status: uploads.status, totalSize: uploads.totalSize })
+        .select({
+          id: uploads.id,
+          transferId: uploads.transferId,
+          status: uploads.status,
+          totalSize: uploads.totalSize,
+        })
         .from(uploads)
-        .where(
-          and(
-            eq(uploads.transferId, metadata.transferId),
-            inArray(uploads.status, ACTIVE_UPLOAD_STATUSES),
-          ),
-        )
+        .where(holdsSpace(metadata.transferId))
         .all();
-      // Files of a transfer arrive in parallel: count what the others still have to write. Only
-      // this transfer, so that abandoned drafts do not hold space until they expire.
+      // Files arrive in parallel: count what the others still have to write.
       const unfinished = pending.map((upload) => ({
         totalSize: upload.totalSize,
         receivedBytes:
@@ -325,7 +346,8 @@ export function uploadsRouter(ctx: AppContext): Router {
         throw new AppError('INSUFFICIENT_DISK_SPACE', 'Not enough free disk space');
       }
       const maxFiles = maxFilesPerTransfer(ctx);
-      if (files + pending.length >= maxFiles) {
+      const ofTransfer = pending.filter((upload) => upload.transferId === metadata.transferId);
+      if (files + ofTransfer.length >= maxFiles) {
         throw new AppError('VALIDATION_ERROR', 'Too many files in this transfer', {
           limit: maxFiles,
         });
@@ -492,7 +514,7 @@ export function uploadsRouter(ctx: AppContext): Router {
       uploadableDraft(db, scope, metadata.transferId);
 
       // Sizes first: bytes written in between then count twice, never zero times.
-      const received = await receivedBytesOf(metadata.transferId);
+      const received = await receivedBytesFor(metadata.transferId);
       const room = await uploadRoom(ctx);
       registerUpload(scope, upload.id, upload.size, metadata, { room, received });
       return {};

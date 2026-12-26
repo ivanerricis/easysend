@@ -27,13 +27,27 @@ export interface ConfigureTunnelInput {
   apiToken: string;
 }
 
+/** The configuration in progress, if any: two at once would overwrite each other's steps. */
+let running: Promise<unknown> = Promise.resolve();
+
+/** Configures the tunnel, after any configuration already in progress. */
+export function configureTunnel(
+  ctx: AppContext,
+  input: ConfigureTunnelInput,
+): Promise<CloudflareResponse> {
+  const result = running.then(() => configure(ctx, input));
+  running = result.catch(() => undefined);
+  return result;
+}
+
 /**
  * Creates (or reuses) the tunnel of this instance, points its ingress to the web container,
  * creates the proxied CNAME and hands the tunnel token to cloudflared through `SHARED_DIR`.
  * The API token is used for this call only. Every step is safe to repeat after a failure; a DNS
- * conflict is detected before the tunnel is created, so it never leaves an orphan.
+ * conflict is detected before the tunnel is created, so it never leaves an orphan. The previous
+ * hostname is served until everything else succeeded: a failure half way leaves it working.
  */
-export async function configureTunnel(
+async function configure(
   ctx: AppContext,
   input: ConfigureTunnelInput,
 ): Promise<CloudflareResponse> {
@@ -52,6 +66,8 @@ export async function configureTunnel(
     ctx.config.cloudflareApiBase,
   );
   const stored = ctx.settings.get('tunnel');
+  /** The last configuration that was completed. */
+  const live = stored && stored.configuredAt > 0 ? stored : stored?.previous;
 
   // Zone of the domain (gives the account too).
   const zones = await client.request('GET', `/zones?name=${encodeURIComponent(domain)}`, {
@@ -74,9 +90,10 @@ export async function configureTunnel(
     { schema: dnsRecordsSchema, permission: 'DNS:Edit' },
   );
   const target = (id: string) => `${id}.cfargotunnel.com`;
-  const isOurs = (r: (typeof records)[number], tunnelId: string | undefined) =>
-    tunnelId !== undefined && r.type === 'CNAME' && r.content?.toLowerCase() === target(tunnelId);
-  const foreign = records.find((r) => !isOurs(r, stored?.tunnelId));
+  const pointsTo = (r: (typeof records)[number], tunnelId: string) =>
+    r.type === 'CNAME' && r.content?.toLowerCase() === target(tunnelId);
+  const ownTunnels = [stored?.tunnelId, live?.tunnelId].filter((id) => id !== undefined);
+  const foreign = records.find((r) => !ownTunnels.some((id) => pointsTo(r, id)));
   if (foreign) {
     throw new AppError('CLOUDFLARE_RECORD_EXISTS', 'A DNS record already exists for the hostname', {
       hostname,
@@ -103,33 +120,66 @@ export async function configureTunnel(
     tunnelId = created.id;
     // Remember the new tunnel right away (`configuredAt: 0` = not finished): if a later step
     // fails, the retry reuses it instead of leaving an orphan behind.
-    ctx.settings.set('tunnel', { hostname, tunnelId, accountId, zoneId, configuredAt: 0 });
+    ctx.settings.set('tunnel', {
+      hostname,
+      tunnelId,
+      accountId,
+      zoneId,
+      configuredAt: 0,
+      ...(live
+        ? { previous: { hostname: live.hostname, tunnelId: live.tunnelId, zoneId: live.zoneId } }
+        : {}),
+    });
   }
 
-  await client.request('PUT', `/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`, {
-    body: {
-      config: {
-        ingress: [{ hostname, service: INGRESS_SERVICE }, { service: 'http_status:404' }],
-      },
-    },
-    schema: anySchema,
-    permission: 'Cloudflare Tunnel:Edit',
-  });
-
-  // The CNAME is skipped when the correct one is already there (retry or same hostname).
-  if (!records.some((r) => isOurs(r, tunnelId))) {
-    try {
-      await client.request('POST', `/zones/${zoneId}/dns_records`, {
-        body: {
-          type: 'CNAME',
-          name: hostname,
-          content: target(tunnelId),
-          proxied: true,
-          comment: 'EasySend tunnel',
+  const configurations = `/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`;
+  const serve = (hostnames: readonly string[]) =>
+    client.request('PUT', configurations, {
+      body: {
+        config: {
+          ingress: [
+            ...hostnames.map((name) => ({ hostname: name, service: INGRESS_SERVICE })),
+            { service: 'http_status:404' },
+          ],
         },
-        schema: anySchema,
-        permission: 'DNS:Edit',
-      });
+      },
+      schema: anySchema,
+      permission: 'Cloudflare Tunnel:Edit',
+    });
+  const oldHostname =
+    live && live.tunnelId === tunnelId && live.hostname.toLowerCase() !== hostname
+      ? live.hostname
+      : undefined;
+  await serve(oldHostname === undefined ? [hostname] : [hostname, oldHostname]);
+
+  // Before the DNS, so that a failure here does not point the hostname to a tunnel without a token.
+  const tunnelToken = await client.request(
+    'GET',
+    `/accounts/${accountId}/cfd_tunnel/${tunnelId}/token`,
+    { schema: tokenSchema, permission: 'Cloudflare Tunnel:Edit' },
+  );
+
+  // The CNAME is skipped when the correct one is already there (retry or same hostname). One that
+  // points to an older tunnel of this instance is updated: a second one would be refused.
+  if (!records.some((r) => pointsTo(r, tunnelId))) {
+    const outdated = records[0];
+    const dnsRecords = `/zones/${zoneId}/dns_records`;
+    try {
+      await client.request(
+        outdated ? 'PATCH' : 'POST',
+        outdated ? `${dnsRecords}/${outdated.id}` : dnsRecords,
+        {
+          body: {
+            type: 'CNAME',
+            name: hostname,
+            content: target(tunnelId),
+            proxied: true,
+            comment: 'EasySend tunnel',
+          },
+          schema: anySchema,
+          permission: 'DNS:Edit',
+        },
+      );
     } catch (error) {
       const codes = error instanceof AppError ? error.details?.codes : undefined;
       if (
@@ -148,11 +198,6 @@ export async function configureTunnel(
     }
   }
 
-  const tunnelToken = await client.request(
-    'GET',
-    `/accounts/${accountId}/cfd_tunnel/${tunnelId}/token`,
-    { schema: tokenSchema, permission: 'Cloudflare Tunnel:Edit' },
-  );
   await writeFileAtomic(ctx.config.sharedDir, TOKEN_FILE_NAME, tunnelToken, 0o600);
 
   ctx.settings.set('tunnel', {
@@ -166,9 +211,15 @@ export async function configureTunnel(
   ctx.settings.set('public_url', publicUrl);
 
   const response: CloudflareResponse = { hostname, publicUrl, tunnelId };
-  if (stored && stored.configuredAt > 0 && stored.hostname.toLowerCase() !== hostname) {
-    response.previousHostname = stored.hostname;
-    response.previousRecord = await removeOldRecord(ctx, client, stored);
+  if (live && live.hostname.toLowerCase() !== hostname) {
+    response.previousHostname = live.hostname;
+    response.previousRecord = await removeOldRecord(ctx, client, live);
+  }
+  if (oldHostname !== undefined) {
+    // Best effort: a hostname without a DNS record is never asked for.
+    await serve([hostname]).catch(() => {
+      ctx.logger.warn({ hostname: oldHostname }, 'the tunnel still accepts the previous hostname');
+    });
   }
   return response;
 }

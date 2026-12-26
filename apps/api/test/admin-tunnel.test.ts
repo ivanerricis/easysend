@@ -99,6 +99,50 @@ describe('POST /api/admin/tunnel', () => {
     expect(after.configuredAt).toBeTypeOf('number');
   });
 
+  it('keeps the previous hostname working when a change fails half way', async () => {
+    const { t, fake, client } = await setup();
+    await tunnelPost(client);
+    const hostnames = () =>
+      (fake.liveTunnels[0]!.ingress as { hostname?: string }[]).flatMap((r) => r.hostname ?? []);
+
+    fake.fail = ['POST /zones/zone-1/dns_records'];
+    expect((await tunnelPost(client, request({ subdomain: 'new' }))).status).toBe(502);
+    expect(hostnames()).toEqual(['new.example.com', 'files.example.com']);
+    expect(t.ctx.settings.get('tunnel')?.hostname).toBe('files.example.com');
+
+    fake.fail = [];
+    const retry = await tunnelPost(client, request({ subdomain: 'new' }));
+    expect(bodyAs<CloudflareResponse>(retry).previousRecord).toBe('removed');
+    expect(hostnames()).toEqual(['new.example.com']);
+  });
+
+  it('updates its own CNAME when the tunnel is new, also on a retry', async () => {
+    const { t, fake, client } = await setup();
+    await tunnelPost(client);
+    for (const tunnel of fake.tunnels.values()) tunnel.deleted_at = '2026-01-01T00:00:00Z';
+
+    fake.fail = ['PATCH /zones/zone-1/dns_records'];
+    expect((await tunnelPost(client)).status).toBe(502);
+    fake.fail = [];
+    expect((await tunnelPost(client)).status).toBe(200);
+    expect(fake.liveTunnels).toHaveLength(1);
+    expect(fake.records.map((r) => r.content)).toEqual([
+      `${fake.liveTunnels[0]!.id}.cfargotunnel.com`,
+    ]);
+    expect(t.ctx.settings.get('tunnel')?.previous).toBeUndefined();
+  });
+
+  it('runs one configuration at a time', async () => {
+    const { fake, client } = await setup();
+    const results = await Promise.all([
+      tunnelPost(client),
+      tunnelPost(client, request({ subdomain: 'new' })),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    expect(fake.liveTunnels).toHaveLength(1);
+    expect(fake.records).toHaveLength(1);
+  });
+
   it('uses the bare domain when there is no subdomain', async () => {
     const { fake, client } = await setup();
     const res = await tunnelPost(client, request({ subdomain: undefined, domain: 'Example.COM' }));

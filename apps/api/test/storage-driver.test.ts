@@ -7,7 +7,11 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import type { StorageResponse } from '@easysend/shared';
 import { runCleanup } from '../src/jobs/cleanup.js';
-import { MAX_DELETION_ATTEMPTS } from '../src/storage/deletions.js';
+import {
+  deleteStoredObjects,
+  enqueueDeletion,
+  MAX_DELETION_ATTEMPTS,
+} from '../src/storage/deletions.js';
 import { storageDeletions, transferFiles, transfers } from '../src/db/schema/index.js';
 import { reserveBytes, uploadFits, uploadRoom } from '../src/storage/disk.js';
 import { createStorageRegistry } from '../src/storage/registry.js';
@@ -316,6 +320,49 @@ describe('deleting stored files through the drivers', () => {
     expect(report.deletedQueued).toBe(2);
     expect(fake.objects.size).toBe(0);
     expect(t.db.db.select().from(storageDeletions).all()).toHaveLength(0);
+  });
+
+  it('stops asking a storage that keeps failing and leaves the rest queued', async () => {
+    const { t, fake } = await createFakeS3App();
+    const files = Array.from({ length: 40 }, (_, i) => ({ name: `f${i}`, size: 1 }));
+    const fx = await createTransferFixture(t, { storage: 's3', files });
+    fake.failDelete = true;
+    const result = await deleteTransfer(t.ctx, fx.id, { actorId: null, reason: 'user' });
+    expect(result?.unlinkFailures).toBe(40);
+    // 5 failures in a row, plus the requests already sent.
+    expect(fake.deleteCalls.length).toBeLessThan(15);
+    const queued = () => t.db.db.select().from(storageDeletions).all();
+    expect(queued()).toHaveLength(40);
+
+    fake.deleteCalls.length = 0;
+    // The ones not tried count as failed too: a lost bucket stops blocking its replacement.
+    for (let run = 1; run < MAX_DELETION_ATTEMPTS; run += 1) {
+      expect((await runCleanup(t.ctx)).retriedDeletions).toBe(40);
+    }
+    expect((await runCleanup(t.ctx)).postponedDeletions).toBe(40);
+    expect(queued().every((row) => row.attempts === MAX_DELETION_ATTEMPTS)).toBe(true);
+    expect(fake.deleteCalls.length).toBeLessThan(15 * MAX_DELETION_ATTEMPTS);
+
+    fake.failDelete = false;
+    t.clock.advance(24 * HOUR + 1);
+    expect((await runCleanup(t.ctx)).deletedQueued).toBe(40);
+    expect(queued()).toHaveLength(0);
+    expect(fake.objects.size).toBe(0);
+  });
+
+  it('answers after a while and goes on deleting in the background', async () => {
+    const { t } = await createFakeS3App();
+    const ref = { storage: 's3' as const, name: randomUUID() };
+    enqueueDeletion(t.db.db, ref, nowSec(t));
+    let finish: (ok: boolean) => void = () => undefined;
+    const pending = new Promise<boolean>((resolve) => (finish = resolve));
+    vi.spyOn(t.ctx.storage.forFile('s3'), 'delete').mockReturnValue(pending);
+
+    expect(await deleteStoredObjects(t.ctx, [ref], 10)).toBe(1);
+    const queued = () => t.db.db.select().from(storageDeletions).all();
+    expect(queued()).toHaveLength(1);
+    finish(true);
+    await vi.waitFor(() => expect(queued()).toHaveLength(0));
   });
 
   it('deleteTransfer deletes local and S3 files of one transfer through their own drivers', async () => {
