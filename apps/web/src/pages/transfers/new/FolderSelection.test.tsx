@@ -121,4 +121,26 @@ describe('Dropzone', () => {
     });
     await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([{ file: inner, path: 'docs' }]));
   });
+
+  it('says what could not be read', async () => {
+    const onFiles = vi.fn();
+    renderWithProviders(<Dropzone onFiles={onFiles} />);
+    const entry = {
+      isFile: true,
+      isDirectory: false,
+      name: 'locked.txt',
+      fullPath: '/locked.txt',
+      file: (_ok: unknown, fail: (error: Error) => void) => fail(new Error('denied')),
+    };
+    const zone = screen.getByRole('button', { name: 'Choose files' }).parentElement!.parentElement!;
+    fireEvent.drop(zone, {
+      dataTransfer: {
+        types: ['Files'],
+        files: [],
+        items: [{ kind: 'file', webkitGetAsEntry: () => entry }],
+      },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('locked.txt');
+    expect(onFiles).not.toHaveBeenCalled();
+  });
 });

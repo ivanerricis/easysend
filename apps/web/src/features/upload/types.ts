@@ -23,6 +23,8 @@ export interface UploadFileState {
   size: number;
   sent: number;
   status: FileStatus;
+  /** Sent in an earlier visit: the browser no longer has it, sending it again means picking it. */
+  needsPick?: boolean | undefined;
 }
 
 export interface UploadSessionState {
@@ -37,10 +39,18 @@ export interface UploadSessionState {
   result: RunResult | null;
 }
 
+export interface AnnouncedFile {
+  name: string;
+  size: number;
+  path: string;
+  uploaded?: boolean;
+  needsPick?: boolean;
+}
+
 export type RunnerEvent =
   | { type: 'phase'; phase: UploadPhase }
   | { type: 'transfer'; transferId: string }
-  | { type: 'files'; files: { name: string; size: number; path: string; uploaded?: boolean }[] }
+  | { type: 'files'; files: AnnouncedFile[] }
   | { type: 'fileStatus'; index: number; status: FileStatus }
   | { type: 'progress'; index: number; sent: number; speed: number }
   | { type: 'done'; result: RunResult }
@@ -92,6 +102,7 @@ export function sessionReducer(state: UploadSessionState, event: RunnerEvent): U
           size: file.size,
           sent: file.uploaded ? file.size : 0,
           status: file.uploaded ? 'uploaded' : 'queued',
+          ...(file.needsPick ? { needsPick: true } : {}),
         })),
       };
     case 'fileStatus':

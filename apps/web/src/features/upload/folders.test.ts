@@ -101,7 +101,7 @@ describe('collectEntries', () => {
         dirEntry('/photos/2030', [fileEntry('/photos/2030/b.jpg')]),
       ]),
     ];
-    const picked = await collectEntries(entries);
+    const { files: picked } = await collectEntries(entries);
     expect(picked.map((p) => [p.path, p.file.name])).toEqual([
       ['', 'loose.txt'],
       ['photos', 'a.jpg'],
@@ -111,25 +111,31 @@ describe('collectEntries', () => {
 
   it('keeps reading until readEntries returns an empty batch', async () => {
     const children = Array.from({ length: 250 }, (_, i) => fileEntry(`/big/f${i}.txt`));
-    const picked = await collectEntries([dirEntry('/big', children, 100)]);
+    const { files: picked } = await collectEntries([dirEntry('/big', children, 100)]);
     expect(picked).toHaveLength(250);
     expect(new Set(picked.map((p) => p.file.name)).size).toBe(250);
   });
 
-  it('skips system files and unreadable entries', async () => {
+  it('skips system files and reports unreadable entries', async () => {
     const broken: FileEntryLike = {
       ...fileEntry('/d/broken.txt'),
       file: (_success, failure) => failure?.(new Error('gone')),
     };
-    const picked = await collectEntries([
+    const lockedFolder: DirectoryEntryLike = {
+      ...dirEntry('/d/locked', []),
+      createReader: () => ({ readEntries: (_ok, failure) => failure?.(new Error('denied')) }),
+    };
+    const { files: picked, unreadable } = await collectEntries([
       dirEntry('/d', [
         fileEntry('/d/.DS_Store'),
         fileEntry('/d/Thumbs.db'),
         broken,
+        lockedFolder,
         fileEntry('/d/ok.txt'),
       ]),
     ]);
     expect(picked.map((p) => p.file.name)).toEqual(['ok.txt']);
+    expect(unreadable).toEqual(['d/broken.txt', 'd/locked']);
   });
 });
 
@@ -140,13 +146,16 @@ describe('startCollectDrop', () => {
       items: [{ kind: 'file', webkitGetAsEntry: () => entry }],
       files: [],
     } as unknown as DataTransfer;
-    const picked = await startCollectDrop(data);
+    const { files: picked } = await startCollectDrop(data);
     expect(picked.map((p) => [p.path, p.file.name])).toEqual([['docs', 'a.txt']]);
   });
 
   it('falls back to the flat file list without the entries API', async () => {
     const file = new File(['a'], 'a.txt');
     const data = { items: [{ kind: 'file' }], files: [file] } as unknown as DataTransfer;
-    expect(await startCollectDrop(data)).toEqual([{ file, path: '' }]);
+    expect(await startCollectDrop(data)).toEqual({
+      files: [{ file, path: '' }],
+      unreadable: [],
+    });
   });
 });

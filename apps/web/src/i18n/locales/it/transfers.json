@@ -30,6 +30,8 @@
     "folderRemoved": "Cartella {{name}} rimossa.",
     "filesAdded_one": "{{count}} file aggiunto.",
     "filesAdded_other": "{{count}} file aggiunti.",
+    "unreadable_one": "{{count}} elemento non si può leggere e non è stato aggiunto:",
+    "unreadable_other": "{{count}} elementi non si possono leggere e non sono stati aggiunti:",
     "duplicatesSkipped_one": "{{count}} duplicato ignorato.",
     "duplicatesSkipped_other": "{{count}} duplicati ignorati.",
     "fileRemoved": "{{name}} rimosso.",
@@ -75,6 +77,7 @@
     }
   },
   "progress": {
+    "pickAgain": "Il browser non ha più questi file, inviati in una visita precedente. Selezionali di nuovo per rimandarli: {{files}}.",
     "total": "Avanzamento totale",
     "fileProgress": "Avanzamento di {{name}}",
     "ofTotal": "{{sent}} di {{total}}",

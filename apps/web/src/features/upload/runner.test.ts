@@ -450,6 +450,58 @@ describe('TransferRunner with parallel uploads', () => {
     expect(stateOf(again).phase).toBe('done');
   });
 
+  it('goes on when the server does not answer for a moment while it encrypts', async () => {
+    const down = (status: number) =>
+      new ApiError({ status, code: 'SERVICE_UNAVAILABLE', message: 'down' });
+    const getTransfer = vi
+      .fn()
+      .mockRejectedValueOnce(down(0))
+      .mockRejectedValueOnce(down(502))
+      .mockRejectedValueOnce(down(429))
+      .mockResolvedValue(makeTransferDetail({ status: 'uploading' }));
+    const h = setup({ getTransfer });
+    await h.runner.run({ create, chunkSize: 1, files: items(1) });
+    expect(getTransfer).toHaveBeenCalledTimes(4);
+    expect(stateOf(h).phase).toBe('done');
+  });
+
+  it('stops asking after a while, and at once when the draft is gone', async () => {
+    for (const [status, calls] of [
+      [503, 8],
+      [404, 1],
+    ] as const) {
+      const getTransfer = vi.fn(() =>
+        Promise.reject(new ApiError({ status, code: 'SERVICE_UNAVAILABLE', message: 'x' })),
+      );
+      const h = setup({ getTransfer });
+      await h.runner.run({ create, chunkSize: 1, files: items(1) });
+      expect(getTransfer).toHaveBeenCalledTimes(calls);
+      expect(stateOf(h).phase).toBe('error');
+    }
+  });
+
+  it('says which failed files the browser no longer has', async () => {
+    const aborted = {
+      id: 'u1',
+      fileName: 'f0.txt',
+      path: 'folder',
+      totalSize: 2,
+      status: 'aborted' as const,
+      expiresAt: 4_100_000_000,
+    };
+    const h = setup({
+      getTransfer: vi.fn(() =>
+        Promise.resolve(makeTransferDetail({ status: 'uploading', uploads: [aborted] })),
+      ),
+    });
+    const files = items(2).map((item, index) => (index === 0 ? { ...item, file: null } : item));
+    await h.runner.run({ transferId: 'draft1', chunkSize: 1, files });
+    expect(stateOf(h).files.map((f) => [f.status, f.needsPick])).toEqual([
+      ['error', true],
+      ['uploaded', undefined],
+    ]);
+  });
+
   it('finds a failed file whose name was cleaned by the server, not another of the same size', async () => {
     const aborted = {
       id: 'u1',
