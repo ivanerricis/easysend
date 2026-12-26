@@ -57,6 +57,10 @@
       "title": "Link chiuso",
       "description": "Il proprietario ha chiuso questo link di caricamento. Chiedigliene uno nuovo se devi ancora inviare dei file."
     },
+    "suspended": {
+      "title": "Link non disponibile",
+      "description": "Al momento questo link non accetta file. Riprova più tardi o contatta chi te lo ha inviato."
+    },
     "full": {
       "title": "Non si accettano altri invii",
       "description": "Questo link ha raggiunto il numero massimo di invii. Chiedi al proprietario un nuovo link."

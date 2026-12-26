@@ -144,6 +144,7 @@ describe('SubmitPage', () => {
     ['REQUEST_NOT_FOUND', 'Link not valid'],
     ['REQUEST_EXPIRED', 'Link expired'],
     ['REQUEST_REVOKED', 'Link closed'],
+    ['REQUEST_SUSPENDED', 'Link not available'],
     ['REQUEST_FULL', 'No more uploads accepted'],
   ])('shows %s as a page message', async (code, title) => {
     renderPage({ [INFO]: apiError(code === 'REQUEST_NOT_FOUND' ? 404 : 410, code) });

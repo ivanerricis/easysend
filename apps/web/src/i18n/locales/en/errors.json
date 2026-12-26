@@ -40,6 +40,7 @@
   "REQUEST_NOT_FOUND": "Upload request not found.",
   "REQUEST_EXPIRED": "This upload link has expired.",
   "REQUEST_REVOKED": "This upload link has been revoked.",
+  "REQUEST_SUSPENDED": "This upload link is not accepting files at the moment.",
   "REQUEST_FULL": "This upload link has reached the maximum number of uploads.",
   "REQUEST_SIZE_LIMIT": "The files exceed the total size allowed for this upload link.",
   "SETUP_ALREADY_COMPLETED": "The setup has already been completed.",

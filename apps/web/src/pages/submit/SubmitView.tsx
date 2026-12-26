@@ -58,6 +58,7 @@ const PAGE_LEVEL_CODES = new Set([
   'REQUEST_NOT_FOUND',
   'REQUEST_EXPIRED',
   'REQUEST_REVOKED',
+  'REQUEST_SUSPENDED',
   'REQUEST_FULL',
 ]);
 /** Errors that mean the stored draft can never be resumed. */

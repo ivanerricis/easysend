@@ -23,7 +23,7 @@ paths:
 - Formato v1: AES-256-GCM a segmenti da 64 KiB, record `ciphertext ‖ tag`, nonce = prefisso casuale 7 byte ‖ indice uint32 ‖ flag ultimo (STREAM); chiave dati per file wrapped con la chiave `file` in formato `v1:`.
 - `used_bytes` = somma in chiaro dei file completati. Quota: `used_bytes + upload in volo + Upload-Length ≤ quota`; spazio: su disco locale `libero − riserva ≥ 2 × dimensione`, con S3 `libero(TMP_UPLOAD_DIR) − riserva ≥ 1 × dimensione` (vedi `storage.md`), sottraendo ciò che gli altri upload devono ancora scrivere: tutti quelli dello stesso trasferimento, più quelli altrui in cifratura o attivi negli ultimi 15 minuti (`holdsSpace`, controllo nella transazione di `registerUpload`).
 - Upload di un ospite (richiesta di file): lo spazio è riservato sulla quota del proprietario, quindi scade prima: 1 ora se non arriva nulla, poi 6 ore senza attività (`GUEST_UPLOAD_*`), mai oltre `INCOMPLETE_UPLOAD_TTL_HOURS`. Revocare o eliminare la richiesta cancella gli invii in corso.
-- Id degli upload tus validati con lo schema Zod prima di ogni accesso al DB. Non si usa `cleanUpExpiredUploads` di tus (cancellerebbe upload in elaborazione).
+- Id degli upload tus validati con lo schema Zod prima di ogni accesso al DB. Solo `POST`, `HEAD`, `PATCH`, `DELETE` e `OPTIONS`: il `GET` di tus restituirebbe il file non ancora cifrato, quindi risponde 404. Non si usa `cleanUpExpiredUploads` di tus (cancellerebbe upload in elaborazione).
 - Migrazioni all'avvio: backup `sqlite.backup()` prima di ogni migrazione su DB non vuoto (ultimi 5).
 
 ## Cartelle (fase 10)

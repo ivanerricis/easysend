@@ -45,6 +45,8 @@ export const ERROR_MEANINGS: Record<ErrorCode, string> = {
     'No such upload request, or not visible to the caller (existence is never revealed).',
   REQUEST_EXPIRED: 'The upload request is expired.',
   REQUEST_REVOKED: 'The upload request was revoked by its owner or an admin.',
+  REQUEST_SUSPENDED:
+    'The owner of the upload request is disabled: the link works again once they are enabled.',
   REQUEST_FULL: 'The maximum number of submissions of the upload request was reached.',
   REQUEST_SIZE_LIMIT: 'The upload would exceed the total size limit of the upload request.',
   SETUP_ALREADY_COMPLETED: 'The setup wizard was already completed.',

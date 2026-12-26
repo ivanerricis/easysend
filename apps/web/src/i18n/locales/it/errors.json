@@ -40,6 +40,7 @@
   "REQUEST_NOT_FOUND": "Richiesta di caricamento non trovata.",
   "REQUEST_EXPIRED": "Questo link di caricamento è scaduto.",
   "REQUEST_REVOKED": "Questo link di caricamento è stato revocato.",
+  "REQUEST_SUSPENDED": "Questo link di caricamento al momento non accetta file.",
   "REQUEST_FULL": "Questo link di caricamento ha raggiunto il numero massimo di invii.",
   "REQUEST_SIZE_LIMIT": "I file superano la dimensione totale consentita da questo link di caricamento.",
   "SETUP_ALREADY_COMPLETED": "L'installazione è già stata completata.",
