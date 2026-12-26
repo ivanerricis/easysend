@@ -53,6 +53,12 @@ function readFile(entry: FileEntryLike): Promise<File> {
   return new Promise((resolve, reject) => entry.file(resolve, reject));
 }
 
+/** What a drop holds, and the paths of what the browser could not read. */
+export interface DropResult {
+  files: PickedFile[];
+  unreadable: string[];
+}
+
 /** `readEntries` returns small batches (about 100): call it until it returns an empty one. */
 async function readAll(directory: DirectoryEntryLike): Promise<EntryLike[]> {
   const reader = directory.createReader();
@@ -67,40 +73,45 @@ async function readAll(directory: DirectoryEntryLike): Promise<EntryLike[]> {
 }
 
 /**
- * Walks dropped entries recursively. Unreadable entries are skipped; system files are dropped.
+ * Walks dropped entries recursively. System files are dropped; what cannot be read (a file, or a
+ * folder with all it holds) is left out and reported in `unreadable`.
  * The path of a file is its folder inside what was dropped (the dropped folder's own name is
  * the first segment), "" for loose files.
  */
-export async function collectEntries(entries: EntryLike[]): Promise<PickedFile[]> {
-  const result: PickedFile[] = [];
+export async function collectEntries(entries: EntryLike[]): Promise<DropResult> {
+  const files: PickedFile[] = [];
+  const unreadable: string[] = [];
   const visit = async (entry: EntryLike): Promise<void> => {
     try {
       if (entry.isFile) {
         if (isSystemFile(entry.name)) return;
         const file = await readFile(entry as FileEntryLike);
-        result.push({ file, path: folderOf(entry.fullPath) });
+        files.push({ file, path: folderOf(entry.fullPath) });
       } else if (entry.isDirectory) {
         for (const child of await readAll(entry as DirectoryEntryLike)) await visit(child);
       }
     } catch {
-      // A file that disappeared or cannot be read is left out.
+      unreadable.push(entry.fullPath.replace(/^\/+/, ''));
     }
   };
   for (const entry of entries) await visit(entry);
-  return result;
+  return { files, unreadable };
 }
 
 /**
  * Files of a drop. Entries must be taken synchronously from the event (the item list is cleared
  * once the handler returns); browsers without the entries API fall back to the flat file list.
  */
-export function startCollectDrop(data: DataTransfer): Promise<PickedFile[]> {
+export function startCollectDrop(data: DataTransfer): Promise<DropResult> {
   const items = Array.from(data.items ?? []).filter((item) => item.kind === 'file');
   const entries = items.map((item) =>
     typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null,
   );
   if (entries.length === 0 || entries.some((entry) => entry === null)) {
-    return Promise.resolve(pickedFromInput(Array.from(data.files), false));
+    return Promise.resolve({
+      files: pickedFromInput(Array.from(data.files), false),
+      unreadable: [],
+    });
   }
   return collectEntries(entries as unknown as EntryLike[]);
 }

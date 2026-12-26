@@ -3,7 +3,7 @@ import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { deleteTransfer, finalizeTransfer, getTransfer, createTransfer } from '@/lib/api/transfers';
 import { TransferRunner, type RunParams, type RunnerDeps, type UploadItem } from './runner';
 import { createFileUpload } from './tus-file';
-import { initialSessionState, sessionReducer, type RunnerEvent } from './types';
+import { initialSessionState, sessionReducer, type PickedFile, type RunnerEvent } from './types';
 
 const defaultDeps: RunnerDeps<CreateTransferInput> = {
   createTransfer,
@@ -85,17 +85,25 @@ export function useUploadSession<C = CreateTransferInput>(options: Options<C> = 
     await runner?.cancel();
   }, []);
 
-  /** Continues after an error: files already received are skipped, the draft is reused. */
-  const retry = useCallback(() => {
-    const params = paramsRef.current;
-    if (!params) return;
-    const current = stateRef.current;
-    const items: UploadItem[] = params.files.map((item, index) => {
-      const status = current.files[index]?.status;
-      return { ...item, uploaded: status === 'uploaded' || status === 'ready' };
-    });
-    launch({ ...params, transferId: current.transferId ?? params.transferId, files: items });
-  }, [launch]);
+  /**
+   * Continues after an error: files already received are skipped, the draft is reused. `picked`
+   * holds the failed files the browser no longer had (`needsPick`), in their order.
+   */
+  const retry = useCallback(
+    (picked: readonly PickedFile[] = []) => {
+      const params = paramsRef.current;
+      if (!params) return;
+      const current = stateRef.current;
+      const again = [...picked];
+      const items: UploadItem[] = params.files.map((item, index) => {
+        const status = current.files[index]?.status;
+        const file = item.file ?? (status === 'error' ? (again.shift()?.file ?? null) : null);
+        return { ...item, file, uploaded: status === 'uploaded' || status === 'ready' };
+      });
+      launch({ ...params, transferId: current.transferId ?? params.transferId, files: items });
+    },
+    [launch],
+  );
 
   // Warn before closing the tab while a transfer is in progress.
   const active = ACTIVE_PHASES.has(state.phase);

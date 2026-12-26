@@ -30,6 +30,8 @@
     "folderRemoved": "Folder {{name}} removed.",
     "filesAdded_one": "{{count}} file added.",
     "filesAdded_other": "{{count}} files added.",
+    "unreadable_one": "{{count}} item cannot be read and was not added:",
+    "unreadable_other": "{{count}} items cannot be read and were not added:",
     "duplicatesSkipped_one": "{{count}} duplicate skipped.",
     "duplicatesSkipped_other": "{{count}} duplicates skipped.",
     "fileRemoved": "{{name}} removed.",
@@ -75,6 +77,7 @@
     }
   },
   "progress": {
+    "pickAgain": "The browser no longer has these files, sent in an earlier visit. Select them again to resend them: {{files}}.",
     "total": "Total progress",
     "fileProgress": "Progress of {{name}}",
     "ofTotal": "{{sent}} of {{total}}",

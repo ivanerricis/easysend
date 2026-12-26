@@ -1,4 +1,4 @@
-import { act, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -40,6 +40,32 @@ describe('useProgressAnnouncement', () => {
 });
 
 describe('UploadProgressPanel', () => {
+  it('asks to choose again a failed file that the browser no longer has', () => {
+    const state = stateWith(['uploaded', 'error']);
+    state.phase = 'error';
+    state.files[1] = { ...state.files[1]!, needsPick: true, size: 3 };
+    const onRetry = vi.fn();
+    const noop = () => undefined;
+    renderWithProviders(
+      <UploadProgressPanel
+        state={state}
+        onPause={noop}
+        onResume={noop}
+        onCancel={noop}
+        onRetry={onRetry}
+        onBack={noop}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    const input = screen.getByTestId('retry-input');
+    fireEvent.change(input, { target: { files: [new File(['no'], 'other.txt')] } });
+    expect(screen.getByText(/not found among/i)).toHaveTextContent('f1.txt');
+    expect(onRetry).not.toHaveBeenCalled();
+    const file = new File(['abc'], 'f1.txt');
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(onRetry).toHaveBeenCalledWith([{ file, path: '' }]);
+  });
+
   it('draws again only the row of the file that moved', async () => {
     let state = stateWith(['uploading', ...Array.from({ length: 50 }, () => 'queued' as const)]);
     let update: (next: UploadSessionState) => void = () => undefined;

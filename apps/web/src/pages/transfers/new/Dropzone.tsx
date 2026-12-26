@@ -6,6 +6,9 @@ import { pickedFromInput, startCollectDrop } from '@/features/upload/folders';
 import type { PickedFile } from '@/features/upload/types';
 import { cn } from '@/lib/utils';
 
+/** Unreadable paths written out in the warning; the count covers them all. */
+const MAX_LISTED = 5;
+
 interface DropzoneProps {
   onFiles: (files: PickedFile[]) => void;
   disabled?: boolean;
@@ -26,6 +29,12 @@ export function Dropzone({ onFiles, disabled, describedBy, invalid, buttonId }: 
   const folderRef = useRef<HTMLInputElement>(null);
   const depth = useRef(0);
   const [dragging, setDragging] = useState(false);
+  const [unreadable, setUnreadable] = useState<string[]>([]);
+
+  const report = (files: PickedFile[], failed: string[] = []) => {
+    setUnreadable(failed);
+    if (files.length > 0) onFiles(files);
+  };
 
   const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).includes('Files');
 
@@ -52,9 +61,9 @@ export function Dropzone({ onFiles, disabled, describedBy, invalid, buttonId }: 
         setDragging(false);
         if (disabled) return;
         // Entries are read before the first await: the browser clears the event data afterwards.
-        void startCollectDrop(event.dataTransfer).then((files) => {
-          if (files.length > 0) onFiles(files);
-        });
+        void startCollectDrop(event.dataTransfer).then((result) =>
+          report(result.files, result.unreadable),
+        );
       }}
       className={cn(
         'flex flex-col items-center gap-3 border-2 border-dashed px-4 py-8 text-center transition-colors',
@@ -77,7 +86,7 @@ export function Dropzone({ onFiles, disabled, describedBy, invalid, buttonId }: 
         onChange={(event) => {
           const files = pickedFromInput(event.target.files, false);
           event.target.value = ''; // the same file can be picked again after removing it
-          if (files.length > 0) onFiles(files);
+          report(files);
         }}
       />
       <input
@@ -92,7 +101,7 @@ export function Dropzone({ onFiles, disabled, describedBy, invalid, buttonId }: 
         onChange={(event) => {
           const files = pickedFromInput(event.target.files, true);
           event.target.value = '';
-          if (files.length > 0) onFiles(files);
+          report(files);
         }}
       />
       <div className="flex flex-wrap justify-center gap-2">
@@ -117,6 +126,13 @@ export function Dropzone({ onFiles, disabled, describedBy, invalid, buttonId }: 
           {t('transfers.new.chooseFolder')}
         </Button>
       </div>
+      {unreadable.length > 0 ? (
+        <p role="alert" className="text-destructive max-w-full text-sm break-words">
+          {t('transfers.new.unreadable', { count: unreadable.length })}{' '}
+          {unreadable.slice(0, MAX_LISTED).join(', ')}
+          {unreadable.length > MAX_LISTED ? '…' : ''}
+        </p>
+      ) : null}
     </div>
   );
 }
