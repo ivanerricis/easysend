@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DRAFT_STORAGE_KEY,
   clearDraft,
+  forgetUploads,
   loadDraft,
   matchPickedFiles,
   saveDraft,
@@ -10,6 +11,7 @@ import {
 } from './draft';
 
 const draft: DraftRecord = {
+  userId: 'u1',
   transferId: 't1',
   values: {
     mode: 'email',
@@ -26,16 +28,42 @@ const draft: DraftRecord = {
 describe('draft storage', () => {
   it('round-trips and clears', () => {
     saveDraft(draft);
-    expect(loadDraft()).toEqual(draft);
+    expect(loadDraft('u1')).toEqual(draft);
     clearDraft();
-    expect(loadDraft()).toBeNull();
+    expect(loadDraft('u1')).toBeNull();
   });
 
   it('ignores corrupt data', () => {
     window.localStorage.setItem(DRAFT_STORAGE_KEY, '{not json');
-    expect(loadDraft()).toBeNull();
+    expect(loadDraft('u1')).toBeNull();
     window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ transferId: 1 }));
-    expect(loadDraft()).toBeNull();
+    expect(loadDraft('u1')).toBeNull();
+  });
+
+  it('is only for its owner: anyone else finds nothing and it is removed', () => {
+    saveDraft(draft);
+    expect(loadDraft('someone-else')).toBeNull();
+    expect(window.localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+    // Stored by a version that did not record the owner.
+    window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ ...draft, userId: undefined }));
+    expect(loadDraft('u1')).toBeNull();
+    expect(window.localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+  });
+
+  it('forgets the uploads of the account but not the ones sent through a request link', () => {
+    saveDraft(draft);
+    const guest = JSON.stringify({ transferId: 'guest1', submissionToken: 's' });
+    window.localStorage.setItem('easysend-submission-tok', guest);
+    window.localStorage.setItem('tus::easysend-t1--secret.pdf-1::1', '{}');
+    window.localStorage.setItem('tus::easysend-guest1--mine.pdf-1::2', '{}');
+    window.localStorage.setItem('easysend-theme', 'dark');
+    forgetUploads();
+    expect(Object.keys(window.localStorage).sort()).toEqual([
+      'easysend-submission-tok',
+      'easysend-theme',
+      'tus::easysend-guest1--mine.pdf-1::2',
+    ]);
+    window.localStorage.clear();
   });
 
   it('never stores a password field', () => {
@@ -50,7 +78,7 @@ describe('draft files without a path', () => {
       DRAFT_STORAGE_KEY,
       JSON.stringify({ ...draft, files: [{ name: 'a.txt', size: 3, lastModified: 1 }] }),
     );
-    expect(loadDraft()?.files).toEqual([{ name: 'a.txt', size: 3, lastModified: 1, path: '' }]);
+    expect(loadDraft('u1')?.files).toEqual([{ name: 'a.txt', size: 3, lastModified: 1, path: '' }]);
     clearDraft();
   });
 });

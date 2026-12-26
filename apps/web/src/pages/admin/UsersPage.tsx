@@ -223,7 +223,7 @@ export default function UsersPage() {
                               label: t('admin.users.reset2fa.action'),
                               icon: KeyRound,
                               onSelect: () => setResetting(user),
-                              hidden: !user.totpEnabled,
+                              hidden: isSelf || !user.totpEnabled,
                             },
                             {
                               key: 'delete',

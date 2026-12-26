@@ -1164,7 +1164,15 @@ Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_IN
 
 Start TOTP enrolment: returns the secret
 
-**Auth:** `session` · **CSRF:** required · **Success:** `200` json · **Id:** `me.2faSetup`
+**Auth:** `session` · **CSRF:** required · **Rate limit:** `reauth` · **Success:** `200` json · **Id:** `me.2faSetup`
+
+**Body** (`application/json`)
+
+```ts
+{
+  password: string (min 1, max 128)
+}
+```
 
 **Response `200`**
 
@@ -1178,10 +1186,12 @@ Start TOTP enrolment: returns the secret
 **Errors**
 
 - `409` `CONFLICT`: The request conflicts with the current state of the resource.
+- `429` `ACCOUNT_LOCKED`: Temporarily blocked after too many failed logins or re-authentications; see `Retry-After`.
+- `403` `PASSWORD_INCORRECT`: The password supplied for confirmation or unlock is wrong.
 
-Also possible: `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
+Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
 
-**Notes:** `CONFLICT` when 2FA is already enabled. The secret becomes active only after `enable`.
+**Notes:** Requires the password. `CONFLICT` when 2FA is already enabled. The secret becomes active only after `enable`.
 
 ### `POST /api/me/2fa/enable`
 
@@ -1520,11 +1530,12 @@ No body.
 
 **Errors**
 
+- `409` `CONFLICT`: The request conflicts with the current state of the resource.
 - `404` `USER_NOT_FOUND`: No user with that id.
 
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `FORBIDDEN`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
 
-**Notes:** Removes the TOTP secret and recovery codes and destroys the sessions. A regular user can log in with the password only (and enable 2FA again); an admin must enrol 2FA again at the next login (`mfa_setup_required`).
+**Notes:** Removes the TOTP secret and recovery codes and destroys the sessions. A regular user can log in with the password only (and enable 2FA again); an admin must enrol 2FA again at the next login (`mfa_setup_required`). Resetting your own 2FA is not allowed (`CONFLICT`).
 
 ### `DELETE /api/admin/users/:id`
 

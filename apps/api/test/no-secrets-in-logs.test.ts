@@ -124,7 +124,7 @@ describe('no secrets in logs or audit rows', () => {
     });
     secrets.add('wrong current password', 'wrong-current-password');
     const setup = bodyAs<{ secret: string; otpauthUri: string }>(
-      await meClient.post('/api/me/2fa/setup'),
+      await meClient.post('/api/me/2fa/setup', { body: { password: changed } }),
     );
     secrets.add('enrolment secret', setup.secret);
     secrets.add('otpauth uri', setup.otpauthUri);

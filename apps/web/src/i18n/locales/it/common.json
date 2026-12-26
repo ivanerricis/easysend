@@ -25,7 +25,8 @@
     "profile": "Profilo",
     "theme": "Tema",
     "language": "Lingua",
-    "logout": "Esci"
+    "logout": "Esci",
+    "logoutFailed": "Uscita non riuscita: sei ancora collegato. Riprova."
   },
   "theme": {
     "label": "Tema",

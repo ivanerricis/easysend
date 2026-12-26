@@ -294,7 +294,7 @@ describe('PATCH /api/admin/users/:id', () => {
 
 describe('POST /api/admin/users/:id/reset-2fa', () => {
   it('clears 2FA state, revokes sessions and audits', async () => {
-    const { t, client } = await adminSetup();
+    const { t, client, admin } = await adminSetup();
     const user = await t.createUser({ totp: true });
     const victim = loginAs(t, user);
     // Seed recovery codes through the real endpoint.
@@ -314,6 +314,10 @@ describe('POST /api/admin/users/:id/reset-2fa', () => {
       t.db.db.select().from(recoveryCodes).where(eq(recoveryCodes.userId, user.id)).all(),
     ).toHaveLength(0);
     expect(auditRows(t, 'admin.2fa_reset')).toHaveLength(1);
+
+    const own = await client.post(`/api/admin/users/${admin.id}/reset-2fa`);
+    expect(errorCode(own)).toBe('CONFLICT');
+    expect((await client.get('/api/admin/users')).status).toBe(200);
 
     const missing = await client.post('/api/admin/users/nope/reset-2fa');
     expect(errorCode(missing)).toBe('USER_NOT_FOUND');
