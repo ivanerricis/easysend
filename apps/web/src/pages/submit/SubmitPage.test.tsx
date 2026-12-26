@@ -1,6 +1,7 @@
-﻿import { fireEvent, screen, waitFor } from '@testing-library/react';
+﻿import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { queryKeys } from '@/app/query';
 import { clearSubmissionDraft, loadSubmissionDraft } from '@/features/upload/submission';
 import type { FileUploadOptions } from '@/features/upload/tus-file';
 import { apiError, makePublicSettings, renderWithProviders } from '@/test/render';
@@ -286,6 +287,44 @@ describe('SubmitPage', () => {
     // The expiry is reported as a page level message, not inside the progress panel.
     await screen.findByRole('heading', { level: 1, name: 'Link expired' });
     expect(loadSubmissionDraft(TOKEN)).toBeNull();
+  });
+
+  it('keeps the interrupted upload on screen when reading the request again fails', async () => {
+    let down = false;
+    const { api, queryClient } = renderPage(
+      happyRoutes({
+        [INFO]: () => (down ? apiError(500, 'INTERNAL_ERROR') : openInfo()),
+        [`POST ${BASE}/submissions/tr1/finalize`]: () => {
+          down = true;
+          return apiError(404, 'TRANSFER_NOT_FOUND');
+        },
+      }),
+    );
+    await screen.findByLabelText(/Your name/);
+    pickFiles([photo]);
+    fireEvent.click(screen.getByRole('button', { name: 'Send files' }));
+    await waitFor(() =>
+      expect(queryClient.getQueryState(queryKeys.submitRequest(TOKEN))?.status).toBe('error'),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50))); // the page hears it later
+    expect(api.callsTo(INFO)).toHaveLength(2);
+    expect(screen.getByRole('heading', { level: 1, name: 'Contract documents' })).toBeVisible();
+    expect(screen.getByText('photo.jpg')).toBeInTheDocument();
+  });
+
+  it('says so when the request cannot be read after the password', async () => {
+    let unlocked = false;
+    renderPage({
+      [INFO]: () =>
+        unlocked ? apiError(500, 'INTERNAL_ERROR') : { locked: true, expiresAt: future },
+      [`POST ${BASE}/unlock`]: () => {
+        unlocked = true;
+        return { status: 204 };
+      },
+    });
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible();
   });
 
   it('keeps a resumable draft with the submission token while the server encrypts', async () => {

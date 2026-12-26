@@ -1,6 +1,7 @@
 import { staticConfig } from '@easysend/shared';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { queryKeys } from '@/app/query';
 import { DRAFT_STORAGE_KEY, loadDraft, saveDraft } from '@/features/upload/draft';
 import { makeTransferDetail } from '@/features/upload/fixtures';
 import type { FileUploadOptions } from '@/features/upload/tus-file';
@@ -276,6 +277,25 @@ describe('NewTransferPage upload flow', () => {
       );
       await waitFor(() => expect(loadDraft()).toBeNull());
     }, 15_000);
+  });
+
+  it('keeps the running upload on screen when reading the limits again fails', async () => {
+    uploads.hold = true;
+    let down = false;
+    const { queryClient } = await renderPage({
+      'GET /api/config': () => (down ? apiError(500, 'INTERNAL_ERROR') : config),
+      'POST /api/transfers': { status: 201, body: draftTransfer },
+    });
+    pickFiles([photo]);
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+    await screen.findByRole('button', { name: 'Pause' });
+
+    // What the browser does by itself when the connection comes back.
+    down = true;
+    await act(() => queryClient.refetchQueries({ queryKey: queryKeys.config }));
+    expect(queryClient.getQueryState(queryKeys.config)?.status).toBe('error');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50))); // the page hears it later
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
   });
 
   it('stores the draft (without the password) while the upload runs', async () => {
