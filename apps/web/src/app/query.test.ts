@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createQueryClient, invalidateTransferData, queryKeys } from './query';
+import { clearUserData, createQueryClient, invalidateTransferData, queryKeys } from './query';
 
 describe('invalidateTransferData', () => {
   it('refreshes the user and the admin views of a transfer, and nothing else', () => {
@@ -18,5 +18,24 @@ describe('invalidateTransferData', () => {
 
     for (const key of stale) expect(client.getQueryState(key)?.isInvalidated, key[0]).toBe(true);
     for (const key of kept) expect(client.getQueryState(key)?.isInvalidated, key[0]).toBe(false);
+  });
+});
+
+describe('clearUserData', () => {
+  it('drops what belongs to the user and keeps the public pages', () => {
+    const client = createQueryClient();
+    const dropped = [queryKeys.me, queryKeys.transfers.list(), queryKeys.admin.users()];
+    const kept = [
+      queryKeys.publicSettings,
+      queryKeys.download('token'),
+      queryKeys.submitRequest('token'),
+    ];
+    for (const key of [queryKeys.session, ...dropped, ...kept]) client.setQueryData(key, {});
+
+    clearUserData(client);
+
+    expect(client.getQueryData(queryKeys.session)).toBeNull();
+    for (const key of dropped) expect(client.getQueryData(key), key[0]).toBeUndefined();
+    for (const key of kept) expect(client.getQueryData(key), key[0]).toBeDefined();
   });
 });
