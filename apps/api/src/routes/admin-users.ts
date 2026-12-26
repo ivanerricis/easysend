@@ -94,9 +94,12 @@ export function adminUsersRouter(ctx: AppContext): Router {
   router.post('/admin/users', ...endpointGuards(ctx.csrf, 'users.create'), async (req, res) => {
     const body = validBody<CreateUserRequest>(req);
     const email = normalizeEmail(body.email);
-    if (db.select({ id: users.id }).from(users).where(eq(users.email, email)).get()) {
-      throw new AppError('EMAIL_ALREADY_EXISTS', 'A user with that email already exists');
-    }
+    const assertEmailFree = (): void => {
+      if (db.select({ id: users.id }).from(users).where(eq(users.email, email)).get()) {
+        throw new AppError('EMAIL_ALREADY_EXISTS', 'A user with that email already exists');
+      }
+    };
+    assertEmailFree();
 
     // Without a password the stored hash is that of a random secret nobody knows: the user sets
     // a real one through the welcome link.
@@ -105,6 +108,8 @@ export function adminUsersRouter(ctx: AppContext): Router {
     const welcomeToken = body.password === undefined ? randomToken() : undefined;
 
     const id = db.transaction((tx) => {
+      // Again: another request may have created the user while the password was being hashed.
+      assertEmailFree();
       const created = tx
         .insert(users)
         .values({
