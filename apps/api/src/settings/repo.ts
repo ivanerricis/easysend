@@ -18,6 +18,7 @@ import {
 } from '@easysend/shared';
 import type { Clock } from '../clock.js';
 import { nowSeconds } from '../clock.js';
+import type { Logger } from '../logger.js';
 import { decryptSecret, encryptSecret } from '../crypto/aead.js';
 import type { DerivedKeys, KeyPurpose } from '../crypto/keys.js';
 import type { Db } from '../db/client.js';
@@ -151,8 +152,9 @@ export function createSettingsRepo(deps: {
   db: Db;
   keys: Pick<DerivedKeys, 'smtp' | 'totp' | 'storage'>;
   clock: Clock;
+  logger?: Logger;
 }): SettingsRepo {
-  const { db, keys, clock } = deps;
+  const { db, keys, clock, logger } = deps;
   const keyFor = (purpose: KeyPurpose): Buffer => {
     if (purpose === 'smtp') return keys.smtp;
     if (purpose === 'totp') return keys.totp;
@@ -170,16 +172,22 @@ export function createSettingsRepo(deps: {
     if (!row) return undefined;
     let value: unknown = row.value;
     const purpose = ENCRYPTED_KEYS[key];
+    // The app goes on as if it were not set (no SMTP, files on the local disk): say so, once per
+    // read thanks to the cache, and with the name only.
+    const unreadable = (reason: 'decrypt' | 'schema'): undefined => {
+      logger?.error({ setting: key, reason }, 'stored setting unreadable: treated as not set');
+      return undefined;
+    };
     if (row.isEncrypted) {
-      if (!purpose || typeof value !== 'string') return undefined;
+      if (!purpose || typeof value !== 'string') return unreadable('decrypt');
       try {
         value = JSON.parse(decryptSecret(keyFor(purpose), purpose, value));
       } catch {
-        return undefined;
+        return unreadable('decrypt');
       }
     }
     const parsed = SETTING_SCHEMAS[key].safeParse(value);
-    return parsed.success ? (parsed.data as SettingValues[K]) : undefined;
+    return parsed.success ? (parsed.data as SettingValues[K]) : unreadable('schema');
   };
 
   const repo: SettingsRepo = {

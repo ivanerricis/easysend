@@ -50,13 +50,20 @@ describe('settings repository', () => {
 
   it('cannot read encrypted values with another key', async () => {
     const { db, repo, clock } = await makeRepo();
+    const { lines, logger } = memoryLogger();
     repo.set('smtp', smtpSettings);
     const other = createSettingsRepo({
       db: db.db,
       keys: deriveKeys({ ...TEST_SECRETS, appSecretKey: Buffer.alloc(32, 7) }),
       clock,
+      logger,
     });
     expect(other.get('smtp')).toBeUndefined();
+    expect(other.get('smtp')).toBeUndefined();
+    // Reported once, with the name of the setting and nothing of its value.
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('"setting":"smtp"');
+    expect(lines[0]).not.toMatch(/v1:|hunter2/);
   });
 
   it('stores plain settings as JSON and overwrites them', async () => {

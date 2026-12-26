@@ -67,8 +67,10 @@ export interface FakeS3 {
   /** UploadPart of this part number answers 500 this many times (then works). */
   failPartNumber: number | undefined;
   failPartTimes: number;
-  /** Next CompleteMultipartUpload answers 500 once. */
-  failComplete: boolean;
+  /** CompleteMultipartUpload answers 500 this many times (then works). */
+  failCompleteTimes: number;
+  /** The next CompleteMultipartUpload works, but its answer is a 500. */
+  loseCompleteAnswer: boolean;
   /** Callback after every received body (flow-control assertions). */
   onBody: ((request: FakeS3Request) => void) | undefined;
   /** Starts a real HTTP server on 127.0.0.1 (path-style endpoint `http://127.0.0.1:<port>`). */
@@ -106,7 +108,8 @@ export function createFakeS3(options: FakeS3Options = {}): FakeS3 {
     maxBodyBytes: 0,
     failPartNumber: undefined,
     failPartTimes: 0,
-    failComplete: false,
+    failCompleteTimes: 0,
+    loseCompleteAnswer: false,
     onBody: undefined,
     fetch: undefined as unknown as typeof fetch,
     listen: undefined as unknown as FakeS3['listen'],
@@ -220,8 +223,8 @@ export function createFakeS3(options: FakeS3Options = {}): FakeS3 {
     if (method === 'POST' && query['uploadId']) {
       const upload = uploads.get(query['uploadId']);
       if (!upload) return errorXml(404, 'NoSuchUpload');
-      if (fake.failComplete) {
-        fake.failComplete = false;
+      if (fake.failCompleteTimes > 0) {
+        fake.failCompleteTimes -= 1;
         return errorXml(500, 'InternalError');
       }
       const listed = [
@@ -239,6 +242,10 @@ export function createFakeS3(options: FakeS3Options = {}): FakeS3 {
       }
       objects.set(upload.key, { data: Buffer.concat(chunks), mtimeMs: now() });
       uploads.delete(query['uploadId']);
+      if (fake.loseCompleteAnswer) {
+        fake.loseCompleteAnswer = false;
+        return errorXml(500, 'InternalError');
+      }
       return xml(
         200,
         `<CompleteMultipartUploadResult><Bucket>${bucket}</Bucket><Key>${xmlEscape(upload.key)}</Key></CompleteMultipartUploadResult>`,

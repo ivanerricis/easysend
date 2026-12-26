@@ -208,6 +208,8 @@ export interface DeleteContext {
   reason: string;
   /** Only queue the encrypted files: the cleanup job deletes them in its own step. */
   queueOnly?: boolean;
+  /** Asked again inside the transaction: false leaves the transfer alone (it changed meanwhile). */
+  stillDoomed?: () => boolean;
 }
 
 export interface DeleteTransferResult {
@@ -228,7 +230,7 @@ const minusBytes = (bytes: number) => sql`max(0, ${users.usedBytes} - ${bytes})`
  * recipients, download logs and uploads). The encrypted files are
  * queued for deletion in the same transaction and unlinked after the commit: a crash never leaves
  * rows pointing at nothing, nor files that nobody deletes.
- * Returns null when the transfer does not exist.
+ * Returns null when the transfer does not exist (or `stillDoomed` says no).
  */
 export async function deleteTransfer(
   ctx: ServiceContext,
@@ -237,7 +239,7 @@ export async function deleteTransfer(
 ): Promise<DeleteTransferResult | null> {
   const outcome = ctx.db.transaction((tx) => {
     const row = tx.select().from(transfers).where(eq(transfers.id, transferId)).get();
-    if (!row) return null;
+    if (!row || context.stillDoomed?.() === false) return null;
     const files = tx
       .select({
         storageName: transferFiles.storageName,

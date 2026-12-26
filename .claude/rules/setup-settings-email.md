@@ -15,6 +15,7 @@ paths:
 
 ## Setup
 
+- Un'impostazione salvata che non si legge (chiave sbagliata, schema cambiato) vale come assente, ma si registra un errore con il solo nome.
 - Setup gate: finché `setup_completed` non è vero ogni `/api/*` risponde 409 `SETUP_REQUIRED`, tranne health, `/api/setup/*`, `/api/public/settings`, `/api/assets/*`, `GET /api/auth/csrf` e `/api/auth/session` (percorso confrontato in minuscolo). Passo admin fatto se un admin esiste già (`setup.admin` = `CONFLICT`).
 - Codice di setup: 12 caratteri base32 `XXXX-XXXX-XXXX`, in memoria come hash, stampato (warn) a ogni avvio finché il setup non è completo, monouso, rigenerato se scaduto. Limiti 10 errori/15 min per IP e 30/ora (`setup/policy.ts`). Cookie `es_setup` = `exp.HMAC(setup:exp)` (`setup-cookie`, `Path=/api/setup`, Strict, 12 ore), cancellato da `setup.complete`.
 - Iscrizione admin in sospeso nel setting `setup_admin_pending`, cifrato con la chiave `totp`, cancellato alla verifica.
