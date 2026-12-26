@@ -36,7 +36,7 @@ paths:
 - La scansione degli orfani elimina solo dal disco locale. Nel bucket gli oggetti sconosciuti si contano (`unknownRemoteObjects`, un warning) e non si toccano: un'istanza ripristinata da un backup ha le credenziali del bucket di produzione. Un identificativo di istanza non basterebbe, perché finisce anche nei cloni.
 - Per questo ogni oggetto scritto prima della sua riga è annunciato con `reserveObject` (una cancellazione in coda a 24 ore) e liberato con `releaseObject` nella transazione che crea o sposta la riga: dopo un crash la coda sa cosa eliminare. Chi aggiunge una scrittura su un driver deve fare lo stesso.
 - Subito prima di ogni cancellazione in coda si rilegge il database: se il nome è la copia in uso, la voce si scarta e l'oggetto resta; se il file sta su un altro driver, la copia lì deve esistere con la dimensione giusta (mai cancellare l'ultima copia).
-- La pulizia chiude i multipart vecchi.
+- La pulizia chiude i multipart vecchi, solo quelli con nome UUID (senza prefisso il bucket può servire anche altre applicazioni). La chiusura di un multipart si riprova e, se la risposta si è persa, vale l'oggetto già presente con la dimensione giusta. Oltre 10.000 parti (circa 156 GiB) le parti si ingrandiscono, e con loro la memoria usata.
 
 ## Migrazione
 

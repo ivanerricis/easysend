@@ -124,7 +124,7 @@ export function createContext(deps: AppDeps): AppContext {
   const keys = deriveKeys(deps.secrets);
   const db = deps.db.db;
   const clientIp = createClientIpResolver(config);
-  const settings = createSettingsRepo({ db, keys, clock });
+  const settings = createSettingsRepo({ db, keys, clock, logger });
   const diskSpace = deps.diskSpace ?? statfsDiskSpace;
   const storageFetch = deps.storageFetch ?? globalThis.fetch;
   const publicUrl = (): string | undefined =>

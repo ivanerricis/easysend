@@ -23,7 +23,14 @@ import { binaryRequest, createTransferFixture } from './transfer-fixtures.js';
 const PART = 1000;
 const HOUR_MS = 3_600_000;
 
-function setup(options: { pageSize?: number; fetchFn?: typeof fetch; now?: () => number } = {}) {
+function setup(
+  options: {
+    pageSize?: number;
+    fetchFn?: typeof fetch;
+    now?: () => number;
+    maxParts?: number;
+  } = {},
+) {
   const fake = createFakeS3({
     ...(options.pageSize === undefined ? {} : { pageSize: options.pageSize }),
     ...(options.now ? { now: options.now } : {}),
@@ -32,6 +39,7 @@ function setup(options: { pageSize?: number; fetchFn?: typeof fetch; now?: () =>
     fetch: options.fetchFn ?? fake.fetch,
     logger: silentLogger,
     partSize: PART,
+    ...(options.maxParts === undefined ? {} : { maxParts: options.maxParts }),
     retryDelayMs: 0,
     ...(options.now ? { now: options.now } : {}),
   });
@@ -113,9 +121,33 @@ describe('s3 driver put', () => {
     expect(fake.requests.some((r) => r.method === 'DELETE' && r.query['uploadId'])).toBe(true);
   });
 
+  it('retries the completion, also when it worked and only the answer was lost', async () => {
+    const { fake, driver } = setup();
+    const data = randomBytes(2 * PART + 5);
+    for (const prepare of [
+      () => (fake.failCompleteTimes = 2),
+      () => (fake.loseCompleteAnswer = true),
+    ]) {
+      prepare();
+      const name = randomUUID();
+      await driver.put(name, source(data), data.length);
+      expect(fake.objects.get(keyOf(name))?.data.equals(data)).toBe(true);
+    }
+    expect(fake.uploads.size).toBe(0);
+  });
+
+  it('uses bigger parts when the file would need more than S3 allows', async () => {
+    const { fake, driver } = setup({ maxParts: 4 });
+    const data = randomBytes(6 * PART + 1);
+    const name = randomUUID();
+    await driver.put(name, source(data), data.length);
+    expect(fake.objects.get(keyOf(name))?.data.equals(data)).toBe(true);
+    expect(fake.requests.filter((r) => r.query['partNumber'])).toHaveLength(4);
+  });
+
   it('aborts when completing fails, and does not retry non-transient errors', async () => {
     const { fake, driver } = setup();
-    fake.failComplete = true;
+    fake.failCompleteTimes = 3;
     await expect(
       driver.put(randomUUID(), source(randomBytes(2 * PART)), 2 * PART),
     ).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
@@ -289,19 +321,22 @@ describe('s3 driver delete, list, recover, capacity', () => {
       { fetch: fake.fetch, logger: silentLogger },
     );
 
-    const oldId = await client.createMultipartUpload('old');
-    const oldId2 = await client.createMultipartUpload('old2');
-    const foreignOld = await foreign.createMultipartUpload('old');
+    const oldId = await client.createMultipartUpload(randomUUID());
+    const oldId2 = await client.createMultipartUpload(randomUUID());
+    const foreignOld = await foreign.createMultipartUpload(randomUUID());
+    // Same prefix, but not a name of ours: another application shares the bucket.
+    const otherApp = await client.createMultipartUpload('backup.tar');
     fake.uploads.get(oldId)!.initiatedMs = clock() - 25 * HOUR_MS;
     fake.uploads.get(oldId2)!.initiatedMs = clock() - 30 * HOUR_MS;
     fake.uploads.get(foreignOld)!.initiatedMs = clock() - 30 * HOUR_MS;
-    const recentId = await client.createMultipartUpload('recent');
+    fake.uploads.get(otherApp)!.initiatedMs = clock() - 30 * HOUR_MS;
+    const recentId = await client.createMultipartUpload(randomUUID());
     fake.uploads.get(recentId)!.initiatedMs = clock() - 23 * HOUR_MS;
 
     await driver.recover();
-    expect([...fake.uploads.keys()].sort()).toEqual([recentId, foreignOld].sort());
+    expect([...fake.uploads.keys()].sort()).toEqual([recentId, foreignOld, otherApp].sort());
     await driver.recover(); // repeatable
-    expect(fake.uploads.size).toBe(2);
+    expect(fake.uploads.size).toBe(3);
   });
 
   it('recover swallows storage failures', async () => {
@@ -470,7 +505,7 @@ describe('app with the real S3 driver on the fake server', () => {
     fake.objects.set(`files/${young}`, { data: Buffer.from('x'), mtimeMs: clock() });
     fake.objects.set('outside/prefix', { data: Buffer.from('x'), mtimeMs: old });
     fake.uploads.set('stale', {
-      key: 'files/x',
+      key: `files/${randomUUID()}`,
       initiatedMs: clock() - 30 * HOUR_MS,
       parts: new Map(),
     });

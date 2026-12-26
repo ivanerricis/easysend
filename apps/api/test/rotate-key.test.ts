@@ -247,6 +247,8 @@ describe('rotate-key CLI', () => {
     expect(again?.totpSecrets).toEqual({ rotated: 0, alreadyRotated: 1 });
     expect(again?.settings).toEqual({ rotated: 0, alreadyRotated: 3 });
     expect((await readBack(f, newKey)).plaintext).toBe(PLAINTEXT);
+    // The really old key is still there: older backups need it.
+    expect(keyIn(path.join(f.dir, 'secrets', 'app.key.previous')).equals(f.oldKey)).toBe(true);
   });
 
   it('aborts and changes nothing when a value opens with neither key', async () => {
