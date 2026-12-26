@@ -9,7 +9,9 @@ import { stopMigrationLoop, watchMigrations } from './storage/migrate.js';
 import { scheduleCleanup } from './jobs/cleanup.js';
 import { createLogger } from './logger.js';
 import { MasterKeyError, resolveSecretsFor } from './master-key.js';
+import { drain, listen } from './server.js';
 
+/** Shorter than `stop_grace_period` in docker-compose.yml, so the database is always closed. */
 const SHUTDOWN_GRACE_MS = 10_000;
 
 async function main(): Promise<void> {
@@ -50,9 +52,8 @@ async function main(): Promise<void> {
   // A storage migration interrupted by a restart, or by a killed CLI, continues where it stopped.
   const migrations = watchMigrations(ctx);
   const cleanup = scheduleCleanup(ctx);
-  const server = app.listen(config.port, () => {
-    logger.info({ port: config.port }, 'listening');
-  });
+  const server = await listen(app, config.port);
+  logger.info({ port: config.port }, 'listening');
   // Uploads and downloads can run for a long time: do not cut them off.
   server.requestTimeout = 0;
   server.keepAliveTimeout = 65_000;
@@ -69,19 +70,12 @@ async function main(): Promise<void> {
     // An encryption still running is redone at the next start (`recover`).
     ctx.uploadWorker.stop();
     // A running migration stops between two files and is resumed at the next start.
-    void stopMigrationLoop(ctx);
-    const force = setTimeout(() => {
-      logger.warn('forcing open connections closed');
-      server.closeAllConnections();
-    }, SHUTDOWN_GRACE_MS);
-    force.unref();
-    server.close(() => {
-      clearTimeout(force);
+    const work = stopMigrationLoop(ctx);
+    void drain({ server, work, graceMs: SHUTDOWN_GRACE_MS, logger }).then(() => {
       db.sqlite.close();
       logger.info('shutdown complete');
       process.exit(0);
     });
-    server.closeIdleConnections();
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));

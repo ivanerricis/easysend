@@ -31,7 +31,9 @@ interface Release {
 interface CacheEntry {
   /** Milliseconds since the epoch. */
   at: number;
-  /** Published releases with a plain `X.Y.Z` tag, newest first. Null = the check failed. */
+  /** The last check failed: `releases` are those of the last one that worked, if any. */
+  failed: boolean;
+  /** Published releases with a plain `X.Y.Z` tag, newest first. Null = never read. */
   releases: Release[] | null;
 }
 
@@ -116,7 +118,11 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
   const refreshCache = (): Promise<CacheEntry> => {
     inFlight ??= fetchReleases()
       .then((releases) => {
-        const entry: CacheEntry = { at: clock(), releases };
+        const entry: CacheEntry = {
+          at: clock(),
+          failed: releases === null,
+          releases: releases ?? cache?.releases ?? null,
+        };
         cache = entry;
         return entry;
       })
@@ -127,7 +133,7 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
   };
 
   const isFresh = (entry: CacheEntry): boolean =>
-    clock() - entry.at < (entry.releases ? SUCCESS_TTL_MS : FAILURE_TTL_MS);
+    clock() - entry.at < (entry.failed ? FAILURE_TTL_MS : SUCCESS_TTL_MS);
 
   /** Releases newer than the running version, newest first. Empty when it is not a release number. */
   const newerThanCurrent = (releases: Release[]): Release[] =>
@@ -170,7 +176,7 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
         releaseUrl: latest?.url ?? null,
         publishedAt: latest?.publishedAt ?? null,
         checkedAt,
-        status: 'ok',
+        status: entry.failed ? 'unavailable' : 'ok',
         availableVersions,
       };
     },
