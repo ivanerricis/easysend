@@ -39,7 +39,7 @@ paths:
 - Limite stretto: raggiunto il limite si rifiutano anche i Range.
 - Zip in streaming senza compressione (`yazl`, store, ZIP64 automatico) con `Content-Length` calcolato, un file aperto alla volta. Il primo file si apre prima di contare il download: storage irraggiungibile = 503 senza consumarlo. Selezione parziale nella query `selection` (`encodeFileSelection`: un bit per file nell'ordine di `downloads.info`, 834 caratteri per 5000 file); `fileIds` resta per liste corte.
 - `transfers.notified_at` = solo "mittente avvisato del primo download"; se l'invio fallisce torna NULL e il download successivo riprova.
-- Rate limit (`transfers/policy.ts`): creazione e reinvio 30/ora per utente, download 600/10 min per IP, password 10 errori/15 min per link+IP e 50/ora per link.
+- Rate limit (`transfers/policy.ts`): creazione e reinvio 30/ora per utente, download 600/10 min per IP, password 10 errori/15 min per link+IP e 50/ora per link. "Per IP" vuol dire `ctx.limitKeyOf` (rete /64 per IPv6).
 
 ## Pulizia ed eliminazioni
 

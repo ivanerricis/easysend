@@ -73,3 +73,20 @@ export function invalidateTransferData(queryClient: QueryClient): void {
     void queryClient.invalidateQueries({ queryKey });
   }
 }
+
+/** Queries that do not depend on who is logged in: the settings, the wizard and the public pages. */
+const PUBLIC_QUERIES: readonly unknown[] = [
+  queryKeys.publicSettings[0],
+  queryKeys.setup.status[0],
+  queryKeys.download('')[0],
+  queryKeys.submitRequest('')[0],
+];
+
+/** The session is over (logout or 401): nobody is logged in and the data of the user is dropped. */
+export function clearUserData(queryClient: QueryClient): void {
+  queryClient.setQueryData(queryKeys.session, null);
+  queryClient.removeQueries({
+    predicate: ({ queryKey: [area] }) =>
+      area !== queryKeys.session[0] && !PUBLIC_QUERIES.includes(area),
+  });
+}

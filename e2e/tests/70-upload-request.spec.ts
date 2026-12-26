@@ -3,6 +3,7 @@
 // and finds the received transfer (sender visible, no resend) whose zip is byte-identical; the
 // size limit is enforced and a revoked request shows the "closed" page.
 import { checkA11y } from '../support/a11y.ts';
+import { readLogs } from '../support/compose.ts';
 import { createTestFile } from '../support/files.ts';
 import { expect, test } from '../support/fixtures.ts';
 import { deleteAllMessages, extractUrl, waitForMessage } from '../support/mailpit.ts';
@@ -139,6 +140,16 @@ test('files over the remaining space are refused', async ({ newSession }) => {
   await page.getByTestId('file-input').setInputFiles([tooBig.path]);
   await expect(page.getByText(/superano lo spazio rimasto/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Invia i file' })).toBeDisabled();
+});
+
+test('nginx never logs the token of a link, not even with an error', async ({ request }) => {
+  const token = new URL(requireValue('requestUrl')).pathname.split('/').pop()!;
+  // Over client_max_body_size: nginx refuses the request itself and reports it as an error.
+  const refused = await request.post(`/api/r/${token}/unlock`, { data: 'x'.repeat(2 * MIB) });
+  expect(refused.status()).toBe(413);
+  const logs = readLogs('web');
+  expect(logs).toContain('/api/r/[token]/unlock" 413');
+  expect(logs).not.toContain(token);
 });
 
 test('a revoked request shows the closed page', async ({ page, newSession }) => {

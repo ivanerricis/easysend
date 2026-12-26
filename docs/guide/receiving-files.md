@@ -38,6 +38,6 @@ If the link is expired, revoked, or has reached its maximum number of uploads, t
 
 - Files are encrypted on disk like every other transfer, and the uploads count against your quota.
 - Each uploader gets a short-lived upload token tied to that single upload, so a visitor cannot touch the uploads of others.
-- Rate limits protect the link: 20 new uploads per hour per IP address and 100 per hour per request, and 10 wrong passwords in 15 minutes per request and IP address.
+- Rate limits protect the link: 20 new uploads per hour per IP address and 100 per hour per request, and 10 wrong passwords in 15 minutes per request and IP address. An IPv6 network (/64) counts as one address.
 - Expired and revoked requests are deleted by the hourly cleanup; the transfers you received stay until their own expiry.
 - If you delete a user, an admin chooses whether the user's requests move to another user or are deleted.

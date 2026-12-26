@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { queryKeys } from '@/app/query';
+import { clearUserData, queryKeys } from '@/app/query';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { useSession } from '@/app/providers/SessionProvider';
 import { ErrorState, LoadingState } from '@/components/common/States';
@@ -37,7 +37,7 @@ export function ApiHooksBridge() {
         void navigate('/setup', { replace: true });
       },
       onUnauthenticated: () => {
-        queryClient.setQueryData(queryKeys.session, null);
+        clearUserData(queryClient);
         const { pathname, search } = current.current;
         if (NO_REDIRECT_PATHS.some((p) => pathname.startsWith(p)) || pathname.startsWith('/d/')) {
           return;

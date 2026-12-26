@@ -55,16 +55,15 @@ export function submissionsRouter(ctx: AppContext): Router {
     res: Response,
     token: string,
     limiter: 'requestView' | 'submissionCreateIp' | null,
-  ): Promise<{ request: UploadRequestRow; ipHash: string; nowSec: number }> {
-    const ipHash = ctx.ipHashOf(req);
+  ): Promise<{ request: UploadRequestRow; nowSec: number }> {
     if (limiter) {
-      assertNotLimited(res, await transferLimiters[limiter].consume(ipHash));
+      assertNotLimited(res, await transferLimiters[limiter].consume(ctx.limitKeyOf(req)));
     }
     const request = loadRequestByToken(ctx, token);
     const nowSec = nowSeconds(ctx.clock);
     const error = requestUnavailableError(request, nowSec);
     if (error) throw error;
-    return { request, ipHash, nowSec };
+    return { request, nowSec };
   }
 
   router.get('/r/:token', ...guards('submissions.info'), async (req, res) => {
@@ -102,7 +101,7 @@ export function submissionsRouter(ctx: AppContext): Router {
 
   router.post('/r/:token/unlock', ...guards('submissions.unlock'), async (req, res) => {
     const { token } = validParams<TokenParams>(req);
-    const { request, ipHash, nowSec } = await openRequest(req, res, token, null);
+    const { request, nowSec } = await openRequest(req, res, token, null);
     if (request.passwordHash === null) {
       res.status(204).end();
       return;
@@ -110,7 +109,7 @@ export function submissionsRouter(ctx: AppContext): Router {
     await verifyLinkPassword(res, ctx.passwordHasher, {
       passwordHash: request.passwordHash,
       password: validBody<{ password: string }>(req).password,
-      ipKey: `${token}:${ipHash}`,
+      ipKey: `${token}:${ctx.limitKeyOf(req)}`,
       tokenKey: token,
       byIp: transferLimiters.requestPasswordIp,
       byToken: transferLimiters.requestPasswordToken,

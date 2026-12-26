@@ -44,7 +44,7 @@ export async function resolveTransfer(
   token: string,
 ): Promise<{ transfer: TransferRow; ipHash: string; nowSec: number }> {
   const ipHash = ctx.ipHashOf(req);
-  assertNotLimited(res, await ctx.transferLimiters.download.consume(ipHash));
+  assertNotLimited(res, await ctx.transferLimiters.download.consume(ctx.limitKeyOf(req)));
 
   const transfer = ctx.db.select().from(transfers).where(eq(transfers.token, token)).get();
   if (!transfer) throw new AppError('TRANSFER_NOT_FOUND', 'Transfer not found');

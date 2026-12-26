@@ -27,6 +27,23 @@ describe('route guards', () => {
     expect(router.state.location.search).toBe('?returnTo=%2Ftransfers');
   });
 
+  it('drops the data of the user when the session expires', async () => {
+    const { router, queryClient } = renderApp({
+      route: '/transfers',
+      session: makeUser(),
+      routes: {
+        'GET /api/transfers': () => ({
+          status: 401,
+          body: { error: { code: 'UNAUTHENTICATED', message: 'Expired', requestId: 'r' } },
+        }),
+      },
+    });
+    queryClient.setQueryData(['requests', 'list', {}], { items: ['private'] });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(queryClient.getQueryData(['requests', 'list', {}])).toBeUndefined();
+  });
+
   it('shows the 404 page to non-admins on admin routes', async () => {
     renderApp({ route: '/admin/users', session: makeUser() });
     expect(
