@@ -22,6 +22,8 @@ function errorStateKey(error: unknown): string {
       return 'expired';
     case 'REQUEST_REVOKED':
       return 'revoked';
+    case 'REQUEST_SUSPENDED':
+      return 'suspended';
     case 'REQUEST_FULL':
       return 'full';
     case 'RATE_LIMITED':
@@ -36,7 +38,7 @@ function isTemporary(error: unknown): boolean {
   return ['rateLimited', 'generic'].includes(errorStateKey(error));
 }
 
-/** Full-page state with its own h1 (not found, expired, revoked, full, rate limit, generic). */
+/** Full-page state with its own h1 (not found, expired, revoked, suspended, full, rate limit, generic). */
 function ErrorView({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { t } = useTranslation();
   const key = errorStateKey(error);

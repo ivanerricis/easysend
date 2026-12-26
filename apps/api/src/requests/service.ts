@@ -11,7 +11,7 @@ import { nowSeconds } from '../clock.js';
 import type { AppContext } from '../context.js';
 import { hmacBase64url, randomToken } from '../crypto/hash.js';
 import { escapeLike } from '../db/like.js';
-import { transfers, uploadRequests } from '../db/schema/index.js';
+import { transfers, uploadRequests, users } from '../db/schema/index.js';
 import { passwordFingerprint } from '../downloads/access.js';
 import { readCookie, setCookie } from '../http/cookies.js';
 import { AppError } from '../http/errors.js';
@@ -43,10 +43,35 @@ export function requestClosedError(row: UploadRequestRow, nowSec: number): AppEr
   return null;
 }
 
-/** Like `requestClosedError`, plus `REQUEST_FULL` once `max_submissions` finalized submissions exist. */
-export function requestUnavailableError(row: UploadRequestRow, nowSec: number): AppError | null {
+/**
+ * Why a guest cannot send to the request right now: closed, or its owner is disabled (the link
+ * works again if they are enabled). Null when files are accepted.
+ */
+export function requestBlockedError(
+  reader: Pick<AppContext['db'], 'select'>,
+  row: UploadRequestRow,
+  nowSec: number,
+): AppError | null {
+  const closed = requestClosedError(row, nowSec);
+  if (closed) return closed;
+  const owner = reader
+    .select({ disabled: users.disabled })
+    .from(users)
+    .where(eq(users.id, row.ownerId))
+    .get();
+  return owner?.disabled
+    ? new AppError('REQUEST_SUSPENDED', 'The owner of the upload request is disabled')
+    : null;
+}
+
+/** Like `requestBlockedError`, plus `REQUEST_FULL` once `max_submissions` finalized submissions exist. */
+export function requestUnavailableError(
+  reader: Pick<AppContext['db'], 'select'>,
+  row: UploadRequestRow,
+  nowSec: number,
+): AppError | null {
   return (
-    requestClosedError(row, nowSec) ??
+    requestBlockedError(reader, row, nowSec) ??
     (row.maxSubmissions !== null && row.submissionCount >= row.maxSubmissions
       ? new AppError('REQUEST_FULL', 'Upload request is full')
       : null)

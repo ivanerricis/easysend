@@ -46,6 +46,8 @@ export const ERROR_CODES = {
   REQUEST_NOT_FOUND: 404,
   REQUEST_EXPIRED: 410,
   REQUEST_REVOKED: 410,
+  /** The owner is disabled: the link works again if they are enabled. */
+  REQUEST_SUSPENDED: 403,
   REQUEST_FULL: 410,
   REQUEST_SIZE_LIMIT: 413,
   // Setup and settings
