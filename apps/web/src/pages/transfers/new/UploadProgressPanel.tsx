@@ -1,4 +1,5 @@
-import { displayPath } from '@/features/upload/folders';
+import { matchPickedFiles } from '@/features/upload/draft';
+import { displayPath, pickedFromInput } from '@/features/upload/folders';
 import { AlertCircle, CheckCircle2, Loader2, Pause, Play, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { memo, useEffect, useRef, useState } from 'react';
@@ -17,6 +18,7 @@ import {
   sentBytes,
   totalBytes,
   type FileStatus,
+  type PickedFile,
   type UploadFileState,
   type UploadSessionState,
 } from '@/features/upload/types';
@@ -26,7 +28,8 @@ interface UploadProgressPanelProps {
   onPause: () => void;
   onResume: () => void;
   onCancel: () => void | Promise<void>;
-  onRetry: () => void;
+  /** `picked`: the failed files that had to be chosen again, in order. */
+  onRetry: (picked?: readonly PickedFile[]) => void;
   /** Return to the form keeping what was typed (only when no draft exists yet). */
   onBack: () => void;
   /** Move focus to the heading when the panel appears (step change for screen readers). */
@@ -131,6 +134,77 @@ const FileRow = memo(function FileRow({
   );
 });
 
+/**
+ * Retry when some failed files were sent in an earlier visit: the browser cannot reopen them, so
+ * they are chosen again (files and folders can be picked in separate steps).
+ */
+function PickAgain({
+  files,
+  onPicked,
+}: {
+  files: UploadFileState[];
+  onPicked: (picked: readonly PickedFile[]) => void;
+}) {
+  const { t } = useTranslation();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
+  const pickedRef = useRef<PickedFile[]>([]);
+  const [missing, setMissing] = useState<string[]>([]);
+
+  const add = (input: HTMLInputElement, folder: boolean) => {
+    pickedRef.current = [...pickedRef.current, ...pickedFromInput(input.files, folder)];
+    input.value = '';
+    const result = matchPickedFiles(files, pickedRef.current);
+    setMissing(result.missing.map((f) => displayPath(f.path ?? '', f.name)));
+    if (result.missing.length === 0) onPicked(result.matches.filter((match) => match !== null));
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm">
+        {t('transfers.progress.pickAgain', {
+          files: files.map((f) => displayPath(f.path, f.name)).join(', '),
+        })}
+      </p>
+      {missing.length > 0 ? (
+        <p role="alert" className="text-destructive text-sm">
+          {t('transfers.resume.missing', { files: missing.join(', ') })}
+        </p>
+      ) : null}
+      <input
+        ref={inputRef}
+        type="file"
+        name="retry-files"
+        multiple
+        hidden
+        tabIndex={-1}
+        data-testid="retry-input"
+        onChange={(event) => add(event.target, false)}
+      />
+      <input
+        ref={folderRef}
+        type="file"
+        name="retry-folder"
+        multiple
+        hidden
+        tabIndex={-1}
+        {...{ webkitdirectory: '' }}
+        onChange={(event) => add(event.target, true)}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => inputRef.current?.click()}>
+          {t('transfers.resume.selectAndResume')}
+        </Button>
+        {files.some((file) => file.path) ? (
+          <Button type="button" variant="outline" onClick={() => folderRef.current?.click()}>
+            {t('transfers.resume.selectFolder')}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 /** Progress of a running transfer: total bar, per-file rows, controls and the error state. */
 export function UploadProgressPanel({
   state,
@@ -184,6 +258,8 @@ export function UploadProgressPanel({
     state.phase === 'processing' || state.phase === 'finalizing' || state.phase === 'creating';
   const canControl = state.phase === 'uploading' || state.phase === 'paused';
   const hasDraft = state.transferId !== null;
+  const toPick =
+    state.phase === 'error' ? state.files.filter((f) => f.status === 'error' && f.needsPick) : [];
   const rateLimitedFor = isApiError(state.error) ? state.error.retryAfter : undefined;
 
   return (
@@ -257,12 +333,16 @@ export function UploadProgressPanel({
         {announcement}
       </p>
 
+      {toPick.length > 0 ? <PickAgain files={toPick} onPicked={onRetry} /> : null}
+
       <div className="flex flex-wrap gap-2">
         {state.phase === 'error' ? (
           <>
-            <Button type="button" onClick={onRetry}>
-              {t('common.actions.retry')}
-            </Button>
+            {toPick.length === 0 ? (
+              <Button type="button" onClick={() => onRetry()}>
+                {t('common.actions.retry')}
+              </Button>
+            ) : null}
             {hasDraft ? (
               <Button type="button" variant="outline" onClick={() => setConfirmCancel(true)}>
                 {t('transfers.progress.discard')}

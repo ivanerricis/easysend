@@ -65,6 +65,13 @@ const MAX_FINALIZE_ATTEMPTS = 20;
 /** Longest wait for the other uploads to stop before an error is shown. */
 const STOP_TIMEOUT_MS = 5000;
 const MAX_POLL_INTERVAL_MS = 10_000;
+/** Attempts to read the draft while the server does not answer (almost two minutes in all). */
+const MAX_POLL_ATTEMPTS = 8;
+const MAX_POLL_RETRY_MS = 30_000;
+
+/** The server is busy or cannot be reached for a moment: the files are already there. */
+const isTemporary = (error: unknown): boolean =>
+  error instanceof ApiError && (error.status === 0 || error.status === 429 || error.status >= 500);
 
 function isBusy(detail: { uploads: { status: string }[] }): boolean {
   return detail.uploads.some((u) => u.status === 'in_progress' || u.status === 'processing');
@@ -311,10 +318,23 @@ export class TransferRunner<C = CreateTransferInput> {
     }
   }
 
+  /** Reads the draft, trying again with growing waits while the server does not answer. */
+  private async readDraft(transferId: string): Promise<{ uploads: PendingUpload[] }> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.deps.getTransfer(transferId);
+      } catch (error) {
+        if (this.cancelled || attempt >= MAX_POLL_ATTEMPTS || !isTemporary(error)) throw error;
+        const base = this.deps.pollIntervalMs ?? 1500;
+        await this.sleep(Math.min(base * 2 ** (attempt - 1), MAX_POLL_RETRY_MS));
+      }
+    }
+  }
+
   /** Waits until the server has no received file left to encrypt. */
   private async waitForEncryption(transferId: string, interval: number): Promise<void> {
     for (;;) {
-      const detail = await this.deps.getTransfer(transferId);
+      const detail = await this.readDraft(transferId);
       if (this.cancelled || !detail.uploads.some((u) => u.status === 'processing')) return;
       await this.sleep(interval);
     }
@@ -329,6 +349,7 @@ export class TransferRunner<C = CreateTransferInput> {
         size: item.size,
         path: item.path,
         uploaded: !mustSend(item),
+        needsPick: item.file === null,
       })),
     });
 
@@ -354,7 +375,7 @@ export class TransferRunner<C = CreateTransferInput> {
     this.emit({ type: 'phase', phase: 'processing' });
     const interval = this.pollInterval(files.length);
     for (;;) {
-      const detail = await this.deps.getTransfer(transferId);
+      const detail = await this.readDraft(transferId);
       if (this.cancelled) return;
       if (!isBusy(detail)) {
         const failed = detail.uploads.filter((u) => u.status === 'aborted');
