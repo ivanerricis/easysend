@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.6](https://github.com/ivanerricis/easysend/compare/v0.6.5...v0.6.6) (2026-12-26)
+
+
+### Bug Fixes
+
+* **api:** recheck rows before the cleanup deletes them, keep the old master key and make S3 uploads sturdier ([#124](https://github.com/ivanerricis/easysend/issues/124)) ([f3e19b1](https://github.com/ivanerricis/easysend/commit/f3e19b17f0864cdabb5a2ddc3300e405d9f3916f))
+* ask for the password before enabling 2FA, forget drafts at logout and never fake a logout ([#122](https://github.com/ivanerricis/easysend/issues/122)) ([df578ca](https://github.com/ivanerricis/easysend/commit/df578caeba8fab1e6e11b8e31e66e64c5e140780))
+* **web:** go to the login only once at logout ([#131](https://github.com/ivanerricis/easysend/issues/131)) ([29e1b60](https://github.com/ivanerricis/easysend/commit/29e1b6009017b149794b940b6aad5dec0fbb3ffe))
+* **web:** survive short outages while files are encrypted and report unreadable dropped files ([#127](https://github.com/ivanerricis/easysend/issues/127)) ([e53b79a](https://github.com/ivanerricis/easysend/commit/e53b79a5f1beb0659f31567d3fc4ab21ed1e8095))
+
 ## [0.6.5](https://github.com/ivanerricis/easysend/compare/v0.6.4...v0.6.5) (2026-12-26)
 
 
