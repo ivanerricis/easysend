@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { topFolder } from '@/features/upload/folders';
 import type { PickedFile } from '@/features/upload/types';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes } from '@/lib/format';
 
 interface SelectedFilesProps {
@@ -49,6 +50,7 @@ export function groupSelection(files: PickedFile[]): {
  */
 export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: SelectedFilesProps) {
   const { t, i18n } = useTranslation();
+  const phone = useIsMobile();
   const { folders, loose } = useMemo(() => groupSelection(files), [files]);
   if (files.length === 0) return null;
 
@@ -62,11 +64,12 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
       <span className="flex min-w-0 flex-1 flex-col py-2 text-base md:flex-row md:items-center md:gap-3 md:text-[0.9375rem]">
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           {picked.file.name}
-          {folder ? (
-            <span className="text-muted-foreground text-sm max-md:block"> {folder}</span>
+          {folder && !phone ? (
+            <span className="text-muted-foreground text-sm"> {folder}</span>
           ) : null}
         </span>
-        <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
+        <span className="text-muted-foreground text-sm tabular-nums [overflow-wrap:anywhere] md:shrink-0">
+          {folder && phone ? `${folder} · ` : null}
           {formatBytes(picked.file.size, i18n.language)}
         </span>
       </span>
