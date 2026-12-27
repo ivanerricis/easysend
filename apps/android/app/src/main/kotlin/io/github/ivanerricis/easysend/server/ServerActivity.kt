@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -48,9 +49,11 @@ class ServerActivity : ComponentActivity() {
 
         if (savedInstanceState == null) address.setText(app.prefs.origin?.removePrefix("https://").orEmpty())
         connect.setOnClickListener { submit() }
-        address.setOnEditorActionListener { _, action, _ ->
-            if (action == EditorInfo.IME_ACTION_GO) submit()
-            action == EditorInfo.IME_ACTION_GO
+        address.setOnEditorActionListener { _, action, key ->
+            // Enter on a real keyboard comes without an action.
+            val go = action == EditorInfo.IME_ACTION_GO || (key?.keyCode == KeyEvent.KEYCODE_ENTER && key.action == KeyEvent.ACTION_DOWN)
+            if (go) submit()
+            go
         }
         // Without a server there is nothing to go back to.
         onBackPressedDispatcher.addCallback(
