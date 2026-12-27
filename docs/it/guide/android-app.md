@@ -4,7 +4,7 @@ Una piccola app per Android mostra le pagine del tuo server EasySend e si occupa
 
 Servono:
 
-- **Android 10 o successivo.**
+- **Android 10 o successivo**, con **Android System WebView** (o Chrome) aggiornato dal Play Store: è ciò che mostra le pagine.
 - Un server raggiungibile in **HTTPS** con un certificato valido. L'app non si collega in HTTP semplice.
 - **EasySend 0.9.0 o successivo** sul server, per l'upload in background e il menu Condividi. Vedi [Server meno recenti](#server-meno-recenti).
 

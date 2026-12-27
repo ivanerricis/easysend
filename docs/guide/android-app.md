@@ -4,7 +4,7 @@ A small app for Android shows the pages of your own EasySend server and takes ca
 
 You need:
 
-- **Android 10 or later.**
+- **Android 10 or later**, with **Android System WebView** (or Chrome) up to date from the Play Store: it is what shows the pages.
 - A server reached over **HTTPS** with a valid certificate. The app does not connect over plain HTTP.
 - **EasySend 0.9.0 or later** on the server, for background upload and the Share menu. See [Older servers](#older-servers).
 
