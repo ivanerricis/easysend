@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.7](https://github.com/ivanerricis/easysend/compare/v0.6.6...v0.6.7) (2026-12-27)
+
+
+### Bug Fixes
+
+* **api:** handle a taken port, a running migration at shutdown and failed update checks ([#136](https://github.com/ivanerricis/easysend/issues/136)) ([ea94d01](https://github.com/ivanerricis/easysend/commit/ea94d016bb7ccacbbae5ef60ad23681225a7d709))
+* suspend the upload links of disabled users and close two gaps in the tus routes ([#134](https://github.com/ivanerricis/easysend/issues/134)) ([bc1d357](https://github.com/ivanerricis/easysend/commit/bc1d35759dc0e5693a5bc3fe0e12a16c325a9cae))
+* **web:** show the errors of pages, lists and link passwords instead of leaving users stuck ([#139](https://github.com/ivanerricis/easysend/issues/139)) ([370270a](https://github.com/ivanerricis/easysend/commit/370270abd31476615ecd40d132257df24135749c))
+
 ## [0.6.6](https://github.com/ivanerricis/easysend/compare/v0.6.5...v0.6.6) (2026-12-26)
 
 
