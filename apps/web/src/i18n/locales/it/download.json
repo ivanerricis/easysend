@@ -3,7 +3,6 @@
   "loading": "Caricamento del trasferimento…",
   "sentBy": "Inviato da {{name}}",
   "untitled": "File condivisi con te",
-  "contents": "Contenuto",
   "availability": "Disponibilità",
   "availableUntil": "Disponibile fino al",
   "messageLabel": "Messaggio del mittente",
@@ -17,7 +16,6 @@
   "limitSoon": "Restano solo {{remaining}} download. Ogni download che parte dall'inizio viene conteggiato, anche se non lo completi.",
   "attachmentNote": "I file vengono consegnati come allegati e non si aprono mai nel browser.",
   "files": {
-    "heading": "File",
     "selectAll": "Seleziona tutti i file",
     "selectFile": "Seleziona {{name}}",
     "selectedCount_one": "{{count}} file selezionato",

@@ -108,7 +108,6 @@
   "transfers": {
     "description": "I trasferimenti di tutti gli utenti. Aprine uno per gestirlo.",
     "untitled": "Trasferimento senza titolo",
-    "passwordProtected": "Password",
     "empty": "Non ci sono ancora trasferimenti.",
     "emptyFiltered": "Nessun trasferimento corrisponde ai filtri.",
     "modes": {
@@ -130,13 +129,7 @@
       "region": "Filtra i trasferimenti"
     },
     "columns": {
-      "transfer": "Trasferimento",
-      "owner": "Proprietario",
-      "status": "Stato",
-      "content": "Contenuto",
-      "downloads": "Download",
-      "expires": "Scadenza",
-      "actions": "Azioni"
+      "owner": "Proprietario"
     }
   },
   "storage": {

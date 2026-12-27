@@ -182,12 +182,10 @@
     "columns": {
       "transfer": "Trasferimento",
       "status": "Stato",
-      "mode": "Modalità",
       "size": "Dimensione",
       "files": "File",
       "downloads": "Download",
       "created": "Creato",
-      "expires": "Scade",
       "actions": "Azioni"
     },
     "expires": "scade",
@@ -288,7 +286,6 @@
   "actions": {
     "menu": "Azioni per {{title}}",
     "linkCopied": "Link copiato",
-    "copyLinkOf": "{{label}}: copia il link di {{title}}",
     "open": "Apri i dettagli",
     "copyLinkIcon": "Copia il link di {{title}}"
   },

@@ -298,8 +298,10 @@ body[data-scroll-locked] {
   .form-rows fieldset {
     display: grid;
     grid-template-columns: var(--form-label) minmax(0, 1fr);
-    align-content: start;
-    gap: 0.25rem 2.5rem;
+    /* The last row takes the rest of a long description, so an error stays under its field. */
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 2.5rem;
+    row-gap: 0;
     border-bottom: 1px solid var(--border);
     padding-bottom: 1.25rem;
   }
@@ -323,9 +325,11 @@ body[data-scroll-locked] {
   }
   .form-rows [data-slot='field'] > [data-slot='field-description'] {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 2 / span 3;
+    margin-top: 0.25rem;
   }
   .form-rows [data-slot='field'] > [data-slot='field-error'] {
     grid-row: 3;
+    margin-top: 0.375rem;
   }
 }

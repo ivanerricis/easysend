@@ -182,12 +182,10 @@
     "columns": {
       "transfer": "Transfer",
       "status": "Status",
-      "mode": "Mode",
       "size": "Size",
       "files": "Files",
       "downloads": "Downloads",
       "created": "Created",
-      "expires": "Expires",
       "actions": "Actions"
     },
     "expires": "expires",
@@ -288,7 +286,6 @@
   "actions": {
     "menu": "Actions for {{title}}",
     "linkCopied": "Link copied",
-    "copyLinkOf": "{{label}}: copy the link of {{title}}",
     "open": "Open details",
     "copyLinkIcon": "Copy the link of {{title}}"
   },
