@@ -257,7 +257,7 @@ sudo ./scripts/update-service.sh install`}
           <pre
             role="group"
             aria-label={t('admin.settings.updates.commands')}
-            className="bg-muted p-3 font-mono text-sm break-words whitespace-pre-wrap"
+            className="bg-muted rounded-md p-3 font-mono text-sm break-words whitespace-pre-wrap"
           >
             <code>{commands}</code>
           </pre>

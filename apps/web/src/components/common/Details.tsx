@@ -8,7 +8,10 @@ import type { ReactNode } from 'react';
 export function DetailColumns({ panel, children }: { panel: ReactNode; children: ReactNode }) {
   const side = useSidePanel();
   const aside = (
-    <div key="panel" className="min-w-0 space-y-8 md:border md:p-6 xl:sticky xl:top-8">
+    <div
+      key="panel"
+      className="min-w-0 space-y-8 md:rounded-lg md:border md:p-6 xl:sticky xl:top-8"
+    >
       {panel}
     </div>
   );

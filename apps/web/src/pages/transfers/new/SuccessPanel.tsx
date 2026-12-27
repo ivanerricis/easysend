@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { LinkPanel } from '@/components/common/LinkPanel';
 import { Button } from '@/components/ui/button';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes, formatDateTime } from '@/lib/format';
 
 interface SuccessPanelProps {
@@ -17,6 +18,7 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
   const { t, i18n } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   const locale = i18n.language;
+  const phone = useIsMobile();
 
   useEffect(() => {
     heading.current?.focus();
@@ -96,13 +98,16 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
         ) : null}
       </dl>
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={onNew}>
+      {/* On phones two equal halves with shorter texts: the full ones need two rows. */}
+      <div className="flex gap-2 max-md:*:flex-1">
+        <Button type="button" variant="outline" onClick={onNew}>
           <Plus aria-hidden="true" />
-          {t('transfers.success.newTransfer')}
+          {t(phone ? 'transfers.success.newShort' : 'transfers.success.newTransfer')}
         </Button>
         <Button asChild variant="outline">
-          <Link to={`/transfers/${transfer.id}`}>{t('transfers.success.viewTransfer')}</Link>
+          <Link to={`/transfers/${transfer.id}`}>
+            {t(phone ? 'transfers.success.viewShort' : 'transfers.success.viewTransfer')}
+          </Link>
         </Button>
       </div>
     </section>

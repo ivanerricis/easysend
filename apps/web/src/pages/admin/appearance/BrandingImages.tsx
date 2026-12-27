@@ -37,7 +37,7 @@ export function BrandingImages() {
           })}
         </p>
       </div>
-      <ul className="divide-border border-border divide-y max-md:border-y md:border">
+      <ul className="divide-border border-border divide-y max-md:border-y md:rounded-lg md:border">
         {BRANDING_ASSET_KINDS.map((kind) => (
           <ImageRow key={kind} kind={kind} />
         ))}
@@ -112,7 +112,7 @@ function ImageRow({ kind }: { kind: BrandingAssetKind }) {
 
   return (
     <li className="grid gap-3 py-4 md:px-4 sm:grid-cols-[8rem_1fr]" data-testid={`image-${kind}`}>
-      <div className="bg-muted border-border flex h-20 items-center justify-center border p-2 sm:h-24">
+      <div className="bg-muted border-border flex h-20 items-center justify-center rounded-md border p-2 sm:h-24">
         {info ? (
           <img
             src={assetUrl(kind, info.updatedAt)}

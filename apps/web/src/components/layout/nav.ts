@@ -1,10 +1,10 @@
 import {
+  ArrowLeftRight,
   HardDrive,
   Inbox,
   Library,
   Palette,
   Send,
-  Share2,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -17,7 +17,7 @@ export interface NavItem {
 
 export const MAIN_NAV: NavItem[] = [
   { to: '/', labelKey: 'common.nav.send', icon: Send },
-  { to: '/transfers', labelKey: 'common.nav.transfers', icon: Share2 },
+  { to: '/transfers', labelKey: 'common.nav.transfers', icon: ArrowLeftRight },
   { to: '/requests', labelKey: 'common.nav.requests', icon: Inbox },
 ];
 

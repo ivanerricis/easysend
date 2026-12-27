@@ -31,7 +31,7 @@ export function QrCode({ value, size = 192, label }: QrCodeProps) {
   }, [value]);
 
   return (
-    <div className="inline-block max-w-full bg-white text-black">
+    <div className="inline-block max-w-full rounded-md bg-white text-black">
       <svg
         role="img"
         aria-label={label ?? t('common.qr.label')}

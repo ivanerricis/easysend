@@ -1,4 +1,4 @@
-import { Share } from 'lucide-react';
+import { Share2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CopyButton } from '@/components/common/CopyButton';
 import { Button } from '@/components/ui/button';
@@ -49,9 +49,15 @@ export function LinkPanel({ id, url, copyLabel, title, ...aria }: LinkPanelProps
           {copyLabel}
         </CopyButton>
         {canShare ? (
-          <Button type="button" variant="outline" className="h-12" onClick={() => void share()}>
-            <Share aria-hidden="true" />
-            {t('common.actions.share')}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="size-12"
+            aria-label={t('common.actions.share')}
+            onClick={() => void share()}
+          >
+            <Share2 aria-hidden="true" />
           </Button>
         ) : null}
       </div>

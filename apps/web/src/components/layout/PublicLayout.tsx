@@ -20,7 +20,7 @@ export function SkipLink() {
   return (
     <a
       href="#main"
-      className="bg-primary text-primary-foreground sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-3"
+      className="bg-primary text-primary-foreground sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-4 focus:py-3"
       onClick={(event) => {
         const main = document.getElementById('main');
         if (!main) return;
@@ -70,7 +70,7 @@ export function PublicCard({
     <div
       className={cn(
         'text-card-foreground w-full',
-        width !== 'page' && 'md:bg-card md:border md:p-8',
+        width !== 'page' && 'md:bg-card md:rounded-lg md:border md:p-8',
         CARD_WIDTH[width],
         className,
       )}

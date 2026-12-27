@@ -96,7 +96,7 @@ export default function MorePage() {
       <ul className="-mt-4">
         <li>
           <Link to="/profile" className={ROW}>
-            <span className="bg-muted flex size-10 shrink-0 items-center justify-center">
+            <span className="bg-muted flex size-10 rounded-md shrink-0 items-center justify-center">
               <UserIcon aria-hidden="true" className="size-5" />
             </span>
             <span className="min-w-0 flex-1">

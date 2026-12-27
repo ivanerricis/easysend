@@ -190,7 +190,9 @@ export default function TransferDetailPage() {
       />
       {isDraft ? (
         <div className="mb-8 space-y-4">
-          <p className="bg-muted p-4 text-[0.9375rem]">{t('transfers.detail.draftNotice')}</p>
+          <p className="bg-muted rounded-lg p-4 text-[0.9375rem]">
+            {t('transfers.detail.draftNotice')}
+          </p>
           {phone ? (
             <Button asChild className="h-12 w-full">
               <Link to="/">
@@ -296,7 +298,7 @@ export default function TransferDetailPage() {
       >
         {transfer.message ? (
           <DetailSection id="message-heading" title={t('transfers.detail.message')}>
-            <p className="text-base break-words whitespace-pre-wrap md:bg-muted md:p-4">
+            <p className="text-base break-words whitespace-pre-wrap md:bg-muted md:rounded-lg md:p-4">
               {transfer.message}
             </p>
           </DetailSection>

@@ -66,7 +66,7 @@ export function CodeStep({ appMode, onFatal, onDone, notice }: CodeStepProps) {
         <div className="space-y-2">
           <p className="text-sm font-medium">{t('setup.code.whereTitle')}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="bg-muted min-w-0 px-3 py-2 font-mono text-sm break-all">
+            <code className="bg-muted min-w-0 rounded-md px-3 py-2 font-mono text-sm break-all">
               {command}
             </code>
             <CopyButton value={command} toast={false}>

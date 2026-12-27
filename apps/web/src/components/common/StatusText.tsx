@@ -21,7 +21,7 @@ export function StatusText({
       <span
         aria-hidden="true"
         className={cn(
-          'mr-2 inline-block size-2',
+          'mr-2 inline-block size-2 rounded-xs',
           status === 'active' ? 'bg-accent' : live ? 'bg-foreground' : 'border-input border',
         )}
       />

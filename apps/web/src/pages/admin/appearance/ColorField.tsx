@@ -43,7 +43,7 @@ export function ColorField<TValues extends FieldValues, TName extends FieldPath<
               value={HEX_COLOR_REGEX.test(value) ? value.toLowerCase() : '#000000'}
               onChange={(event) => field.onChange(event.target.value)}
               onBlur={field.onBlur}
-              className="border-input bg-background size-11 shrink-0 cursor-pointer border p-1"
+              className="border-input bg-background size-11 shrink-0 cursor-pointer rounded-md border p-1 [&::-moz-color-swatch]:rounded-xs [&::-webkit-color-swatch]:rounded-xs"
             />
             <Input
               className="font-mono"

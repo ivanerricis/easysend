@@ -39,6 +39,7 @@
     "recipients": "Recipients",
     "recipientsPlaceholder": "name@example.com",
     "recipientsHint": "Press Enter or Add after each address. You can paste several, separated by commas or new lines.",
+    "recipientsHintShort": "Separate addresses with a comma.",
     "recipientsList": "Added recipients",
     "removeRecipient": "Remove {{email}}",
     "expiry": "Link expiry",
@@ -144,6 +145,8 @@
     "pending_other": "{{count}} emails not sent yet. Open the transfer to check.",
     "newTransfer": "New transfer",
     "viewTransfer": "View transfer",
+    "newShort": "New transfer",
+    "viewShort": "View details",
     "toast": "Upload completed"
   },
   "resume": {

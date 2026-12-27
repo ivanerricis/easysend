@@ -1,4 +1,4 @@
-import { FolderUp, Plus, UploadCloud } from 'lucide-react';
+import { FileUp, FolderUp, Plus, UploadCloud } from 'lucide-react';
 import { useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -81,7 +81,7 @@ export function Dropzone({
       className={cn(
         'flex items-center gap-3',
         row ? 'flex-wrap gap-x-4' : 'flex-col text-center',
-        !compact && 'border-2 border-dashed transition-colors',
+        !compact && 'rounded-lg border-2 border-dashed transition-colors',
         !compact && (row ? 'p-5' : 'px-4 py-8 md:py-16'),
         dragging ? 'border-primary bg-primary/5' : 'border-input',
         invalid && !dragging && 'border-destructive',
@@ -138,7 +138,7 @@ export function Dropzone({
           aria-describedby={describedBy}
           onClick={() => inputRef.current?.click()}
         >
-          {compact ? <Plus aria-hidden="true" /> : null}
+          {compact ? <Plus aria-hidden="true" /> : <FileUp aria-hidden="true" />}
           {compact ? t('transfers.new.moreFiles') : t('transfers.new.chooseFiles')}
         </Button>
         <Button

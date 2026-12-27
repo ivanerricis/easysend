@@ -199,7 +199,7 @@ export default function RequestDetailPage() {
       >
         {request.message ? (
           <DetailSection id="message-heading" title={t('requests.detail.message')}>
-            <p className="text-base break-words whitespace-pre-wrap md:bg-muted md:p-4">
+            <p className="text-base break-words whitespace-pre-wrap md:bg-muted md:rounded-lg md:p-4">
               {request.message}
             </p>
           </DetailSection>

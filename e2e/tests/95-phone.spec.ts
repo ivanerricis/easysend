@@ -80,6 +80,20 @@ test('an error in a closed option opens it, then the transfer is sent', async ({
   await page.getByRole('button', { name: 'Crea link' }).click();
   shareUrl = await waitForShareUrl(page);
   await fits(page);
+
+  // Toasts have no close button here: a swipe sends them away.
+  const toast = page.locator('[data-sonner-toast]', { hasText: 'Caricamento completato' });
+  await expect(toast).toBeVisible();
+  await expect(toast.getByRole('button')).toHaveCount(0);
+  const box = (await toast.boundingBox())!;
+  const y = box.y + box.height / 2;
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y }] : [] });
+  await send('touchStart', box.x + 60);
+  for (let x = 80; x <= 200; x += 20) await send('touchMove', box.x + x);
+  await send('touchEnd');
+  await expect(toast).toHaveCount(0, { timeout: 2000 });
 });
 
 test('the lists have rows, and filters in a sheet', async ({ page }) => {
