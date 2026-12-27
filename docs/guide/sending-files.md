@@ -8,7 +8,7 @@ With EasySend installed on the phone you can start from any app (gallery, files,
 
 - **To install it:** open your EasySend address in Chrome and tap **Install app** (or **Add to Home screen**) in the menu. Then sign in once: from then on shared files arrive.
 - **Already installed with an earlier version?** If EasySend is not in the menu, remove the app and install it again.
-- **Very large files.** Android passes the files through a temporary copy on the phone. If there is not enough space EasySend tells you: choose the files directly from **Send files**, which needs no copy.
+- **Very large files.** Shared files are copied on the phone first, and the copy is deleted once they are sent. With files of several GB this takes time, while the screen stays blank, and free space; if there is not enough, EasySend tells you. In these cases **Choose files** in **Send files** is better: it makes no copy.
 - **iPhone.** iOS does not let web apps appear in the Share menu.
 
 ## Folders

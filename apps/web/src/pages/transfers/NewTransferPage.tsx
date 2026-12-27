@@ -152,7 +152,10 @@ export default function NewTransferPage() {
     setFileNotice(parts.join(' '));
   };
 
-  const shareFailed = useSharedFiles(config.data !== undefined, addFiles);
+  const { failed: shareFailed, discard: discardShared } = useSharedFiles(
+    config.data !== undefined,
+    addFiles,
+  );
 
   const removeFile = (index: number) => {
     const name = files[index]?.file.name ?? '';
@@ -224,6 +227,12 @@ export default function NewTransferPage() {
     clearDraft();
     await session.cancel();
   };
+
+  // Sent: the copies of the shared files are not needed any more.
+  const sent = state.phase === 'done';
+  useEffect(() => {
+    if (sent) discardShared();
+  }, [sent, discardShared]);
 
   const pageTitle = t('transfers.newTitle');
   const idle = state.phase === 'idle';

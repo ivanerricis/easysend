@@ -8,7 +8,7 @@ Con EasySend installata sul telefono puoi partire da qualsiasi app (galleria, fi
 
 - **Per installarla:** apri il tuo indirizzo EasySend in Chrome e tocca **Installa app** (o **Aggiungi a schermata Home**) nel menu. Poi accedi una volta: da quel momento i file condivisi arrivano.
 - **Già installata con una versione precedente?** Se EasySend non compare nel menu, rimuovi l'app e installala di nuovo.
-- **File molto grandi.** Android passa i file con una copia temporanea sul telefono. Se lo spazio non basta, EasySend lo segnala: scegli i file direttamente da **Invia file**, dove la copia non serve.
+- **File molto grandi.** I file condivisi vengono prima copiati sul telefono e la copia si elimina a invio finito. Con file di vari GB richiede tempo, durante il quale lo schermo resta vuoto, e spazio libero; se non basta, EasySend lo segnala. In questi casi conviene **Scegli i file** in **Invia file**, che non fa copie.
 - **iPhone.** iOS non permette alle app web di comparire nel menu Condividi.
 
 ## Cartelle

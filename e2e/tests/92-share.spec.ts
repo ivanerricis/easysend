@@ -1,9 +1,10 @@
 // Android's Share menu: the system sends the shared files to /share-target with the same multipart
 // POST as a form, so a form stands in for it. The service worker keeps them, also through a login,
-// and the send page lists them.
+// and the send page lists them. (Before 95-phone, which ends the admin session.)
 import type { Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { expect, test } from '../support/fixtures.ts';
-import { submitTransfer } from '../support/transfers.ts';
+import { downloadFileHash, submitTransfer } from '../support/transfers.ts';
 import { sessionFile } from '../support/ui.ts';
 
 interface Manifest {
@@ -11,7 +12,11 @@ interface Manifest {
 }
 
 const FILES = [
-  { name: 'foto è.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(3 * 1024 * 1024, 'p') },
+  {
+    name: 'foto è.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.alloc(3 * 1024 * 1024 + 5, 'p\r\n--\r\n'),
+  },
   { name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('shared note') },
 ];
 
@@ -35,6 +40,17 @@ async function share(page: Page) {
   await page.evaluate(() => (document.getElementById('share') as HTMLFormElement).submit());
 }
 
+/** How many shares are kept in the private storage of the site. */
+async function storedShares(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const shares = await root.getDirectoryHandle('shared-files');
+    let count = 0;
+    for await (const _ of shares.keys()) count += 1;
+    return count;
+  });
+}
+
 async function waitForWorker(page: Page) {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -54,11 +70,13 @@ test.describe('logged in', () => {
     await expect(list.getByText('foto è.jpg')).toBeVisible();
     await expect(list.getByText('note.txt')).toBeVisible();
     await expect(page).toHaveURL('/');
-    await submitTransfer(page);
-
-    // They were taken: a later share-less visit starts empty.
-    await page.goto('/?shared=files');
-    await expect(page.getByText(/I file condivisi non sono arrivati/)).toBeVisible();
+    expect(await storedShares(page)).toBe(1);
+    const url = await submitTransfer(page);
+    // The copies on the phone are gone, and what was sent is what was shared.
+    await expect.poll(() => storedShares(page)).toBe(0);
+    await page.goto(url);
+    const saved = await downloadFileHash(page, 'foto è.jpg', 'shared.jpg');
+    expect(saved).toBe(createHash('sha256').update(FILES[0]!.buffer).digest('hex'));
   });
 });
 
@@ -85,7 +103,7 @@ test('shared files wait for the login', async ({ page, context, browser }) => {
   await expect(page).toHaveURL(/\/login\?returnTo=/);
   // Logging in brings back to the same address.
   await context.addCookies(cookies);
-  await page.goto('/?shared=files');
+  await page.goto(new URL(page.url()).searchParams.get('returnTo')!);
   await expect(
     page.getByRole('list', { name: 'File selezionati' }).getByText('note.txt'),
   ).toBeVisible();
