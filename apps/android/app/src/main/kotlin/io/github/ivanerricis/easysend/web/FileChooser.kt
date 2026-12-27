@@ -29,12 +29,21 @@ class FileChooser(activity: ComponentActivity) {
         // The page waits for an answer to every chooser.
         cancel()
         callback = onChosen
+        if (params.mode == FileChooserParams.MODE_OPEN_FOLDER) {
+            // The WebView lists the folder itself, from the address of its tree.
+            launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+            return
+        }
         val types = mimeTypes(params.acceptTypes)
         val intent = Intent(Intent.ACTION_GET_CONTENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(types.singleOrNull() ?: "*/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
         if (types.size > 1) intent.putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+        launch(intent)
+    }
+
+    private fun launch(intent: Intent) {
         try {
             launcher.launch(intent)
         } catch (_: ActivityNotFoundException) {

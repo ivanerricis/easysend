@@ -7,6 +7,7 @@ enum class Target { INSIDE, OUTSIDE, REFUSE }
 object PagePolicy {
     private val scheme = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):")
     private val web = Regex("^(https?)://([^/?#\\\\]*)(.*)$", RegexOption.IGNORE_CASE)
+    private val download = Regex("^/api/downloads/[^/]+/(files/[^/]+|zip)$")
 
     /** `scheme://host[:port]` in lower case without the default port, or null. */
     fun originOf(url: String): String? {
@@ -31,6 +32,16 @@ object PagePolicy {
         if (originOf(url) != origin) return false
         val rest = web.find(url)?.groupValues?.get(3).orEmpty()
         return rest.substringBefore('?').substringBefore('#').let { it.isEmpty() || it == "/" }
+    }
+
+    /**
+     * True for a public download of the server. The server counts every GET of these, so they must be
+     * asked for only once.
+     */
+    fun isDownload(url: String, origin: String): Boolean {
+        if (originOf(url) != origin) return false
+        val rest = web.find(url)?.groupValues?.get(3).orEmpty()
+        return download.matches(rest.substringBefore('?').substringBefore('#'))
     }
 
     /** True for an address that may be handed to the share sheet. */

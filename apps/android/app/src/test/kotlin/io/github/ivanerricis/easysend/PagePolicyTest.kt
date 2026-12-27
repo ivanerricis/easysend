@@ -41,6 +41,24 @@ class PagePolicyTest {
     }
 
     @Test
+    fun knowsThePublicDownloads() {
+        assertTrue(PagePolicy.isDownload("$origin/api/downloads/abc/files/f1", origin))
+        assertTrue(PagePolicy.isDownload("$origin/api/downloads/abc/zip", origin))
+        assertTrue(PagePolicy.isDownload("$origin/api/downloads/abc/zip?selection=AQ", origin))
+        for (url in listOf(
+            "$origin/api/downloads/abc",
+            "$origin/api/downloads/abc/unlock",
+            "$origin/api/downloads/abc/files/",
+            "$origin/api/downloads/abc/files/f1/more",
+            "$origin/api/transfers/abc/zip",
+            "$origin/d/abc?next=/api/downloads/abc/zip",
+            "https://other.test/api/downloads/abc/zip",
+        )) {
+            assertFalse(url, PagePolicy.isDownload(url, origin))
+        }
+    }
+
+    @Test
     fun knowsTheSendPage() {
         assertTrue(PagePolicy.isSendPage("$origin/", origin))
         assertTrue(PagePolicy.isSendPage("$origin/?shared=1", origin))

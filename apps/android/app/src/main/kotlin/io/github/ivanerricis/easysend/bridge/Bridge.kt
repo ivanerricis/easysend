@@ -28,6 +28,8 @@ interface BridgeHost {
     fun changeServer()
 
     fun uploadStarted()
+
+    fun saveText(name: String, text: String)
 }
 
 /** The messages of PROTOCOL.md. Everything here runs on the main thread. */
@@ -92,6 +94,7 @@ class Bridge(private val app: App, private val host: BridgeHost) {
             is PageMessage.Share -> if (PagePolicy.isWebUrl(message.url)) host.share(message.url, message.title)
             is PageMessage.Theme -> host.applyTheme(message.background, message.dark)
             PageMessage.ChangeServer -> host.changeServer()
+            is PageMessage.SaveText -> host.saveText(message.name, message.text)
         }
     }
 

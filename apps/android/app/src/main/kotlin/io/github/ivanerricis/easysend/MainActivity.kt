@@ -1,15 +1,18 @@
 package io.github.ivanerricis.easysend
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -31,6 +34,7 @@ import io.github.ivanerricis.easysend.ui.isNight
 import io.github.ivanerricis.easysend.ui.padForSystemBars
 import io.github.ivanerricis.easysend.ui.styleSystemBars
 import io.github.ivanerricis.easysend.ui.toast
+import io.github.ivanerricis.easysend.web.CheckedDownloads
 import io.github.ivanerricis.easysend.web.ChromeClient
 import io.github.ivanerricis.easysend.web.Downloads
 import io.github.ivanerricis.easysend.web.FileChooser
@@ -53,13 +57,19 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     }
 
     private lateinit var bridge: Bridge
-    private lateinit var root: View
+    private lateinit var root: ViewGroup
     private lateinit var container: FrameLayout
     private lateinit var errorPanel: View
 
     private var web: WebView? = null
     private var origin: String? = null
     private var lastUrl: String? = null
+    private var errorMessage = R.string.error_unreachable
+
+    /** Background and darkness the page asked for. */
+    private var pageTheme: Pair<Int, Boolean>? = null
+
+    private val downloads by lazy { CheckedDownloads(app) { web?.reload() } }
 
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -72,13 +82,11 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         setContentView(R.layout.activity_main)
         root = findViewById(android.R.id.content)
         container = findViewById(R.id.web_container)
-        errorPanel = findViewById(R.id.error_panel)
+        addErrorPanel()
         padForSystemBars(root)
-        applyDefaultTheme()
+        showTheme()
         bridge = Bridge(app, this)
         onBackPressedDispatcher.addCallback(this, back)
-        findViewById<View>(R.id.error_retry).setOnClickListener { retry() }
-        findViewById<View>(R.id.error_change_server).setOnClickListener { changeServer() }
 
         if (app.uploads.manager.status() == null && app.files.isEmpty()) {
             // Left over from picks that never became an upload.
@@ -92,6 +100,20 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         }
         // A recreated activity has the intent it already handled.
         if (savedInstanceState == null) handleShare(intent)
+    }
+
+    // The system turning dark or light does not recreate the activity: a half-filled form stays.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Makes the theme, and `prefers-color-scheme` with it, follow the new configuration.
+        theme.applyStyle(R.style.Theme_EasySend, true)
+        window.setBackgroundDrawableResource(R.color.background)
+        web?.setBackgroundColor(getColor(R.color.background))
+        val visibility = errorPanel.visibility
+        root.removeView(errorPanel)
+        addErrorPanel()
+        errorPanel.visibility = visibility
+        showTheme()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -136,6 +158,7 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     override fun onDestroy() {
         chooser.cancel()
         picker.close()
+        downloads.close()
         reader.shutdown()
         destroyWebView()
         super.onDestroy()
@@ -145,11 +168,13 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         destroyWebView()
         origin = server
         lastUrl = state?.getString(STATE_URL)
-        val view = createWebView(server) ?: return
+        val view = createWebView(server)
         if (state == null || view.restoreState(state) == null) view.loadUrl(lastUrl ?: "$server/")
     }
 
-    private fun createWebView(server: String): WebView? {
+    // The app is the web pages of the server, which need JavaScript; other origins open outside.
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWebView(server: String): WebView {
         val view = WebView(this)
         view.setBackgroundColor(getColor(R.color.background))
         view.settings.apply {
@@ -171,7 +196,7 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         }
         bridge.attach(view, server)
         container.addView(view, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-        errorPanel.visibility = View.GONE
+        showError(false)
         back.isEnabled = false
         web = view
         return view
@@ -180,6 +205,7 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     private fun destroyWebView() {
         val view = web ?: return
         web = null
+        pageTheme = null
         bridge.pageGone()
         container.removeView(view)
         view.destroy()
@@ -233,9 +259,13 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     }
 
     override fun applyTheme(background: Int, dark: Boolean) {
-        root.setBackgroundColor(background)
-        styleSystemBars(dark)
+        pageTheme = background to dark
+        showTheme()
     }
+
+    override fun saveText(name: String, text: String) = Downloads.saveText(applicationContext, name, text)
+
+    override fun downloadRequested(url: String) = downloads.request(url)
 
     override fun changeServer() = startActivity(Intent(this, ServerActivity::class.java))
 
@@ -258,15 +288,14 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
 
     override fun pageFinished(failed: Boolean) {
         CookieManager.getInstance().flush()
-        if (!failed) errorPanel.visibility = View.GONE
+        if (!failed) showError(false)
         back.isEnabled = web?.canGoBack() == true
     }
 
     override fun pageFailed(certificate: Boolean) {
-        val message = if (certificate) R.string.error_certificate else R.string.error_unreachable
-        findViewById<TextView>(R.id.error_message).setText(message)
-        errorPanel.visibility = View.VISIBLE
-        applyDefaultTheme()
+        errorMessage = if (certificate) R.string.error_certificate else R.string.error_unreachable
+        findViewById<TextView>(R.id.error_message).setText(errorMessage)
+        showError(true)
     }
 
     override fun historyChanged(url: String) {
@@ -278,14 +307,33 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         val server = origin ?: return
         val url = lastUrl
         destroyWebView()
-        createWebView(server)?.loadUrl(url ?: "$server/")
+        createWebView(server).loadUrl(url ?: "$server/")
     }
 
     override fun chooseFiles(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams) =
         chooser.show(callback, params)
 
-    /** Until the page says its colours. */
-    private fun applyDefaultTheme() = applyTheme(getColor(R.color.background), isNight())
+    private fun addErrorPanel() {
+        errorPanel = layoutInflater.inflate(R.layout.view_error, root, false)
+        errorPanel.findViewById<TextView>(R.id.error_message).setText(errorMessage)
+        errorPanel.findViewById<View>(R.id.error_retry).setOnClickListener { retry() }
+        errorPanel.findViewById<View>(R.id.error_change_server).setOnClickListener { changeServer() }
+        root.addView(errorPanel)
+    }
+
+    /** The panel takes the place of the page, which is not drawn under it. */
+    private fun showError(shown: Boolean) {
+        errorPanel.visibility = if (shown) View.VISIBLE else View.GONE
+        container.visibility = if (shown) View.INVISIBLE else View.VISIBLE
+        showTheme()
+    }
+
+    /** The colours of the page; those of the system until it says them and under the error panel. */
+    private fun showTheme() {
+        val page = pageTheme?.takeIf { errorPanel.visibility != View.VISIBLE }
+        root.setBackgroundColor(page?.first ?: getColor(R.color.background))
+        styleSystemBars(page?.second ?: isNight())
+    }
 
     private companion object {
         const val STATE_ORIGIN = "origin"

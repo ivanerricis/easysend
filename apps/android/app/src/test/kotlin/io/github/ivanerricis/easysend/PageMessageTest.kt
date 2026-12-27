@@ -22,6 +22,17 @@ class PageMessageTest {
     }
 
     @Test
+    fun readsATextToSave() {
+        val message = PageMessage.parse("""{"type":"saveText","name":"../codes.txt","text":"a\nb"}""")
+        assertEquals("_codes.txt", (message as PageMessage.SaveText).name)
+        assertEquals("a\nb", message.text)
+        val long = "a".repeat(100 * 1024 + 1)
+        assertNull(PageMessage.parse("""{"type":"saveText","name":"a.txt","text":"$long"}"""))
+        assertNull(PageMessage.parse("""{"type":"saveText","name":"..","text":"a"}"""))
+        assertNull(PageMessage.parse("""{"type":"saveText","name":"a.txt"}"""))
+    }
+
+    @Test
     fun ignoresWhatIsMalformed() {
         for (data in listOf(
             "",

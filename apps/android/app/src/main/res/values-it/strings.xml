@@ -32,6 +32,8 @@
     <string name="download_started">Download di %1$s</string>
     <string name="download_failed">Il download non è partito.</string>
     <string name="download_unsupported">L\'app non può salvare questo file. Copiane il contenuto.</string>
+    <string name="save_done">%1$s salvato in Download</string>
+    <string name="save_failed">Non è stato possibile salvare il file.</string>
     <string name="open_failed">Nessuna app può aprire questo link.</string>
     <string name="share_unsupported">EasySend può inviare solo file.</string>
     <string name="share_waiting">I file verranno aggiunti quando chiudi l\'invio in corso.</string>

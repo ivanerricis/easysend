@@ -38,13 +38,14 @@ class Uploads(private val app: App) {
     private var active: Run? = null
 
     val manager: UploadManager by lazy {
-        UploadManager(File(app.filesDir, "upload"), client(), ContentFileSource(app.contentResolver))
+        UploadManager(File(app.filesDir, "upload"), client, ContentFileSource(app.contentResolver))
             .also { it.setStatusListener(::onStatus) }
     }
 
-    private fun client(): OkHttpClient {
+    /** With the session of the WebView. */
+    val client: OkHttpClient by lazy {
         val userAgent = WebSettings.getDefaultUserAgent(app)
-        return OkHttpClient.Builder()
+        OkHttpClient.Builder()
             .cookieJar(SessionCookieJar())
             .addInterceptor { chain ->
                 chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
@@ -148,7 +149,7 @@ class Uploads(private val app: App) {
                 permissions.releaseAll()
                 if (status != null && !app.isOnScreen) notifications.sent(status.fileCount)
             }
-            RunOutcome.ERROR -> notifications.failed(status?.errorCode)
+            RunOutcome.ERROR -> if (!app.isOnScreen) notifications.failed(status?.errorCode)
             RunOutcome.IDLE, RunOutcome.INTERRUPTED -> Unit
         }
     }

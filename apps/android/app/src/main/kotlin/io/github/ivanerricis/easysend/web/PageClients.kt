@@ -12,10 +12,14 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
 
 /** What the activity wants to know about the page. */
 interface PageEvents {
     fun openOutside(url: Uri)
+
+    /** A public download the WebView was stopped from asking for. Called on a background thread. */
+    fun downloadRequested(url: String)
 
     fun pageStarted()
 
@@ -47,6 +51,16 @@ class PageClient(private val origin: String, private val events: PageEvents) : W
             }
             Target.REFUSE -> true
         }
+    }
+
+    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+        val url = request.url.toString()
+        val ranged = request.requestHeaders.keys.any { it.equals("Range", ignoreCase = true) }
+        if (request.method != "GET" || ranged || !PagePolicy.isDownload(url, origin)) return null
+        events.downloadRequested(url)
+        // "No content" leaves the page where it is.
+        val nothing = ByteArrayInputStream(ByteArray(0))
+        return WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), nothing)
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {

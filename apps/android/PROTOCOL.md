@@ -51,6 +51,7 @@ interface AppError {
 | `{type:"theme", background:string, dark:boolean}` | `background` is `#rrggbb`: colours of the system bars. |
 | `{type:"logout"}` | The session is over: stop the upload, delete everything the app keeps about it. |
 | `{type:"changeServer"}` | Opens the screen that asks for the address. |
+| `{type:"saveText", name:string, text:string}` | Writes a `text/plain` file in Downloads. `text` of at most 100 KB; a longer one is ignored. |
 
 ## App to page
 

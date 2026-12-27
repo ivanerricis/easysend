@@ -33,6 +33,8 @@
     <string name="download_started">Downloading %1$s</string>
     <string name="download_failed">The download could not start.</string>
     <string name="download_unsupported">The app cannot save this file. Copy its content instead.</string>
+    <string name="save_done">%1$s saved in Downloads</string>
+    <string name="save_failed">The file could not be saved.</string>
     <string name="open_failed">No app can open this link.</string>
     <string name="share_unsupported">EasySend can only send files.</string>
     <string name="share_waiting">The files will be added when you close the current upload.</string>

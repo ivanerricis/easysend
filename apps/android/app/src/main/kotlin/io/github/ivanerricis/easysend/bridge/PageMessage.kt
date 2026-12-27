@@ -1,5 +1,6 @@
 package io.github.ivanerricis.easysend.bridge
 
+import io.github.ivanerricis.easysend.web.ContentDisposition
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -22,7 +23,11 @@ sealed interface PageMessage {
     data object Logout : PageMessage
     data object ChangeServer : PageMessage
 
+    /** A text to save as a file; [name] is safe. Not a data class: the text must never be printed. */
+    class SaveText(val name: String, val text: String) : PageMessage
+
     companion object {
+        private const val MAX_TEXT_BYTES = 100 * 1024
         private val colour = Regex("^#[0-9a-fA-F]{6}$")
 
         /** Null for anything unknown or malformed. */
@@ -46,6 +51,7 @@ sealed interface PageMessage {
                 "theme" -> theme(json)
                 "logout" -> Logout
                 "changeServer" -> ChangeServer
+                "saveText" -> saveText(json)
                 else -> null
             }
         }
@@ -76,6 +82,13 @@ sealed interface PageMessage {
             val background = (json.opt("background") as? String)?.takeIf(colour::matches) ?: return null
             val dark = json.opt("dark") as? Boolean ?: return null
             return Theme(background.substring(1).toInt(16) or (0xFF shl 24), dark)
+        }
+
+        private fun saveText(json: JSONObject): SaveText? {
+            val name = (json.opt("name") as? String)?.let(ContentDisposition::sanitize) ?: return null
+            val text = json.opt("text") as? String ?: return null
+            if (text.length > MAX_TEXT_BYTES || text.toByteArray().size > MAX_TEXT_BYTES) return null
+            return SaveText(name, text)
         }
 
         private fun ids(value: Any?): List<String>? {
