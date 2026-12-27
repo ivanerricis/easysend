@@ -1,6 +1,9 @@
 {
   "name": "EasySend",
   "short_name": "EasySend",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
   "icons": [
     {
       "src": "/icon-192.png",

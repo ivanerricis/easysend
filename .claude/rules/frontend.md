@@ -31,3 +31,4 @@ paths:
 - Bozza di upload legata all'utente (`userId`): al logout `forgetUploads` la elimina con le chiavi `tus::easysend-*` (non quelle degli invii da un link di richiesta); con la sessione scaduta resta e la ritrova solo lo stesso utente.
 - Elenchi paginati: `useLastPageFallback` torna all'ultima pagina esistente se quella corrente è vuota (es. eliminato l'ultimo elemento); ricerca letta con `readSearch` e campo con `SEARCH_MAX_LENGTH`.
 - Errore imprevisto di una pagina: `RouteErrorPage` (`errorElement` della radice), tradotta e fuori dai layout. Salvataggi ottimistici dell'utente (tema, lingua): nessun ripristino su `UNAUTHENTICATED`, altrimenti la pagina di accesso rimbalza.
+- Icone dell'app installata (`apps/web/public/*.png`): si ricavano da `docs/brand/easysend-tile.svg`; nella maskable il logo è al 70% per restare nel cerchio sicuro di Android (raggio 40%). `15-install.spec.ts` controlla che nelle icone del manifest ci sia il verde del logo.
