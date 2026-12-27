@@ -1,7 +1,6 @@
 {
   "title": "Configurazione iniziale",
   "subtitle": "Pochi passaggi per preparare la tua istanza di EasySend.",
-  "opensInNewTab": "si apre in una nuova scheda",
   "sessionExpired": "La sessione di configurazione è scaduta. Inserisci di nuovo il codice di configurazione per continuare: i progressi restano salvati.",
   "missing": "Alcuni passaggi obbligatori non sono ancora completi: {{steps}}. Completali per continuare.",
   "completeToast": "Configurazione completata. Benvenuto in EasySend!",

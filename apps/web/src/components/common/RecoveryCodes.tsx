@@ -36,7 +36,7 @@ export function RecoveryCodes({ codes, confirmed, onConfirmedChange }: RecoveryC
 
   return (
     <section className="space-y-4" aria-labelledby={`${checkboxId}-title`}>
-      <h2 id={`${checkboxId}-title`} className="text-lg font-semibold">
+      <h2 id={`${checkboxId}-title`} className="text-base font-semibold">
         {t('common.recoveryCodes.title')}
       </h2>
       <p className="text-muted-foreground text-sm">{t('common.recoveryCodes.description')}</p>

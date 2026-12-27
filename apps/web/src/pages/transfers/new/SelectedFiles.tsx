@@ -1,10 +1,11 @@
-import { ChevronRight, File, Folder, X } from 'lucide-react';
+import { ChevronDown, File, Folder, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { topFolder } from '@/features/upload/folders';
 import type { PickedFile } from '@/features/upload/types';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes } from '@/lib/format';
 
 interface SelectedFilesProps {
@@ -49,10 +50,11 @@ export function groupSelection(files: PickedFile[]): {
  */
 export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: SelectedFilesProps) {
   const { t, i18n } = useTranslation();
+  const phone = useIsMobile();
   const { folders, loose } = useMemo(() => groupSelection(files), [files]);
   if (files.length === 0) return null;
 
-  const fileRow = (picked: PickedFile, index: number, label: string) => (
+  const fileRow = (picked: PickedFile, index: number, folder?: string) => (
     <li
       key={`${index}-${picked.path}-${picked.file.name}-${picked.file.size}`}
       className="flex items-center gap-3 md:min-h-13"
@@ -60,8 +62,14 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
       <File aria-hidden="true" className="size-5 shrink-0 max-md:hidden" />
       {/* One line from `md` up; on phones the size goes below the name. */}
       <span className="flex min-w-0 flex-1 flex-col py-2 text-base md:flex-row md:items-center md:gap-3 md:text-[0.9375rem]">
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
-        <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          {picked.file.name}
+          {folder && !phone ? (
+            <span className="text-muted-foreground text-sm"> {folder}</span>
+          ) : null}
+        </span>
+        <span className="text-muted-foreground text-sm tabular-nums [overflow-wrap:anywhere] md:shrink-0">
+          {folder && phone ? `${folder} · ` : null}
           {formatBytes(picked.file.size, i18n.language)}
         </span>
       </span>
@@ -91,15 +99,11 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
               <CollapsibleTrigger asChild>
                 <button
                   type="button"
-                  className="hover:bg-muted focus-visible:ring-ring/50 flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 text-left outline-none focus-visible:ring-3 md:min-h-13"
+                  className="hover:bg-muted/40 flex min-h-13 min-w-0 flex-1 items-center gap-3 py-2 text-left"
                 >
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-4 shrink-0 transition-transform group-data-[state=open]/folder:rotate-90 motion-reduce:transition-none"
-                  />
                   <Folder aria-hidden="true" className="size-5 shrink-0" />
                   <span
-                    className="min-w-0 flex-1 truncate text-[0.9375rem] font-medium"
+                    className="min-w-0 flex-1 truncate text-base font-semibold md:text-[0.9375rem]"
                     title={folder.name}
                   >
                     {folder.name}
@@ -108,6 +112,10 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
                     {t('common.units.files', { count: folder.items.length })} ·{' '}
                     {formatBytes(folder.bytes, i18n.language)}
                   </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4.5 shrink-0 transition-transform group-data-[state=open]/folder:rotate-180 motion-reduce:transition-none"
+                  />
                 </button>
               </CollapsibleTrigger>
               <Button
@@ -123,14 +131,14 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
               </Button>
             </div>
             <CollapsibleContent>
-              <ul className="divide-border divide-y border-t pl-7">
+              <ul className="divide-border divide-y border-t pl-8">
                 {folder.items.map(({ picked, index }) =>
                   fileRow(
                     picked,
                     index,
                     picked.path.length > folder.name.length
-                      ? `${picked.path.slice(folder.name.length + 1)}/${picked.file.name}`
-                      : picked.file.name,
+                      ? picked.path.slice(folder.name.length + 1)
+                      : undefined,
                   ),
                 )}
               </ul>
@@ -138,7 +146,7 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
           </Collapsible>
         </li>
       ))}
-      {loose.map(({ picked, index }) => fileRow(picked, index, picked.file.name))}
+      {loose.map(({ picked, index }) => fileRow(picked, index))}
     </ul>
   );
 }

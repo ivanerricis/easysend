@@ -87,7 +87,7 @@ function AccountForm({ user }: { user: User }) {
           autoComplete="nickname"
           optional
         />
-        <Button type="submit" disabled={isSubmitting || !isDirty}>
+        <Button type="submit" disabled={isSubmitting || !isDirty} aria-busy={isSubmitting}>
           {isSubmitting ? t('common.actions.saving') : t('common.actions.save')}
         </Button>
       </form>

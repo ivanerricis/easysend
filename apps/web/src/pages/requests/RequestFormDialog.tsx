@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { Notice } from '@/components/common/Notice';
 import { queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { FormField, SelectField, SwitchField, TextField } from '@/components/common/FormField';
@@ -132,11 +133,7 @@ function RequestForm({
           submitCount={form.formState.submitCount}
           idPrefix={PREFIX}
         />
-        {mutation.isError ? (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription>{errorMessage(t, mutation.error)}</AlertDescription>
-          </Alert>
-        ) : null}
+        {mutation.isError ? <Notice tone="error">{errorMessage(t, mutation.error)}</Notice> : null}
         {noChanges ? (
           <Alert role="status">
             <AlertDescription>{t('requests.form.noChanges')}</AlertDescription>
@@ -327,7 +324,7 @@ function RequestForm({
           </Button>
           <Button type="submit" disabled={pending} aria-busy={pending}>
             {pending
-              ? t('common.actions.saving')
+              ? t(isEdit ? 'common.actions.saving' : 'common.actions.working')
               : t(isEdit ? 'common.actions.save' : 'common.actions.create')}
           </Button>
         </DialogFooter>

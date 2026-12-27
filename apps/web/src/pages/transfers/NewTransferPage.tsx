@@ -1,9 +1,9 @@
 import { MAX_FILES_PER_TRANSFER_DEFAULT } from '@easysend/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { Notice } from '@/components/common/Notice';
 import { useSession } from '@/app/providers/SessionProvider';
 import { invalidateTransferData, queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
@@ -12,7 +12,6 @@ import { ErrorState, LoadingState } from '@/components/common/States';
 import { ActionBar } from '@/components/layout/ActionBar';
 import { usePhoneShell } from '@/components/layout/shell-context';
 import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { clearDraft, loadDraft, saveDraft, type DraftRecord } from '@/features/upload/draft';
 import { pickedKey, topFolder } from '@/features/upload/folders';
 import type { UploadItem } from '@/features/upload/runner';
@@ -341,15 +340,12 @@ export default function NewTransferPage() {
               <div className="space-y-7 md:border md:p-6 xl:sticky xl:top-8">
                 <OptionsFields form={form} config={config.data} />
                 {overQuota ? (
-                  <Alert variant="destructive" role="alert">
-                    <AlertTriangle aria-hidden="true" />
-                    <AlertDescription>
-                      {t('transfers.new.overQuota', {
-                        total: formatBytes(total, i18n.language),
-                        remaining: formatBytes(remaining ?? 0, i18n.language),
-                      })}
-                    </AlertDescription>
-                  </Alert>
+                  <Notice tone="error">
+                    {t('transfers.new.overQuota', {
+                      total: formatBytes(total, i18n.language),
+                      remaining: formatBytes(remaining ?? 0, i18n.language),
+                    })}
+                  </Notice>
                 ) : null}
                 <ActionBar>
                   <Button type="submit" disabled={overQuota}>

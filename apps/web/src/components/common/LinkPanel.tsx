@@ -40,7 +40,7 @@ export function LinkPanel({ id, url, copyLabel, title, ...aria }: LinkPanelProps
         id={id}
         readOnly
         value={url}
-        className="bg-muted h-12 border-transparent font-mono"
+        className="bg-muted text-foreground h-12 border-transparent font-mono"
         onFocus={(event) => event.currentTarget.select()}
         {...aria}
       />

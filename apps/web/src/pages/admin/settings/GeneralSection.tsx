@@ -11,12 +11,12 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { Notice } from '@/components/common/Notice';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { SwitchField, TextField } from '@/components/common/FormField';
 import { LocaleSelectField } from '@/components/common/LocaleSelectField';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { updateGeneralSettings } from '@/lib/api/settings';
 import { errorMessage } from '@/lib/errors';
@@ -100,11 +100,7 @@ export function GeneralSection({ settings }: { settings: GeneralSettings }) {
         submitCount={formState.submitCount}
         idPrefix="general"
       />
-      {formError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{formError}</AlertDescription>
-        </Alert>
-      ) : null}
+      {formError ? <Notice tone="error">{formError}</Notice> : null}
       <TextField
         control={control}
         name="diskReserveMb"

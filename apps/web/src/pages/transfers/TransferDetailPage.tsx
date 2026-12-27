@@ -209,7 +209,7 @@ export default function TransferDetailPage() {
                 <LinkPanel
                   id="share-url"
                   url={transfer.shareUrl}
-                  copyLabel={t('transfers.success.copyLink')}
+                  copyLabel={t('common.actions.copyLink')}
                   title={title}
                   aria-labelledby="share-heading"
                 />

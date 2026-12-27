@@ -136,7 +136,6 @@
   "success": {
     "title": "Your transfer is ready",
     "link": "Download link",
-    "copyLink": "Copy link",
     "files": "Files",
     "expires": "Expires",
     "notified": "Email sent to",
@@ -178,7 +177,6 @@
     "emptyDescription": "Send your first files to see them here.",
     "noResults": "No transfers found",
     "noResultsHint": "Try different filters or another search.",
-    "clearFilters": "Clear filters",
     "columns": {
       "transfer": "Transfer",
       "status": "Status",

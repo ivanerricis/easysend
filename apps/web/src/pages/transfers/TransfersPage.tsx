@@ -125,7 +125,7 @@ export default function TransfersPage() {
                   update({ q: undefined, status: undefined, mode: undefined, source: undefined });
                 }}
               >
-                {t('transfers.list.clearFilters')}
+                {t('common.filters.clear')}
               </Button>
             ) : (
               newButton

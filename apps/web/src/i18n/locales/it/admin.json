@@ -31,7 +31,6 @@
       "searchPlaceholder": "Email o nome",
       "role": "Ruolo",
       "allRoles": "Tutti i ruoli",
-      "clear": "Azzera i filtri",
       "region": "Filtra gli utenti"
     },
     "columns": {
@@ -125,7 +124,6 @@
       "allOrigins": "Inviati e ricevuti",
       "owner": "Proprietario",
       "allOwners": "Tutti gli utenti",
-      "clear": "Azzera i filtri",
       "region": "Filtra i trasferimenti"
     },
     "columns": {
@@ -145,8 +143,7 @@
       "reserve": "Riserva sempre libera",
       "help": "Database, file cifrati, branding e segreti stanno qui. La posizione si imposta con DATA_PATH nel file .env e si cambia dal server, non da questa pagina.",
       "docs": "Come cambiarla",
-      "docsUrl": "https://ivanerricis.github.io/easysend/it/guide/data-location",
-      "newTab": "(si apre in una nuova scheda)"
+      "docsUrl": "https://ivanerricis.github.io/easysend/it/guide/data-location"
     },
     "diskTitle": "Disco",
     "total": "Dimensione totale",
@@ -232,7 +229,6 @@
       "permDns": "Zona · DNS · Modifica",
       "permZone": "Zona · Zona · Lettura",
       "createToken": "Apri la pagina dei token API di Cloudflare",
-      "newTab": "(si apre in una nuova scheda)",
       "reconfigureWarning": "Cambiando il dominio cambia l'indirizzo pubblico: i link già condivisi con il vecchio indirizzo smetteranno di funzionare.",
       "configure": "Configura il tunnel",
       "reconfigure": "Cambia dominio",
@@ -260,7 +256,6 @@
       "checkNow": "Controlla ora",
       "checking": "Controllo in corso…",
       "releaseNotes": "Note di rilascio",
-      "newTab": "(si apre in una nuova scheda)",
       "howTitle": "Come aggiornare",
       "howBody": "Sul server che ospita EasySend esegui questi comandi. Il deploy scarica le nuove immagini, fa un backup e riavvia lo stack.",
       "commands": "Comandi da eseguire sul server",

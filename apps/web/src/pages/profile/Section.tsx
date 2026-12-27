@@ -17,7 +17,7 @@ export function Section({
       className="grid gap-x-10 gap-y-4 border-b pb-7 last:border-b-0 lg:grid-cols-[19rem_minmax(0,1fr)]"
     >
       <div>
-        <h2 id={id} className="text-base font-semibold max-md:text-lg">
+        <h2 id={id} className="text-base font-semibold">
           {title}
         </h2>
         {description ? (

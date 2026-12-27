@@ -274,7 +274,7 @@ export function UploadProgressPanel({
           id="progress-heading"
           ref={heading}
           tabIndex={-1}
-          className="text-lg font-semibold outline-none"
+          className="text-base font-semibold outline-none"
         >
           {t(`transfers.progress.heading.${headingKey}`)}
         </h2>

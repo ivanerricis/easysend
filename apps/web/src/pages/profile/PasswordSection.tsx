@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { Notice } from '@/components/common/Notice';
 import { useSession } from '@/app/providers/SessionProvider';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { FormField } from '@/components/common/FormField';
@@ -97,12 +98,8 @@ export function PasswordSection() {
             confirmLabel={t('profile.password.confirm')}
           />
         </div>
-        {formError ? (
-          <p role="alert" className="text-destructive text-sm">
-            {formError}
-          </p>
-        ) : null}
-        <Button type="submit" disabled={isSubmitting}>
+        {formError ? <Notice tone="error">{formError}</Notice> : null}
+        <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
           {isSubmitting ? t('profile.password.submitting') : t('profile.password.submit')}
         </Button>
         <p role="status" className="text-sm">

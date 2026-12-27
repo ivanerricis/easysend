@@ -196,7 +196,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
           ) : null}
 
           <div className="mt-7 space-y-2">
-            <Button asChild className="h-14 w-full text-base font-semibold" onClick={started}>
+            <Button asChild className="h-13 w-full text-base font-semibold" onClick={started}>
               <a href={downloadZipUrl(token)} download>
                 <Download aria-hidden="true" />
                 {t('download.zip.allShort')}{' '}
@@ -308,7 +308,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
                       download
                       aria-label={t('download.files.downloadNamed', { name, size })}
                     >
-                      <Download aria-hidden="true" className="size-5" />
+                      <Download aria-hidden="true" />
                     </a>
                   </Button>
                 </>

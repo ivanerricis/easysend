@@ -11,7 +11,7 @@ import { PublicCard } from '@/components/layout/PublicLayout';
 import { getSetupStatus } from '@/lib/api/setup';
 import { hasErrorCode } from '@/lib/errors';
 import { notifySuccess } from '@/lib/toast';
-import { Notice } from '../auth/Notice';
+import { Notice } from '@/components/common/Notice';
 import { AdminStep } from './AdminStep';
 import { CloudflareStep } from './CloudflareStep';
 import { CodeStep } from './CodeStep';

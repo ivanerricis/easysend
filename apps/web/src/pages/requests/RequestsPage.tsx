@@ -135,7 +135,7 @@ export default function RequestsPage() {
                   update({ q: undefined, status: undefined });
                 }}
               >
-                {t('requests.list.clearFilters')}
+                {t('common.filters.clear')}
               </Button>
             ) : (
               newButton

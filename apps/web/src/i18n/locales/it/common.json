@@ -70,7 +70,8 @@
     "refresh": "Aggiorna",
     "working": "Operazione in corso…",
     "share": "Condividi",
-    "shareFailed": "Condivisione non riuscita: copia il link."
+    "shareFailed": "Condivisione non riuscita: copia il link.",
+    "copyLink": "Copia link"
   },
   "status": {
     "uploading": "In caricamento",
@@ -145,8 +146,7 @@
     "fileHeader": "Codici di recupero EasySend"
   },
   "confirmDialog": {
-    "confirm": "Conferma",
-    "cancel": "Annulla"
+    "confirm": "Conferma"
   },
   "updateNotice": {
     "label": "Aggiornamento disponibile"
@@ -155,7 +155,8 @@
     "title": "Filtri",
     "active_one": "attivo",
     "active_other": "attivi",
-    "clear": "Togli i filtri",
+    "clear": "Azzera i filtri",
     "show": "Mostra i risultati"
-  }
+  },
+  "opensInNewTab": "si apre in una nuova scheda"
 }

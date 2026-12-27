@@ -1,8 +1,10 @@
 import type { TunnelStatusResponse } from '@easysend/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ExternalLink, Info, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, Info, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Notice } from '@/components/common/Notice';
+import { ExternalLink } from '@/components/common/ExternalLink';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
@@ -155,11 +157,7 @@ export function TunnelSection({ tunnel }: { tunnel: TunnelStatusResponse }) {
           idPrefix="tunnel"
           labels={cloudflareFieldLabels(t)}
         />
-        {formError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{formError}</AlertDescription>
-          </Alert>
-        ) : null}
+        {formError ? <Notice tone="error">{formError}</Notice> : null}
         <fieldset disabled={isLocal} className="space-y-5">
           <CloudflareFields control={control} idPrefix="tunnel" />
 
@@ -170,16 +168,9 @@ export function TunnelSection({ tunnel }: { tunnel: TunnelStatusResponse }) {
               <li>{t('admin.settings.tunnel.permDns')}</li>
               <li>{t('admin.settings.tunnel.permZone')}</li>
             </ul>
-            <a
-              href="https://dash.cloudflare.com/profile/api-tokens"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 underline underline-offset-4"
-            >
+            <ExternalLink href="https://dash.cloudflare.com/profile/api-tokens">
               {t('admin.settings.tunnel.createToken')}
-              <ExternalLink aria-hidden="true" className="size-4" />
-              <span className="sr-only">{t('admin.settings.tunnel.newTab')}</span>
-            </a>
+            </ExternalLink>
           </div>
           {tunnel.configured ? (
             <p className="text-muted-foreground text-sm">

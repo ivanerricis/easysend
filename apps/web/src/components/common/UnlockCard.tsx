@@ -1,6 +1,5 @@
 import { PASSWORD_MAX_LENGTH } from '@easysend/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -110,8 +109,7 @@ export function UnlockCard({
           </p>
         ) : null}
         <p className="text-muted-foreground text-sm">{expiresLabel}</p>
-        <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
-          <Lock aria-hidden="true" />
+        <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="w-full">
           {isSubmitting ? t('download.locked.submitting') : t('download.locked.submit')}
         </Button>
       </form>

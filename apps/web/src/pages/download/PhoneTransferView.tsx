@@ -79,7 +79,7 @@ export function PhoneTransferView({
             <Button
               type="button"
               variant="link"
-              className="px-0 underline underline-offset-4"
+              className="px-0"
               onClick={() => {
                 if (selecting) onSelectAll(false);
                 setSelecting(!selecting);
@@ -149,7 +149,7 @@ export function PhoneTransferView({
                       size,
                     })}
                   >
-                    <Download aria-hidden="true" className="size-5" />
+                    <Download aria-hidden="true" />
                   </a>
                 </Button>
               </>

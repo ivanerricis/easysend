@@ -28,7 +28,7 @@ export function BrandingImages() {
   return (
     <section aria-labelledby="appearance-images" className="space-y-4">
       <div className="space-y-1">
-        <h2 id="appearance-images" className="text-lg font-semibold">
+        <h2 id="appearance-images" className="text-base font-semibold">
           {t('admin.appearance.images.title')}
         </h2>
         <p className="text-muted-foreground max-w-prose text-sm">

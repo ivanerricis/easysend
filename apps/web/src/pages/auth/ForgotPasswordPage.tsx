@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { z } from 'zod';
+import { textLinkClass } from '@/components/common/link-class';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { TextField } from '@/components/common/FormField';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -11,14 +12,11 @@ import { Button } from '@/components/ui/button';
 import { requestPasswordReset } from '@/lib/api/auth';
 import { useZodForm } from './form-errors';
 import { apiErrorText } from './helpers';
-import { Notice } from './Notice';
+import { Notice } from '@/components/common/Notice';
 
 const formSchema = passwordResetRequestSchema.extend({
   email: z.string().trim().pipe(passwordResetRequestSchema.shape.email),
 });
-
-const linkClass =
-  'text-primary inline-flex min-h-11 items-center underline underline-offset-4 hover:no-underline';
 
 export default function ForgotPasswordPage() {
   const { t } = useTranslation();
@@ -47,7 +45,7 @@ export default function ForgotPasswordPage() {
             <p>{t('auth.forgotSentBody', { email: sentTo })}</p>
             <p>{t('auth.forgotSentSpam')}</p>
           </Notice>
-          <Link to="/login" className={linkClass}>
+          <Link to="/login" className={textLinkClass}>
             {t('auth.backToLogin')}
           </Link>
         </div>
@@ -77,11 +75,16 @@ export default function ForgotPasswordPage() {
           autoComplete="email"
           inputMode="email"
         />
-        <Button type="submit" className="w-full" disabled={formState.isSubmitting}>
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={formState.isSubmitting}
+          aria-busy={formState.isSubmitting}
+        >
           {formState.isSubmitting ? t('common.actions.working') : t('auth.forgotSubmit')}
         </Button>
         <p>
-          <Link to="/login" className={linkClass}>
+          <Link to="/login" className={textLinkClass}>
             {t('auth.backToLogin')}
           </Link>
         </p>

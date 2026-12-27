@@ -70,7 +70,8 @@
     "refresh": "Refresh",
     "working": "Working…",
     "share": "Share",
-    "shareFailed": "Sharing failed: copy the link instead."
+    "shareFailed": "Sharing failed: copy the link instead.",
+    "copyLink": "Copy link"
   },
   "status": {
     "uploading": "Uploading",
@@ -145,8 +146,7 @@
     "fileHeader": "EasySend recovery codes"
   },
   "confirmDialog": {
-    "confirm": "Confirm",
-    "cancel": "Cancel"
+    "confirm": "Confirm"
   },
   "updateNotice": {
     "label": "Update available"
@@ -155,7 +155,8 @@
     "title": "Filters",
     "active_one": "active",
     "active_other": "active",
-    "clear": "Remove filters",
+    "clear": "Clear filters",
     "show": "Show results"
-  }
+  },
+  "opensInNewTab": "opens in a new tab"
 }

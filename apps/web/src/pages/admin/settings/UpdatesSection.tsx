@@ -6,12 +6,12 @@ import {
   ArrowUpCircle,
   BookOpen,
   CheckCircle2,
-  ExternalLink,
   MinusCircle,
   RefreshCw,
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ExternalLink } from '@/components/common/ExternalLink';
 import { queryKeys } from '@/app/query';
 import { CopyButton } from '@/components/common/CopyButton';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -163,16 +163,9 @@ export function UpdatesSection() {
           {checking ? t('admin.settings.updates.checking') : t('admin.settings.updates.checkNow')}
         </Button>
         {data.releaseUrl ? (
-          <a
-            href={data.releaseUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm underline underline-offset-4"
-          >
+          <ExternalLink href={data.releaseUrl} className="text-sm">
             {t('admin.settings.updates.releaseNotes')}
-            <ExternalLink aria-hidden="true" className="size-4" />
-            <span className="sr-only">{t('admin.settings.updates.newTab')}</span>
-          </a>
+          </ExternalLink>
         ) : null}
       </div>
 
@@ -225,16 +218,9 @@ export function UpdatesSection() {
             description={
               <>
                 <span className="block">{t('admin.settings.updates.oneClick.confirmBody')}</span>
-                <a
-                  href={chosen.releaseUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1.5 underline underline-offset-4"
-                >
+                <ExternalLink href={chosen.releaseUrl}>
                   {t('admin.settings.updates.oneClick.notesLink', { version: chosen.version })}
-                  <ExternalLink aria-hidden="true" className="size-4" />
-                  <span className="sr-only">{t('admin.settings.updates.newTab')}</span>
-                </a>
+                </ExternalLink>
               </>
             }
             confirmLabel={t('admin.settings.updates.oneClick.confirm')}
@@ -254,17 +240,13 @@ export function UpdatesSection() {
             value={`cd ${INSTALL_DIR}
 sudo ./scripts/update-service.sh install`}
           />
-          <a
+          <ExternalLink
             href={t('admin.settings.updates.oneClick.docsOneClickUrl')}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm underline underline-offset-4"
+            className="text-sm"
           >
             <BookOpen aria-hidden="true" className="size-4" />
             {t('admin.settings.updates.oneClick.docsOneClick')}
-            <ExternalLink aria-hidden="true" className="size-4" />
-            <span className="sr-only">{t('admin.settings.updates.newTab')}</span>
-          </a>
+          </ExternalLink>
         </div>
       ) : null}
 
@@ -281,17 +263,10 @@ sudo ./scripts/update-service.sh install`}
           </pre>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <CopyButton value={commands} />
-            <a
-              href={docsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm underline underline-offset-4"
-            >
+            <ExternalLink href={docsUrl} className="text-sm">
               <BookOpen aria-hidden="true" className="size-4" />
               {t('admin.settings.updates.docs')}
-              <ExternalLink aria-hidden="true" className="size-4" />
-              <span className="sr-only">{t('admin.settings.updates.newTab')}</span>
-            </a>
+            </ExternalLink>
           </div>
         </div>
       ) : null}

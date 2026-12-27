@@ -1,7 +1,6 @@
 {
   "title": "Setup",
   "subtitle": "A few steps to get your EasySend instance ready.",
-  "opensInNewTab": "opens in a new tab",
   "sessionExpired": "The setup session expired. Enter the setup code again to continue; your progress is kept.",
   "missing": "Some required steps are not finished yet: {{steps}}. Complete them to continue.",
   "completeToast": "Setup completed. Welcome to EasySend!",
