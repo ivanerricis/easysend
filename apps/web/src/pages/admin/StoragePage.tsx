@@ -113,7 +113,10 @@ function DataLocation({ data, locale }: { data: StorageResponse; locale: string 
   const { t } = useTranslation();
   const hostPath = data.dataLocation.hostPath;
   return (
-    <section aria-labelledby="storage-location" className="ring-foreground/10 space-y-3 p-4 ring-1">
+    <section
+      aria-labelledby="storage-location"
+      className="md:ring-foreground/10 space-y-3 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
+    >
       <h2 id="storage-location" className="text-lg font-semibold">
         {t('admin.storage.location.title')}
       </h2>
@@ -157,7 +160,10 @@ function DataLocation({ data, locale }: { data: StorageResponse; locale: string 
 function DriverCard({ data, locale }: { data: StorageResponse; locale: string }) {
   const { t } = useTranslation();
   return (
-    <section aria-labelledby="storage-driver" className="ring-foreground/10 space-y-3 p-4 ring-1">
+    <section
+      aria-labelledby="storage-driver"
+      className="md:ring-foreground/10 space-y-3 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
+    >
       <h2 id="storage-driver" className="text-lg font-semibold">
         {t('admin.storage.driver.title')}
       </h2>
@@ -289,7 +295,10 @@ function StorageContent({
             [t('admin.storage.activeTransfers'), data.activeTransfers.toLocaleString(locale)],
             [t('admin.storage.totalFiles'), data.totalFiles.toLocaleString(locale)],
           ].map(([label, value]) => (
-            <div key={label} className="ring-foreground/10 space-y-1 p-4 ring-1">
+            <div
+              key={label}
+              className="md:ring-foreground/10 space-y-1 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
+            >
               <dt className="text-muted-foreground text-sm">{label}</dt>
               <dd className="font-mono text-2xl font-medium">{value}</dd>
             </div>

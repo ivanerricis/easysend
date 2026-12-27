@@ -1,0 +1,137 @@
+// The app on a phone: bottom navigation, "Altro" with the admin pages, options that open by
+// themselves when they hold an error, filters in a sheet, detail menu, and the public page with
+// "Scarica tutto" always on screen. Every step is checked for horizontal scrolling at 320 px.
+import type { Page } from '@playwright/test';
+import { checkA11y } from '../support/a11y.ts';
+import { filesDir } from '../support/files.ts';
+import { expect, test } from '../support/fixtures.ts';
+import { sessionFile, waitForShareUrl } from '../support/ui.ts';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const PHONE = { viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true };
+test.use({ storageState: sessionFile('admin'), ...PHONE });
+test.describe.configure({ mode: 'serial' });
+
+const TITLE = 'Dal telefono';
+let shareUrl = '';
+
+async function fits(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow, page.url()).toBeLessThanOrEqual(0);
+}
+
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigazione principale' });
+
+test('the bottom bar and "Altro" reach every page', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Invia file' })).toBeVisible();
+  await expect(nav(page).getByRole('link')).toHaveCount(4);
+  await nav(page).getByRole('link', { name: 'Altro' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Altro' })).toBeVisible();
+  await page.getByRole('button', { name: 'Impostazioni' }).click();
+  await fits(page);
+  await checkA11y(page, 'phone-more');
+
+  const paths = await page
+    .getByRole('main')
+    .getByRole('link')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')!));
+  expect(paths).toContain('/admin/settings/storage');
+  for (const path of [...new Set(paths)]) {
+    await page.goto(path);
+    await expect(page.getByRole('link', { name: 'Torna a Altro' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await fits(page);
+    await checkA11y(page, `phone${path.replaceAll('/', '-')}`);
+  }
+  await page.getByRole('link', { name: 'Torna a Altro' }).click();
+  await expect(page).toHaveURL(/\/more$/);
+});
+
+test('an error in a closed option opens it, then the transfer is sent', async ({ page }) => {
+  const dir = join(filesDir, 'phone-spec');
+  mkdirSync(dir, { recursive: true });
+  const files = ['appunti.txt', 'un-nome-di-file-molto-lungo-che-deve-andare-a-capo-da-solo.txt'];
+  for (const name of files) writeFileSync(join(dir, name), name);
+
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles(files.map((name) => join(dir, name)));
+  await expect(page.getByRole('heading', { name: /^2 file scelti/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Altri file' })).toBeVisible();
+
+  const limit = page.getByRole('textbox', { name: /^Limite di download/ });
+  const limitRow = page.getByRole('button', { name: /^Limite di download/ });
+  await limitRow.click();
+  await limit.fill('zero');
+  await limitRow.click();
+  await expect(limit).toBeHidden();
+  await page.getByRole('button', { name: 'Crea link' }).click();
+  await expect(limit).toBeVisible();
+  await limit.fill('5');
+  await page.getByRole('button', { name: /^Titolo e messaggio/ }).click();
+  await page.getByLabel('Titolo', { exact: false }).first().fill(TITLE);
+  await page.getByRole('radio', { name: 'Mai' }).click();
+  await fits(page);
+  await checkA11y(page, 'phone-send');
+
+  await page.getByRole('button', { name: 'Crea link' }).click();
+  shareUrl = await waitForShareUrl(page);
+  await fits(page);
+});
+
+test('the lists have rows, and filters in a sheet', async ({ page }) => {
+  await page.goto('/transfers');
+  await expect(page.getByRole('link', { name: TITLE })).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await fits(page);
+  await checkA11y(page, 'phone-transfers');
+  await page.getByRole('button', { name: /^Filtri/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Filtri' });
+  await sheet.getByLabel('Stato').click();
+  await page.getByRole('option', { name: 'Attivo' }).click();
+  await checkA11y(page, 'phone-filters');
+  await sheet.getByRole('button', { name: 'Mostra i risultati' }).click();
+  await expect(page.getByRole('button', { name: /^Filtri 1/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: TITLE })).toBeVisible();
+});
+
+test('the public page keeps "Scarica tutto" on screen and can select files', async ({
+  newSession,
+}) => {
+  const page = await newSession(PHONE);
+  await page.goto(shareUrl);
+  await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Scarica tutto/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Restano 5 download su 5')).toBeVisible();
+  await fits(page);
+  await checkA11y(page, 'phone-download');
+  await page.getByRole('button', { name: 'Seleziona' }).click();
+  await page.getByRole('checkbox', { name: 'Seleziona appunti.txt' }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: /^Scarica 1 file/ }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\.zip$/);
+  await checkA11y(page, 'phone-download-select');
+});
+
+test('the detail menu deletes the transfer and "Esci" ends the session', async ({ page }) => {
+  await page.goto('/transfers');
+  await page.getByRole('link', { name: TITLE }).click();
+  await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
+  await fits(page);
+  await checkA11y(page, 'phone-detail');
+  await page.getByRole('button', { name: `Azioni per ${TITLE}` }).click();
+  await page.getByRole('menuitem', { name: 'Elimina' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Elimina' }).click();
+  await expect(page).toHaveURL(/\/transfers$/);
+  await expect(page.getByRole('link', { name: TITLE })).toHaveCount(0);
+
+  await nav(page).getByRole('link', { name: 'Altro' }).click();
+  await page.getByRole('button', { name: 'Esci' }).click();
+  await expect(page.getByRole('heading', { name: 'Accedi' })).toBeVisible();
+  await fits(page);
+});

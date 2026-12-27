@@ -302,11 +302,11 @@ export default function TransferDetailPage() {
               </Fact>
             ) : null}
             <Fact label={t('transfers.detail.size')}>
-              <span className="font-mono">{formatBytes(transfer.totalBytes, locale)}</span> ·{' '}
+              <span className="md:font-mono">{formatBytes(transfer.totalBytes, locale)}</span> ·{' '}
               {t('common.units.files', { count: transfer.fileCount })}
             </Fact>
             <Fact label={t('transfers.detail.downloads')}>
-              <span className="font-mono">{downloadsText(transfer)}</span>
+              <span className="md:font-mono">{downloadsText(transfer)}</span>
               {transfer.maxDownloads === null ? (
                 <span className="text-muted-foreground"> ({t('transfers.detail.unlimited')})</span>
               ) : null}

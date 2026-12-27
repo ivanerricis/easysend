@@ -56,7 +56,7 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
           <dt className="text-muted-foreground">{t('transfers.success.files')}</dt>
           <dd>
             {t('common.units.files', { count: transfer.fileCount })} ·{' '}
-            <span className="font-mono">{formatBytes(transfer.totalBytes, locale)}</span>
+            <span className="md:font-mono">{formatBytes(transfer.totalBytes, locale)}</span>
           </dd>
         </div>
         <div>
@@ -91,7 +91,7 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
         {transfer.maxDownloads !== null ? (
           <div>
             <dt className="text-muted-foreground">{t('transfers.detail.maxDownloads')}</dt>
-            <dd className="font-mono">{transfer.maxDownloads}</dd>
+            <dd className="md:font-mono">{transfer.maxDownloads}</dd>
           </div>
         ) : null}
       </dl>

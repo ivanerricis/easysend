@@ -92,7 +92,7 @@ export function MigrationCard({ settings }: { settings: StorageSettingsResponse 
   return (
     <section
       aria-labelledby="storage-migration"
-      className="ring-foreground/10 max-w-xl space-y-4 p-4 ring-1"
+      className="md:ring-foreground/10 max-w-xl space-y-4 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
     >
       <h2
         id="storage-migration"

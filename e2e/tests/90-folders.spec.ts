@@ -142,7 +142,9 @@ test('the public page shows the tree; one file and the zip are byte-identical', 
 test('the tree and the selection fit a 320 px screen', async ({ newSession }) => {
   const page = await newSession({ viewport: { width: 320, height: 800 } });
   await page.goto(requireValue('shareFolder'));
-  await expect(page.getByTestId('folder-row')).toHaveCount(3);
+  // Only the first level folds on phones: deeper folders are a path in the row of the file.
+  await expect(page.getByTestId('folder-row')).toHaveCount(1);
+  await expect(page.getByText('img/deep · 2,2 KiB')).toBeVisible();
   const overflow = () =>
     page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

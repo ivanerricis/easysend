@@ -48,14 +48,15 @@ export function TransferRow({
           <ExpiryText status={transfer.status} expiresAt={transfer.expiresAt} />
           {transfer.status === 'uploading' ? null : (
             <>
-              {' '}
-              ·{' '}
-              {transfer.maxDownloads === null
-                ? t('common.units.downloads', { count: transfer.downloadCount })
-                : t('transfers.list.downloadsOf', {
-                    count: transfer.downloadCount,
-                    max: transfer.maxDownloads,
-                  })}
+              {' · '}
+              <span className="whitespace-nowrap">
+                {transfer.maxDownloads === null
+                  ? t('common.units.downloads', { count: transfer.downloadCount })
+                  : t('transfers.list.downloadsOf', {
+                      count: transfer.downloadCount,
+                      max: transfer.maxDownloads,
+                    })}
+              </span>
             </>
           )}
         </StatusText>

@@ -125,7 +125,7 @@ export function ListFilters({
           <SheetTrigger asChild>
             <Button type="button" variant="outline">
               <SlidersHorizontal aria-hidden="true" />
-              {t('common.filters.title')}
+              {t('common.filters.title')}{' '}
               {active > 0 ? (
                 <span className="bg-primary text-primary-foreground min-w-5 px-1 text-center text-xs leading-5 tabular-nums">
                   {active}

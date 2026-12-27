@@ -21,6 +21,7 @@ import { transferTitle } from '../transfers/list-utils';
 import { RequestFormDialog } from './RequestFormDialog';
 import { useRequestActions } from './useRequestActions';
 import { receivedText, submissionsText } from './utils';
+import { TransferRow } from '@/pages/transfers/TransferRow';
 import { ExpiryText } from '@/pages/transfers/ExpiryText';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -215,13 +216,13 @@ export default function RequestDetailPage() {
                 : t('requests.detail.passwordNone')}
             </Fact>
             <Fact label={t('requests.detail.maxSubmissions')}>
-              <span className="font-mono">{submissionsText(request)}</span>
+              <span className="md:font-mono">{submissionsText(request)}</span>
               {request.maxSubmissions === null ? (
                 <span className="text-muted-foreground"> ({t('requests.unlimited')})</span>
               ) : null}
             </Fact>
             <Fact label={t('requests.detail.maxSize')}>
-              <span className="font-mono">{receivedText(request, locale)}</span>
+              <span className="md:font-mono">{receivedText(request, locale)}</span>
               {request.maxTotalBytes === null ? (
                 <span className="text-muted-foreground"> ({t('requests.unlimited')})</span>
               ) : null}
@@ -243,6 +244,16 @@ export default function RequestDetailPage() {
         <Section id="transfers-heading" title={t('requests.detail.transfers')}>
           {request.transfers.length === 0 ? (
             <p className="text-muted-foreground text-sm">{t('requests.detail.noTransfers')}</p>
+          ) : phone ? (
+            <ul className="border-t">
+              {request.transfers.map((transfer) => (
+                <TransferRow
+                  key={transfer.id}
+                  transfer={transfer}
+                  fallbackTitle={t('transfers.list.untitled')}
+                />
+              ))}
+            </ul>
           ) : (
             <ul className="divide-border border-border divide-y max-md:border-y md:border">
               {request.transfers.map((transfer) => (

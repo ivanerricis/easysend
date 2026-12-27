@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 
-/** Card-like profile section with an h2 and an optional description. */
+/** Profile section (a box from `md` up, a line below it on phones) with an h2 and an optional description. */
 export function Section({
   title,
   description,
@@ -12,7 +12,10 @@ export function Section({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="bg-card text-card-foreground border p-5 sm:p-6">
+    <section
+      aria-labelledby={id}
+      className="md:bg-card text-card-foreground max-md:border-b max-md:pb-6 max-md:last:border-b-0 md:border md:p-6"
+    >
       <h2 id={id} className="text-lg font-semibold">
         {title}
       </h2>

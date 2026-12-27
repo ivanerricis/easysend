@@ -85,7 +85,7 @@ export function TunnelSection({ tunnel }: { tunnel: TunnelStatusResponse }) {
           <AlertDescription>{t('admin.settings.tunnel.localBody')}</AlertDescription>
         </Alert>
       ) : (
-        <dl className="ring-foreground/10 grid gap-x-6 gap-y-2 p-4 text-sm ring-1 sm:grid-cols-[auto_1fr]">
+        <dl className="md:ring-foreground/10 grid gap-x-6 gap-y-2 text-sm max-md:border-t max-md:pt-4 md:p-4 md:ring-1 sm:grid-cols-[auto_1fr]">
           <dt className="text-muted-foreground">{t('admin.settings.tunnel.status')}</dt>
           <dd className="flex items-center gap-1.5 font-medium">
             {tunnel.configured ? (

@@ -80,7 +80,7 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
 
   return (
     <ul
-      className="divide-border border-border max-h-[max(10rem,calc(100dvh-36rem))] divide-y overflow-y-auto border max-md:max-h-[60dvh] max-md:border-x-0 max-md:pr-3"
+      className="divide-border border-border max-h-[max(10rem,calc(100dvh-36rem))] divide-y overflow-y-auto border max-md:-mr-3 max-md:max-h-[60dvh] max-md:divide-y-0 max-md:border-0 max-md:pr-3 max-md:[&>li]:border-b"
       aria-label={t('transfers.new.selectedFiles')}
     >
       {folders.map((folder) => (
