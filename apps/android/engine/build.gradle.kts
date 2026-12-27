@@ -7,6 +7,8 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
         allWarningsAsErrors = true
+        // Built with JDK 21: refuse the methods that Java 17, and so Android, does not have.
+        freeCompilerArgs.add("-Xjdk-release=17")
     }
 }
 
