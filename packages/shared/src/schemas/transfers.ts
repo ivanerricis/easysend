@@ -8,6 +8,7 @@ import {
   PASSWORD_MAX_LENGTH,
   TITLE_MAX_LENGTH,
   SENDER_NAME_MAX_LENGTH,
+  SEARCH_MAX_LENGTH,
   TRANSFER_MODES,
   TRANSFER_SOURCES,
   TRANSFER_STATUSES,
@@ -102,7 +103,7 @@ export const listTransfersQuerySchema = paginationQuerySchema.extend({
   mode: transferModeSchema.optional(),
   /** `sent` (created by the user) or `received` (through an upload request). */
   source: transferSourceSchema.optional(),
-  q: z.string().min(1).max(100).optional(),
+  q: z.string().min(1).max(SEARCH_MAX_LENGTH).optional(),
 });
 export type ListTransfersQuery = z.infer<typeof listTransfersQuerySchema>;
 

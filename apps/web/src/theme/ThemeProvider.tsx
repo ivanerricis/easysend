@@ -3,6 +3,7 @@ import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { useSession } from '@/app/providers/SessionProvider';
 import { updateMe } from '@/lib/api/me';
 import { readStorage, removeStorage, writeStorage } from '@/lib/storage';
+import { hasErrorCode } from '@/lib/errors';
 import { notifyError } from '@/lib/toast';
 import i18next from '@/i18n';
 import {
@@ -83,7 +84,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setSessionUser({ ...user, themePreference: next });
       updateMe({ themePreference: next })
         .then((result) => setSessionUser(result.user))
-        .catch(() => {
+        .catch((error: unknown) => {
+          // The session is over: putting the user back would undo the redirect to the login.
+          if (hasErrorCode(error, 'UNAUTHENTICATED')) return;
           setSessionUser(previous);
           notifyError(i18next.t('common.themeSaveFailed'));
         });

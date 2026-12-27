@@ -1,4 +1,5 @@
 import { uploadRequestEffectiveStatusSchema, type UploadRequestSummary } from '@easysend/shared';
+import { readSearch } from '@/hooks/use-url-state';
 import { formatBytes } from '@/lib/format';
 
 /** Reads the list filters from the URL, ignoring anything that is not valid. */
@@ -6,7 +7,7 @@ export function readRequestParams(params: URLSearchParams) {
   const status = uploadRequestEffectiveStatusSchema.safeParse(params.get('status'));
   return {
     status: status.success ? status.data : undefined,
-    q: params.get('q')?.trim().slice(0, 100) ?? '',
+    q: readSearch(params),
   };
 }
 

@@ -1,5 +1,5 @@
 import type { UploadRequestSummary } from '@easysend/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Copy, Eye, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,8 @@ import { queryKeys } from '@/app/query';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RowActionsMenu, restoreRowFocus } from '@/components/common/RowActionsMenu';
 import { getUploadRequest } from '@/lib/api/requests';
+import { errorMessage } from '@/lib/errors';
+import { notifyError } from '@/lib/toast';
 import { RequestFormDialog } from './RequestFormDialog';
 import { useRequestActions } from './useRequestActions';
 
@@ -16,17 +18,26 @@ import { useRequestActions } from './useRequestActions';
  */
 export function RequestActionsMenu({ request }: { request: UploadRequestSummary }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const isActive = request.status === 'active';
   const actions = useRequestActions(request.id);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<'revoke' | 'delete' | null>(null);
 
-  // The edit dialog needs the instructions, which the list does not carry: fetched on open.
-  const detail = useQuery({
+  // The edit dialog needs the instructions, which the list does not carry: read before it opens.
+  const detailQuery = {
     queryKey: queryKeys.requests.detail(request.id),
     queryFn: () => getUploadRequest(request.id),
-    enabled: editing,
-  });
+  };
+  const detail = useQuery({ ...detailQuery, enabled: editing });
+  const edit = async () => {
+    try {
+      await queryClient.fetchQuery({ ...detailQuery, staleTime: 0 });
+      setEditing(true);
+    } catch (error) {
+      notifyError(errorMessage(t, error));
+    }
+  };
 
   return (
     <>
@@ -51,7 +62,7 @@ export function RequestActionsMenu({ request }: { request: UploadRequestSummary 
             label: t('common.actions.edit'),
             icon: Pencil,
             hidden: !isActive,
-            onSelect: () => setEditing(true),
+            onSelect: () => void edit(),
           },
           {
             key: 'revoke',

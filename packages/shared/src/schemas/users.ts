@@ -13,6 +13,7 @@ import {
   MESSAGE_MAX_LENGTH,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
+  SEARCH_MAX_LENGTH,
   THEME_PREFERENCES,
   TOTP_CODE_LENGTH,
   TITLE_MAX_LENGTH,
@@ -163,7 +164,7 @@ export const adminUserSchema = userSchema.extend({
 export type AdminUser = z.infer<typeof adminUserSchema>;
 
 export const listUsersQuerySchema = paginationQuerySchema.extend({
-  q: z.string().min(1).max(100).optional(),
+  q: z.string().min(1).max(SEARCH_MAX_LENGTH).optional(),
   role: userRoleSchema.optional(),
 });
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
