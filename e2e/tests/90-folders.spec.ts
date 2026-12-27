@@ -68,7 +68,8 @@ test('a picked folder is grouped, system files are skipped, and it uploads', asy
   await expect(list.getByText('.DS_Store')).toHaveCount(0);
   await expect(page.getByRole('button', { name: `Rimuovi cartella ${FOLDER}` })).toBeVisible();
   await list.getByRole('button', { name: new RegExp(`^${FOLDER} `) }).click();
-  await expect(list.getByText('img/deep/c.txt')).toBeVisible();
+  // The name first, then the sub-folder, as in the tree of the other pages.
+  await expect(list.getByRole('listitem').filter({ hasText: /^c\.txt\s+img\/deep/ })).toBeVisible();
   await openOption(page, 'Titolo e messaggio');
   await page.getByLabel('Titolo').fill('Cartella E2E');
   await checkA11y(page, 'new-transfer-folder');
