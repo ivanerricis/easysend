@@ -1,0 +1,220 @@
+/**
+ * The bridge with the Android app, which shows these pages in a WebView and injects `easysendApp`
+ * before any script runs. The contract is `apps/android/PROTOCOL.md`; in a browser there is no app.
+ */
+import { errorCodeSchema, transferDetailSchema } from '@easysend/shared';
+import { z } from 'zod';
+import { ApiError } from '@/lib/api/client';
+
+interface AppBridge {
+  postMessage: (message: string) => void;
+  addEventListener: (type: 'message', listener: (event: { data: unknown }) => void) => void;
+  removeEventListener: (type: 'message', listener: (event: { data: unknown }) => void) => void;
+}
+
+declare global {
+  var easysendApp: AppBridge | undefined;
+}
+
+/** The app may write a missing value as null or leave it out. */
+const optional = <T extends z.ZodType>(schema: T) =>
+  schema.nullish().transform((value) => value ?? undefined);
+
+/** Keeps the valid items: one bad item must not lose the others. */
+const listOf = <T>(schema: z.ZodType<T>) =>
+  z.array(z.unknown()).transform((items) =>
+    items.flatMap((item) => {
+      const parsed = schema.safeParse(item);
+      return parsed.success ? [parsed.data] : [];
+    }),
+  );
+
+const count = z.number().int().nonnegative();
+
+const appFileSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  size: count,
+  type: z.string(),
+  lastModified: z.number(),
+  path: z.string(),
+});
+
+const appErrorSchema = z.object({
+  status: z.number(),
+  // A code this page does not know must still stop the upload on screen.
+  code: errorCodeSchema.catch('INTERNAL_ERROR'),
+  message: z.string(),
+  requestId: optional(z.string()),
+  details: optional(z.record(z.string(), z.unknown())),
+});
+
+const phaseSchema = z.enum([
+  'idle',
+  'creating',
+  'uploading',
+  'paused',
+  'processing',
+  'finalizing',
+  'done',
+  'error',
+]);
+
+const flag = z
+  .boolean()
+  .nullish()
+  .transform((value) => value === true);
+
+const runnerEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('phase'), phase: phaseSchema }),
+  z.object({ type: z.literal('transfer'), transferId: z.string().min(1) }),
+  z.object({
+    type: z.literal('files'),
+    // Not `listOf`: the other events refer to the files by index.
+    files: z.array(
+      z.object({
+        name: z.string(),
+        size: count,
+        path: z.string(),
+        uploaded: flag,
+        needsPick: flag,
+      }),
+    ),
+  }),
+  z.object({
+    type: z.literal('fileStatus'),
+    index: count,
+    status: z.enum(['queued', 'uploading', 'uploaded', 'ready', 'error']),
+  }),
+  z.object({ type: z.literal('progress'), index: count, sent: count, speed: z.number() }),
+  z.object({ type: z.literal('done'), result: transferDetailSchema }),
+  z.object({ type: z.literal('error'), error: appErrorSchema, index: optional(count) }),
+  z.object({ type: z.literal('reset') }),
+]);
+
+const appMessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('state'),
+    v: z.literal(1),
+    events: listOf(runnerEventSchema),
+    shared: listOf(appFileSchema),
+  }),
+  z.object({ type: z.literal('event'), event: runnerEventSchema }),
+  z.object({
+    type: z.literal('picked'),
+    request: z.string(),
+    files: listOf(appFileSchema),
+    unreadable: z.array(z.string()),
+  }),
+  z.object({ type: z.literal('shared'), files: listOf(appFileSchema) }),
+]);
+
+export type AppFile = z.infer<typeof appFileSchema>;
+export type AppError = z.infer<typeof appErrorSchema>;
+export type AppMessage = z.infer<typeof appMessageSchema>;
+export type AppRunnerEvent = z.infer<typeof runnerEventSchema>;
+export type PickKind = 'files' | 'folder';
+
+export type PageMessage =
+  | { type: 'hello'; v: 1; user: string }
+  | { type: 'bye' | 'pause' | 'resume' | 'cancel' | 'dismiss' | 'logout' | 'changeServer' }
+  | { type: 'pick'; request: string; kind: PickKind }
+  | { type: 'start'; create: unknown; files: string[]; chunkSize: number }
+  | { type: 'retry'; files?: string[] | undefined }
+  | { type: 'share'; url: string; title?: string | undefined }
+  | { type: 'saveText'; name: string; text: string }
+  | { type: 'theme'; background: string; dark: boolean };
+
+/** The message the app sent, or null when it is malformed or unknown. */
+export function parseAppMessage(data: unknown): AppMessage | null {
+  if (typeof data !== 'string') return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  const parsed = appMessageSchema.safeParse(json);
+  return parsed.success ? parsed.data : null;
+}
+
+export function toApiError({ status, code, message, requestId, details }: AppError): ApiError {
+  return new ApiError({ status, code, message, requestId, details });
+}
+
+/**
+ * A file of the phone: the page knows its name and size only. It is a `File` with an empty body, so
+ * that selection, limits and matching work as usual; its content must never be read.
+ */
+export class NativeFile extends File {
+  /** Given by the app, opaque. */
+  readonly nativeId: string;
+
+  constructor({ id, name, size, type, lastModified }: AppFile) {
+    super([], name, { type, lastModified });
+    this.nativeId = id;
+    Object.defineProperty(this, 'size', { value: size });
+  }
+}
+
+export interface NativeApp {
+  send: (message: PageMessage) => void;
+  /** Calls `listener` for every valid message, until the returned function is called. */
+  subscribe: (listener: (message: AppMessage) => void) => () => void;
+  /** Opens the system picker. */
+  pick: (kind: PickKind) => Promise<{ files: AppFile[]; unreadable: string[] }>;
+}
+
+let picks = 0;
+
+/** The app that shows this page, or null in a browser. */
+export function nativeApp(): NativeApp | null {
+  const bridge = globalThis.easysendApp;
+  if (!bridge) return null;
+
+  const send: NativeApp['send'] = (message) => bridge.postMessage(JSON.stringify(message));
+  const subscribe: NativeApp['subscribe'] = (listener) => {
+    const handler = (event: { data: unknown }) => {
+      const message = parseAppMessage(event.data);
+      if (message) listener(message);
+    };
+    bridge.addEventListener('message', handler);
+    return () => bridge.removeEventListener('message', handler);
+  };
+  const pick: NativeApp['pick'] = (kind) =>
+    new Promise((resolve) => {
+      // Not `randomUUID`: a server can be reached over plain HTTP. The time tells reloads apart.
+      const request = `${Date.now()}-${(picks += 1)}`;
+      const unsubscribe = subscribe((message) => {
+        if (message.type !== 'picked' || message.request !== request) return;
+        unsubscribe();
+        resolve({ files: message.files, unreadable: message.unreadable });
+      });
+      send({ type: 'pick', request, kind });
+    });
+  return { send, subscribe, pick };
+}
+
+/** The page background as `#rrggbb`, or null when it cannot be read. */
+function pageBackground(): string | null {
+  const color = getComputedStyle(document.body).backgroundColor;
+  if (!color) return null;
+  // Painted on a pixel: the computed value can be `oklch()`, which only the browser can convert.
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(0, 0, 1, 1).data;
+  if (alpha === 0) return null;
+  return `#${[red, green, blue].map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Colours the system bars of the app like the page. */
+export function sendTheme(dark: boolean): void {
+  const app = nativeApp();
+  if (!app) return;
+  const background = pageBackground();
+  if (background) app.send({ type: 'theme', background, dark });
+}

@@ -71,7 +71,8 @@
     "working": "Operazione in corso…",
     "share": "Condividi",
     "shareFailed": "Condivisione non riuscita: copia il link.",
-    "copyLink": "Copia link"
+    "copyLink": "Copia link",
+    "changeServer": "Cambia server"
   },
   "status": {
     "uploading": "In caricamento",

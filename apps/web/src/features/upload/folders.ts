@@ -1,3 +1,4 @@
+import { NativeFile, type AppFile, type NativeApp, type PickKind } from '@/lib/native-app';
 import type { PickedFile } from './types';
 
 /** Files the operating systems create on their own: never worth sending. */
@@ -28,6 +29,23 @@ export function pickedFromInput(
   return Array.from(list ?? [])
     .filter((file) => !isSystemFile(file.name))
     .map((file) => ({ file, path: withFolders ? pathFromRelative(file) : '' }));
+}
+
+/** Files the Android app knows about, as if they had been picked here. */
+export function pickedFromApp(files: AppFile[]): PickedFile[] {
+  return files
+    .filter((file) => !isSystemFile(file.name))
+    .map((file) => ({ file: new NativeFile(file), path: file.path }));
+}
+
+/** The system picker of the app, in place of the file inputs. */
+export type NativePicker = (kind: PickKind) => Promise<DropResult>;
+
+export function nativePicker(app: NativeApp): NativePicker {
+  return async (kind) => {
+    const { files, unreadable } = await app.pick(kind);
+    return { files: pickedFromApp(files), unreadable };
+  };
 }
 
 /** Minimal shapes of the File and Directory Entries API (what the walk needs). */

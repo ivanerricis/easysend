@@ -13,7 +13,7 @@ import { ActionBar } from '@/components/layout/ActionBar';
 import { usePhoneShell } from '@/components/layout/shell-context';
 import { Button } from '@/components/ui/button';
 import { clearDraft, loadDraft, saveDraft, type DraftRecord } from '@/features/upload/draft';
-import { pickedKey, topFolder } from '@/features/upload/folders';
+import { nativePicker, pickedKey, topFolder } from '@/features/upload/folders';
 import type { UploadItem } from '@/features/upload/runner';
 import type { PickedFile, RunnerEvent } from '@/features/upload/types';
 import { useSharedFiles } from '@/features/upload/useSharedFiles';
@@ -23,6 +23,7 @@ import { getConfig } from '@/lib/api/me';
 import { useMe } from '@/hooks/use-me';
 import { deleteTransfer, getTransfer } from '@/lib/api/transfers';
 import { formatBytes } from '@/lib/format';
+import { nativeApp } from '@/lib/native-app';
 import { notifySuccess } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { Dropzone } from './new/Dropzone';
@@ -48,11 +49,14 @@ export default function NewTransferPage() {
   const config = useQuery({ queryKey: queryKeys.config, queryFn: getConfig, staleTime: 60_000 });
   const me = useMe();
   const userId = useSession().user?.id ?? ''; // `RequireAuth` guarantees a user
+  // Inside the Android app the upload, its files and their storage belong to the app.
+  const [app] = useState(nativeApp);
+  const pickNative = useMemo(() => (app ? nativePicker(app) : undefined), [app]);
 
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [filesError, setFilesError] = useState<string | null>(null);
   const [fileNotice, setFileNotice] = useState('');
-  const [draft, setDraft] = useState<DraftRecord | null>(() => loadDraft(userId));
+  const [draft, setDraft] = useState<DraftRecord | null>(() => (app ? null : loadDraft(userId)));
   const filesRef = useRef<PickedFile[]>(files);
   useEffect(() => {
     filesRef.current = files;
@@ -66,8 +70,8 @@ export default function NewTransferPage() {
   });
 
   const handleEvent = useCallback(
-    (event: RunnerEvent) => {
-      if (event.type === 'transfer' && loadDraft(userId)?.transferId !== event.transferId) {
+    (event: RunnerEvent, replayed?: boolean) => {
+      if (!app && event.type === 'transfer' && loadDraft(userId)?.transferId !== event.transferId) {
         const current = form.getValues();
         saveDraft({
           userId,
@@ -92,7 +96,16 @@ export default function NewTransferPage() {
       if (event.type === 'done') {
         clearDraft();
         invalidateTransferData(queryClient);
-        notifySuccess(t('transfers.success.toast'));
+        if (!replayed) notifySuccess(t('transfers.success.toast'));
+      }
+      // No request of the page failed: ask one, which sends to the login if the session is over.
+      if (
+        app &&
+        event.type === 'error' &&
+        isApiError(event.error) &&
+        event.error.code === 'UNAUTHENTICATED'
+      ) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
       }
       if (
         event.type === 'error' &&
@@ -103,13 +116,10 @@ export default function NewTransferPage() {
         clearDraft();
       }
     },
-    [form, queryClient, t, userId],
+    [app, form, queryClient, t, userId],
   );
 
   const mode = useWatch({ control: form.control, name: 'mode' });
-
-  const session = useUploadSession({ onEvent: handleEvent });
-  const { state } = session;
 
   const maxFiles = config.data?.limits.maxFilesPerTransfer ?? MAX_FILES_PER_TRANSFER_DEFAULT;
   const maxNameLength = config.data?.limits.maxFilenameLength ?? 255;
@@ -120,8 +130,10 @@ export default function NewTransferPage() {
       : null;
   const overQuota = remaining !== null && total > remaining;
 
+  // Reads the ref, not `files`: the app's picker answers long after the render that opened it.
   const addFiles = (incoming: PickedFile[]) => {
-    const known = new Set(files.map(pickedKey));
+    const current = filesRef.current;
+    const known = new Set(current.map(pickedKey));
     const accepted: PickedFile[] = [];
     let duplicates = 0;
     let tooLong = 0;
@@ -132,14 +144,17 @@ export default function NewTransferPage() {
         duplicates += 1;
       } else if (file.name.length > maxNameLength) {
         tooLong += 1;
-      } else if (files.length + accepted.length >= maxFiles) {
+      } else if (current.length + accepted.length >= maxFiles) {
         overLimit += 1;
       } else {
         known.add(pickedKey(picked));
         accepted.push(picked);
       }
     }
-    if (accepted.length > 0) setFiles([...files, ...accepted]);
+    if (accepted.length > 0) {
+      filesRef.current = [...current, ...accepted];
+      setFiles(filesRef.current);
+    }
     setFilesError(
       overLimit > 0
         ? t('transfers.new.errors.tooManyFiles', { max: maxFiles, count: overLimit })
@@ -152,8 +167,16 @@ export default function NewTransferPage() {
     setFileNotice(parts.join(' '));
   };
 
+  const session = useUploadSession({
+    onEvent: handleEvent,
+    onShared: addFiles,
+    user: userId,
+    ready: config.data !== undefined,
+  });
+  const { state } = session;
+
   const { failed: shareFailed, discard: discardShared } = useSharedFiles(
-    config.data !== undefined,
+    !app && config.data !== undefined,
     addFiles,
   );
 
@@ -238,7 +261,8 @@ export default function NewTransferPage() {
   const idle = state.phase === 'idle';
   const filled = files.length > 0;
 
-  if (config.isPending) {
+  // An upload of the app can be on screen before the limits: it must not wait for them.
+  if (idle && config.isPending) {
     return (
       <>
         <PageHeader title={pageTitle} />
@@ -248,7 +272,7 @@ export default function NewTransferPage() {
   }
   // Only when there are no limits at all: they are read again when the connection comes back, and a
   // failure then must not hide a running upload.
-  if (!config.data) {
+  if (idle && !config.data) {
     return (
       <>
         <PageHeader title={pageTitle} />
@@ -278,6 +302,7 @@ export default function NewTransferPage() {
       hasFiles={filled}
       invalid={filesError !== null}
       describedBy="files-limits"
+      nativePick={pickNative}
     />
   );
 
@@ -309,9 +334,11 @@ export default function NewTransferPage() {
             onCancel={handleCancel}
             onRetry={session.retry}
             onBack={() => session.reset()}
+            background={app !== null}
+            nativePick={pickNative}
           />
         </div>
-      ) : (
+      ) : config.data ? (
         <>
           {draft ? (
             <ResumeBanner
@@ -380,7 +407,7 @@ export default function NewTransferPage() {
             </div>
           </form>
         </>
-      )}
+      ) : null}
     </>
   );
 }

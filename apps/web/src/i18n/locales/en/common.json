@@ -71,7 +71,8 @@
     "working": "Working…",
     "share": "Share",
     "shareFailed": "Sharing failed: copy the link instead.",
-    "copyLink": "Copy link"
+    "copyLink": "Copy link",
+    "changeServer": "Change server"
   },
   "status": {
     "uploading": "Uploading",

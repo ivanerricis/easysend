@@ -89,6 +89,8 @@
   },
   "progress": {
     "pickAgain": "Il browser non ha più questi file, inviati in una visita precedente. Selezionali di nuovo per rimandarli: {{files}}.",
+    "pickAgainApp": "L'app non riesce più a leggere questi file. Selezionali di nuovo per rinviarli: {{files}}.",
+    "background": "Il caricamento continua in background: puoi lasciare questa pagina o chiudere l'app.",
     "total": "Avanzamento totale",
     "fileProgress": "Avanzamento di {{name}}",
     "ofTotal": "{{sent}} di {{total}}",

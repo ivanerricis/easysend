@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Languages,
   LogOut,
+  Server,
   Settings,
   SunMoon,
   User as UserIcon,
@@ -28,6 +29,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useUpdateStatus } from '@/hooks/use-update-status';
 import { useLocale } from '@/i18n/LocaleProvider';
+import { nativeApp } from '@/lib/native-app';
+import { cn } from '@/lib/utils';
 import { useTheme } from '@/theme/theme-context';
 
 const ROW = 'flex min-h-13 w-full items-center gap-3 border-b py-2 text-left text-base';
@@ -85,6 +88,7 @@ export default function MorePage() {
   const { theme, source } = useTheme();
   const { locale } = useLocale();
   const logout = useLogout();
+  const app = nativeApp();
 
   // From `md` up the sidebar holds all of this (e.g. a tablet turned to landscape).
   if (!phone) return <Navigate to="/" replace />;
@@ -184,9 +188,23 @@ export default function MorePage() {
         </section>
       ) : null}
 
+      {app ? (
+        <button
+          type="button"
+          className={cn(ROW, 'mt-6')}
+          onClick={() => app.send({ type: 'changeServer' })}
+        >
+          <Server aria-hidden="true" className={ICON} />
+          {t('common.actions.changeServer')}
+        </button>
+      ) : null}
+
       <button
         type="button"
-        className="mt-6 flex min-h-13 w-full items-center gap-3 text-left text-base"
+        className={cn(
+          'flex min-h-13 w-full items-center gap-3 text-left text-base',
+          !app && 'mt-6',
+        )}
         onClick={() => void logout()}
       >
         <LogOut aria-hidden="true" className={ICON} />

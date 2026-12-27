@@ -2,7 +2,7 @@ import { FileUp, FolderUp, Plus, UploadCloud } from 'lucide-react';
 import { useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { pickedFromInput, startCollectDrop } from '@/features/upload/folders';
+import { pickedFromInput, startCollectDrop, type NativePicker } from '@/features/upload/folders';
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { PickedFile } from '@/features/upload/types';
 import { cn } from '@/lib/utils';
@@ -20,6 +20,8 @@ interface DropzoneProps {
   buttonId?: string;
   /** Once something is chosen the area shrinks: one row, or two "add more" buttons on phones. */
   hasFiles?: boolean;
+  /** Inside the Android app: its picker replaces the inputs, and nothing can be dropped. */
+  nativePick?: NativePicker | undefined;
 }
 
 /**
@@ -33,6 +35,7 @@ export function Dropzone({
   invalid,
   buttonId,
   hasFiles: filled = false,
+  nativePick,
 }: DropzoneProps) {
   const { t } = useTranslation();
   const phone = useIsMobile();
@@ -50,17 +53,27 @@ export function Dropzone({
   };
 
   const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).includes('Files');
+  // A dropped file has no id the app knows.
+  const noDrop = disabled || nativePick !== undefined;
+
+  const choose = (kind: 'files' | 'folder') => {
+    if (nativePick) {
+      void nativePick(kind).then((result) => report(result.files, result.unreadable));
+    } else {
+      (kind === 'files' ? inputRef : folderRef).current?.click();
+    }
+  };
 
   return (
     <div
       onDragEnter={(event) => {
-        if (disabled || !hasFiles(event)) return;
+        if (noDrop || !hasFiles(event)) return;
         event.preventDefault();
         depth.current += 1;
         setDragging(true);
       }}
       onDragOver={(event) => {
-        if (disabled || !hasFiles(event)) return;
+        if (noDrop || !hasFiles(event)) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = 'copy';
       }}
@@ -72,7 +85,7 @@ export function Dropzone({
         event.preventDefault();
         depth.current = 0;
         setDragging(false);
-        if (disabled) return;
+        if (noDrop) return;
         // Entries are read before the first await: the browser clears the event data afterwards.
         void startCollectDrop(event.dataTransfer).then((result) =>
           report(result.files, result.unreadable),
@@ -89,7 +102,7 @@ export function Dropzone({
     >
       {compact ? null : <UploadCloud aria-hidden="true" className="size-7 shrink-0" />}
       {/* Nothing can be dragged with a finger. */}
-      {phone ? null : (
+      {phone || nativePick ? null : (
         <p className={cn('text-[0.9375rem]', row ? 'min-w-40 flex-1' : 'font-medium')}>
           {dragging
             ? t('transfers.new.dropActive')
@@ -136,7 +149,7 @@ export function Dropzone({
           variant={phone && !filled ? 'default' : 'outline'}
           disabled={disabled}
           aria-describedby={describedBy}
-          onClick={() => inputRef.current?.click()}
+          onClick={() => choose('files')}
         >
           {compact ? <Plus aria-hidden="true" /> : <FileUp aria-hidden="true" />}
           {compact ? t('transfers.new.moreFiles') : t('transfers.new.chooseFiles')}
@@ -146,7 +159,7 @@ export function Dropzone({
           variant="outline"
           disabled={disabled}
           aria-describedby={describedBy}
-          onClick={() => folderRef.current?.click()}
+          onClick={() => choose('folder')}
         >
           <FolderUp aria-hidden="true" />
           {compact ? t('transfers.new.moreFolder') : t('transfers.new.chooseFolder')}

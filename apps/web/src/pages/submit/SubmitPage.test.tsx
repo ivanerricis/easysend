@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryKeys } from '@/app/query';
 import { clearSubmissionDraft, loadSubmissionDraft } from '@/features/upload/submission';
 import type { FileUploadOptions } from '@/features/upload/tus-file';
+import { emulateApp } from '@/test/native-app';
 import { apiError, makePublicSettings, renderWithProviders } from '@/test/render';
 import SubmitPage from './SubmitPage';
 
@@ -373,4 +374,33 @@ describe('SubmitPage', () => {
     expect(api.callsTo(`POST ${BASE}/submissions`)).toHaveLength(0);
     expect(uploads.calls[0]?.headers).toEqual({ 'X-Submission-Token': 'sub-token-1' });
   }, 15000);
+});
+
+describe('SubmitPage inside the Android app', () => {
+  it('keeps picking and uploading in the page, with its warnings', async () => {
+    const app = emulateApp();
+    renderPage(
+      happyRoutes({
+        [`GET ${BASE}/submissions/tr1`]: {
+          transferId: 'tr1',
+          status: 'uploading',
+          files: [],
+          uploads: [busyUpload],
+        },
+      }),
+    );
+    await screen.findByRole('button', { name: 'Choose files' });
+    pickFiles([photo]);
+    fireEvent.click(screen.getByRole('button', { name: 'Send files' }));
+    await screen.findByRole('heading', { name: 'Encrypting files…' });
+    expect(uploads.calls).toHaveLength(1);
+    expect(screen.queryByText(/goes on in the background/)).not.toBeInTheDocument();
+    // The listener is added by an effect, which can run after the heading is found.
+    await waitFor(() => {
+      const leave = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leave);
+      expect(leave.defaultPrevented).toBe(true);
+    });
+    expect(app.upload()).toEqual([]);
+  });
 });

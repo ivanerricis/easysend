@@ -15,6 +15,7 @@ import { PublicCard } from '@/components/layout/PublicLayout';
 import { Button } from '@/components/ui/button';
 import { login, login2fa, login2faSetup, login2faSetupVerify, loginRecovery } from '@/lib/api/auth';
 import { hasErrorCode } from '@/lib/errors';
+import { nativeApp } from '@/lib/native-app';
 import { useZodForm } from './form-errors';
 import { apiErrorText, safeReturnTo } from './helpers';
 import { Notice } from '@/components/common/Notice';
@@ -201,6 +202,8 @@ function PasswordStep({
   onDone: (user: User) => void;
 }) {
   const { t } = useTranslation();
+  // The Android app: a person who typed the wrong address must be able to get out.
+  const app = nativeApp();
   const [error, setError] = useState<string | null>(null);
   const form = useZodForm(passwordFormSchema, {
     defaultValues: { email: '', password: '' },
@@ -259,6 +262,17 @@ function PasswordStep({
           {t('auth.forgotLink')}
         </Link>
       </p>
+      {app ? (
+        <p>
+          <button
+            type="button"
+            className={textLinkClass}
+            onClick={() => app.send({ type: 'changeServer' })}
+          >
+            {t('common.actions.changeServer')}
+          </button>
+        </p>
+      ) : null}
     </form>
   );
 }

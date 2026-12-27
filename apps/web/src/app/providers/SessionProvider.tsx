@@ -6,6 +6,7 @@ import { forgetUploads } from '@/features/upload/draft';
 import { clearSharedFiles } from '@/features/upload/shared-files';
 import { logout as apiLogout, getSession } from '@/lib/api/auth';
 import { hasErrorCode } from '@/lib/errors';
+import { nativeApp } from '@/lib/native-app';
 
 export interface SessionContextValue {
   /** Logged-in user, or null for an anonymous visitor. */
@@ -60,6 +61,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    // "Cancel" on the second login step also logs out: with nobody logged in, an upload of the
+    // Android app that waits for the login must stay.
+    const signedIn = Boolean(queryClient.getQueryData<User | null>(queryKeys.session));
     try {
       await apiLogout();
     } catch (error) {
@@ -68,9 +72,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     forgetUploads();
     void clearSharedFiles();
+    if (signedIn) nativeApp()?.send({ type: 'logout' });
     setLoggedOut(true);
     setSessionUser(null);
-  }, [setSessionUser]);
+  }, [queryClient, setSessionUser]);
 
   const value = useMemo<SessionContextValue>(
     () => ({
