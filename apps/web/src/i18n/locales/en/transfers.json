@@ -89,6 +89,7 @@
   },
   "progress": {
     "pickAgain": "The browser no longer has these files, sent in an earlier visit. Select them again to resend them: {{files}}.",
+    "filesGone": "Some files were moved or changed, or the phone was restarted.",
     "pickAgainApp": "The app can no longer read these files. Select them again to resend them: {{files}}.",
     "background": "The upload goes on in the background: you can leave this page or close the app.",
     "total": "Total progress",

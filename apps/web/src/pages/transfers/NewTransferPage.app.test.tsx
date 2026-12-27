@@ -123,6 +123,7 @@ describe('NewTransferPage in the app', () => {
       error: { status: 0, code: 'UPLOAD_FAILED', message: 'x', details: { needsPick: [0] } },
     });
     expect(screen.getByText(/The app can no longer read these files/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/moved or changed/);
     expect(screen.queryByText(/goes on in the background/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Select files and resume' }));
     answerPick(app, [appFile('again', 'photo.jpg')]);

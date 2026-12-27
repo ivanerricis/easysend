@@ -316,7 +316,9 @@ export function UploadProgressPanel({
           <AlertCircle aria-hidden="true" />
           <AlertTitle>{t('transfers.progress.errorTitle')}</AlertTitle>
           <AlertDescription>
-            {errorMessage(t, state.error)}
+            {nativePick && toPick.length > 0
+              ? t('transfers.progress.filesGone')
+              : errorMessage(t, state.error)}
             {rateLimitedFor ? ` ${t('errors.retryAfterSeconds', { count: rateLimitedFor })}` : ''}
           </AlertDescription>
         </Alert>
