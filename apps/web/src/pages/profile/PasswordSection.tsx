@@ -78,7 +78,7 @@ export function PasswordSection() {
     <Section title={t('profile.password.title')} description={t('profile.password.description')}>
       <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-4">
         <FormErrorSummary errors={errors} submitCount={submitCount} idPrefix="password" />
-        <div className="grid items-start gap-4 xl:grid-cols-3">
+        <div className="grid items-start gap-4 min-[90rem]:grid-cols-3">
           <FormField
             control={control}
             name="currentPassword"
