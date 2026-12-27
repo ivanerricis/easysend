@@ -9,6 +9,7 @@ import { invalidateTransferData, queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, LoadingState } from '@/components/common/States';
+import { usePhoneShell } from '@/components/layout/shell-context';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { clearDraft, loadDraft, saveDraft, type DraftRecord } from '@/features/upload/draft';
 import { pickedKey, topFolder } from '@/features/upload/folders';
@@ -21,6 +22,7 @@ import { useMe } from '@/hooks/use-me';
 import { deleteTransfer, getTransfer } from '@/lib/api/transfers';
 import { formatBytes } from '@/lib/format';
 import { notifySuccess } from '@/lib/toast';
+import { cn } from '@/lib/utils';
 import { Dropzone } from './new/Dropzone';
 import {
   DEFAULT_FORM_VALUES,
@@ -31,7 +33,7 @@ import {
 import { OptionsFields, commitRecipientInput } from './new/OptionsFields';
 import { ResumeBanner } from './new/ResumeBanner';
 import { SelectedFiles } from './new/SelectedFiles';
-import { QuotaMeter, SubmitBar } from './new/TransferSummary';
+import { FilesTotal, QuotaMeter, SubmitBar } from './new/TransferSummary';
 import { SuccessPanel } from './new/SuccessPanel';
 import { UploadProgressPanel } from './new/UploadProgressPanel';
 
@@ -39,6 +41,7 @@ const CHOOSE_BUTTON_ID = 'choose-files';
 
 export default function NewTransferPage() {
   const { t, i18n } = useTranslation();
+  const phone = usePhoneShell();
   const queryClient = useQueryClient();
   const config = useQuery({ queryKey: queryKeys.config, queryFn: getConfig, staleTime: 60_000 });
   const me = useMe();
@@ -220,6 +223,9 @@ export default function NewTransferPage() {
 
   const pageTitle = t('transfers.newTitle');
   const idle = state.phase === 'idle';
+  const selectedFiles = (
+    <SelectedFiles files={files} onRemove={removeFile} onRemoveFolder={removeFolder} />
+  );
 
   if (config.isPending) {
     return (
@@ -245,6 +251,14 @@ export default function NewTransferPage() {
       <PageHeader
         title={pageTitle}
         description={idle ? t('transfers.new.description') : undefined}
+        hideDescriptionOnPhone
+        phoneActions={
+          remaining !== null ? (
+            <span className="text-muted-foreground text-sm">
+              {t('transfers.new.free', { size: formatBytes(remaining, i18n.language) })}
+            </span>
+          ) : null
+        }
       />
 
       {state.phase === 'done' && state.result && 'recipients' in state.result ? (
@@ -276,7 +290,7 @@ export default function NewTransferPage() {
               onResume={handleResume}
             />
           ) : null}
-          <form onSubmit={onSubmit} noValidate className="space-y-6 pb-28 lg:pb-0">
+          <form onSubmit={onSubmit} noValidate className="space-y-6 md:pb-28 lg:pb-0">
             <FormErrorSummary
               errors={form.formState.errors}
               submitCount={form.formState.submitCount}
@@ -287,15 +301,27 @@ export default function NewTransferPage() {
                 className="space-y-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1 lg:self-start lg:border lg:p-5"
               >
                 <h2 id="files-heading" className="text-base font-semibold">
-                  {t('transfers.new.filesHeading')}
+                  {phone && files.length > 0 ? (
+                    <FilesTotal count={files.length} bytes={total} />
+                  ) : (
+                    t('transfers.new.filesHeading')
+                  )}
                 </h2>
+                {phone ? selectedFiles : null}
                 <Dropzone
                   onFiles={addFiles}
                   buttonId={CHOOSE_BUTTON_ID}
+                  hasFiles={files.length > 0}
                   invalid={filesError !== null}
                   describedBy="files-limits"
                 />
-                <p id="files-limits" className="text-muted-foreground text-xs">
+                <p
+                  id="files-limits"
+                  className={cn(
+                    'text-muted-foreground text-xs max-md:text-sm',
+                    phone && files.length > 0 && 'sr-only',
+                  )}
+                >
                   {t('transfers.new.limits', { max: maxFiles })}
                 </p>
                 {filesError ? (
@@ -306,8 +332,8 @@ export default function NewTransferPage() {
                 <p role="status" aria-live="polite" className="sr-only">
                   {fileNotice}
                 </p>
-                <SelectedFiles files={files} onRemove={removeFile} onRemoveFolder={removeFolder} />
-                {me.data ? (
+                {phone ? null : selectedFiles}
+                {me.data && !phone ? (
                   <QuotaMeter
                     quotaBytes={me.data.quotaBytes}
                     usedBytes={me.data.usedBytes}

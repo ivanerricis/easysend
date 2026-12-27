@@ -5,12 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { queryKeys } from '@/app/query';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { CopyButton } from '@/components/common/CopyButton';
+import { LinkPanel } from '@/components/common/LinkPanel';
 import { PageHeader } from '@/components/common/PageHeader';
+import { RowActionsMenu, restoreRowFocus } from '@/components/common/RowActionsMenu';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { StatusText } from '@/components/common/StatusText';
+import { usePhoneShell } from '@/components/layout/shell-context';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { isApiError } from '@/lib/api/client';
 import { getUploadRequest } from '@/lib/api/requests';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
@@ -19,12 +21,13 @@ import { transferTitle } from '../transfers/list-utils';
 import { RequestFormDialog } from './RequestFormDialog';
 import { useRequestActions } from './useRequestActions';
 import { receivedText, submissionsText } from './utils';
+import { ExpiryText } from '@/pages/transfers/ExpiryText';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 max-md:border-b max-md:py-3">
       <dt className="text-muted-foreground text-sm">{label}</dt>
-      <dd className="text-sm break-words">{children}</dd>
+      <dd className="text-sm break-words max-md:text-base">{children}</dd>
     </div>
   );
 }
@@ -48,6 +51,7 @@ export default function RequestDetailPage() {
   const [confirm, setConfirm] = useState<'revoke' | 'delete' | null>(null);
   const { revoke, remove: removeRequest } = useRequestActions(id);
   const locale = i18n.language;
+  const phone = usePhoneShell();
 
   const query = useQuery({
     queryKey: queryKeys.requests.detail(id),
@@ -119,37 +123,75 @@ export default function RequestDetailPage() {
     </>
   );
 
+  const phoneMenu = (
+    <RowActionsMenu
+      variant="ghost"
+      label={t('requests.actions.menu', { title: request.title })}
+      actions={[
+        {
+          key: 'edit',
+          label: t('common.actions.edit'),
+          icon: Pencil,
+          hidden: !isActive,
+          onSelect: () => setEditing(true),
+        },
+        {
+          key: 'revoke',
+          label: t('common.actions.revoke'),
+          icon: Ban,
+          hidden: !isActive,
+          destructive: true,
+          onSelect: () => setConfirm('revoke'),
+        },
+        {
+          key: 'delete',
+          label: t('common.actions.delete'),
+          icon: Trash2,
+          destructive: true,
+          onSelect: () => setConfirm('delete'),
+        },
+      ]}
+    />
+  );
+  const restoreFocus = phone ? { onCloseAutoFocus: restoreRowFocus } : {};
+
   return (
     <>
-      <PageHeader title={request.title} actions={actions} />
+      <PageHeader title={request.title} actions={actions} phoneActions={phoneMenu} />
       <div className="max-w-4xl space-y-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge status={request.status} />
-          <Button asChild variant="link" className="px-0 underline underline-offset-4">
-            <Link to="/requests">{t('requests.detail.backToList')}</Link>
-          </Button>
-        </div>
+        {phone ? (
+          <p className="text-base">
+            <StatusText status={request.status}>
+              <span className="text-muted-foreground">
+                <ExpiryText status={request.status} expiresAt={request.expiresAt} />
+              </span>
+            </StatusText>
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge status={request.status} />
+            <Button asChild variant="link" className="px-0 underline underline-offset-4">
+              <Link to="/requests">{t('requests.detail.backToList')}</Link>
+            </Button>
+          </div>
+        )}
 
         <Section id="share-heading" title={t('requests.detail.shareLink')}>
           {isActive && request.shareUrl ? (
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                id="share-url"
-                readOnly
-                aria-labelledby="share-heading"
-                value={request.shareUrl}
-                className="font-mono"
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <CopyButton value={request.shareUrl}>{t('requests.created.copy')}</CopyButton>
-            </div>
+            <LinkPanel
+              id="share-url"
+              url={request.shareUrl}
+              copyLabel={t('requests.created.copy')}
+              title={request.title}
+              aria-labelledby="share-heading"
+            />
           ) : (
             <p className="text-muted-foreground text-sm">{t('requests.detail.inactiveLink')}</p>
           )}
         </Section>
 
         <Section id="facts-heading" title={t('requests.detail.details')}>
-          <dl className="border-border grid gap-x-6 gap-y-4 border p-4 sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="border-border grid gap-x-6 max-md:grid-cols-2 max-md:gap-x-5 md:grid-cols-2 md:gap-y-4 md:border md:p-4 lg:grid-cols-3">
             <Fact label={t('requests.detail.created')}>
               {formatDateTime(request.createdAt, locale)}
             </Fact>
@@ -192,7 +234,7 @@ export default function RequestDetailPage() {
 
         {request.message ? (
           <Section id="message-heading" title={t('requests.detail.message')}>
-            <p className="border-border border p-4 text-sm break-words whitespace-pre-wrap">
+            <p className="border-border text-sm break-words whitespace-pre-wrap max-md:text-base md:border md:p-4">
               {request.message}
             </p>
           </Section>
@@ -202,11 +244,11 @@ export default function RequestDetailPage() {
           {request.transfers.length === 0 ? (
             <p className="text-muted-foreground text-sm">{t('requests.detail.noTransfers')}</p>
           ) : (
-            <ul className="divide-border border-border divide-y border">
+            <ul className="divide-border border-border divide-y max-md:border-y md:border">
               {request.transfers.map((transfer) => (
                 <li
                   key={transfer.id}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 md:px-3 md:py-2"
                 >
                   <span className="min-w-0 flex-1 basis-48 space-y-0.5">
                     <Link
@@ -236,7 +278,12 @@ export default function RequestDetailPage() {
       </div>
 
       {isActive ? (
-        <RequestFormDialog request={request} open={editing} onOpenChange={setEditing} />
+        <RequestFormDialog
+          request={request}
+          open={editing}
+          onOpenChange={setEditing}
+          {...restoreFocus}
+        />
       ) : null}
       <ConfirmDialog
         open={confirm === 'revoke'}
@@ -245,6 +292,7 @@ export default function RequestDetailPage() {
         description={t('requests.revokeDescription')}
         confirmLabel={t('common.actions.revoke')}
         destructive
+        {...restoreFocus}
         onConfirm={revoke}
       />
       <ConfirmDialog
@@ -254,6 +302,7 @@ export default function RequestDetailPage() {
         description={t('requests.deleteDescription')}
         confirmLabel={t('common.actions.delete')}
         destructive
+        {...restoreFocus}
         onConfirm={remove}
       />
     </>

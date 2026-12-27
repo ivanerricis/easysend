@@ -16,6 +16,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { displayPath } from '@/features/upload/folders';
 import { isApiError } from '@/lib/api/client';
 import {
@@ -25,6 +26,7 @@ import {
   unlockDownload,
 } from '@/lib/api/downloads';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
+import { PhoneTransferView } from './PhoneTransferView';
 
 /** Delay before the counter is refetched after a download link was clicked. */
 export const REFETCH_DELAY_MS = 2000;
@@ -106,6 +108,7 @@ interface TransferViewProps {
 function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
   const { t, i18n } = useTranslation();
   const { instanceName } = useAppearance();
+  const phone = useIsMobile();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [announcement, setAnnouncement] = useState('');
   const locale = i18n.language;
@@ -133,6 +136,50 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
   const remaining = info.maxDownloads === null ? null : info.maxDownloads - info.downloadCount;
   const sender = info.senderName ?? instanceName;
   const zipHint = 'download-zip-hint';
+  const lowDownloads = (left: number) => (
+    <Alert className="mb-4">
+      <AlertTriangle aria-hidden="true" />
+      <AlertDescription>
+        {left <= 0
+          ? t('download.limitNone')
+          : left === 1
+            ? t('download.limitLast')
+            : t('download.limitSoon', { remaining: left })}
+      </AlertDescription>
+    </Alert>
+  );
+  const availability =
+    info.expiresAt === null
+      ? t('download.expiresNever')
+      : t('download.expires', {
+          date: formatDateTime(info.expiresAt, locale),
+          relative: formatRelative(info.expiresAt, locale),
+        });
+  const selectAll = (on: boolean) =>
+    setSelected(on ? new Set(files.map((file) => file.id)) : new Set());
+
+  if (phone) {
+    return (
+      <PhoneTransferView
+        token={token}
+        sender={sender}
+        title={info.title ?? t('download.untitled')}
+        message={info.message}
+        availability={availability}
+        // The bar at the bottom already says how many are left.
+        warning={remaining !== null && remaining <= 1 ? lowDownloads(remaining) : null}
+        files={files}
+        totalBytes={info.totalBytes}
+        maxDownloads={info.maxDownloads}
+        remaining={remaining}
+        selected={selected}
+        onToggle={toggle}
+        onSelectAll={selectAll}
+        onStarted={started}
+        announcement={announcement}
+      />
+    );
+  }
 
   return (
     <PublicCard width="wide">
@@ -152,14 +199,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
           <span className="font-mono">{formatBytes(info.totalBytes, locale)}</span>
         </dd>
         <dt className="text-muted-foreground">{t('download.availability')}</dt>
-        <dd>
-          {info.expiresAt === null
-            ? t('download.expiresNever')
-            : t('download.expires', {
-                date: formatDateTime(info.expiresAt, locale),
-                relative: formatRelative(info.expiresAt, locale),
-              })}
-        </dd>
+        <dd>{availability}</dd>
         <dt className="text-muted-foreground">{t('download.counter')}</dt>
         <dd className="font-mono">
           {info.maxDownloads === null
@@ -168,18 +208,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
         </dd>
       </dl>
 
-      {remaining !== null && remaining <= LOW_DOWNLOADS_THRESHOLD ? (
-        <Alert className="mb-4">
-          <AlertTriangle aria-hidden="true" />
-          <AlertDescription>
-            {remaining <= 0
-              ? t('download.limitNone')
-              : remaining === 1
-                ? t('download.limitLast')
-                : t('download.limitSoon', { remaining })}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {remaining !== null && remaining <= LOW_DOWNLOADS_THRESHOLD ? lowDownloads(remaining) : null}
 
       <section aria-labelledby="download-files-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -190,9 +219,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
             <Checkbox
               id="download-select-all"
               checked={allSelected ? true : selectedCount > 0 ? 'indeterminate' : false}
-              onCheckedChange={(checked) =>
-                setSelected(checked === true ? new Set(files.map((file) => file.id)) : new Set())
-              }
+              onCheckedChange={(checked) => selectAll(checked === true)}
               className="mt-0"
             />
             <Label htmlFor="download-select-all" className="min-h-11 py-3 text-sm">

@@ -8,12 +8,15 @@ import { useSession } from '@/app/providers/SessionProvider';
 import { queryKeys } from '@/app/query';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CopyButton } from '@/components/common/CopyButton';
+import { LinkPanel } from '@/components/common/LinkPanel';
 import { HintText } from '@/components/common/HintTooltip';
 import { PageHeader } from '@/components/common/PageHeader';
+import { RowActionsMenu, restoreRowFocus } from '@/components/common/RowActionsMenu';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { StatusText } from '@/components/common/StatusText';
+import { usePhoneShell } from '@/components/layout/shell-context';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { isApiError } from '@/lib/api/client';
 import { displayPath } from '@/features/upload/folders';
 import { FileTree } from '@/components/files/FileTree';
@@ -25,12 +28,13 @@ import { useTransferActions } from './actions/useTransferActions';
 import { DownloadLog } from './detail/DownloadLog';
 import { EditTransferDialog } from './detail/EditTransferDialog';
 import { downloadsText, transferTitle } from './list-utils';
+import { ExpiryText } from './ExpiryText';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 max-md:border-b max-md:py-3">
       <dt className="text-muted-foreground text-sm">{label}</dt>
-      <dd className="text-sm break-words">{children}</dd>
+      <dd className="text-sm break-words max-md:text-base">{children}</dd>
     </div>
   );
 }
@@ -56,6 +60,7 @@ export default function TransferDetailPage() {
   const [confirm, setConfirm] = useState<'revoke' | 'delete' | null>(null);
   const [fileToDelete, setFileToDelete] = useState<TransferDetail['files'][number] | null>(null);
   const locale = i18n.language;
+  const phone = usePhoneShell();
 
   const query = useQuery({
     queryKey: queryKeys.transfers.detail(id),
@@ -165,24 +170,82 @@ export default function TransferDetailPage() {
     </>
   );
 
+  const phoneMenu = (
+    <RowActionsMenu
+      variant="ghost"
+      label={t('transfers.actions.menu', { title })}
+      actions={[
+        {
+          key: 'edit',
+          label: t('common.actions.edit'),
+          icon: Pencil,
+          hidden: !isActive,
+          onSelect: () => setEditing(true),
+        },
+        {
+          key: 'resend',
+          label: t('transfers.detail.resend'),
+          icon: Mail,
+          hidden: !isActive || transfer.mode !== 'email' || isReceived,
+          disabled: resending,
+          onSelect: () => void resend(),
+        },
+        {
+          key: 'revoke',
+          label: t('common.actions.revoke'),
+          icon: Ban,
+          hidden: !isActive,
+          destructive: true,
+          onSelect: () => setConfirm('revoke'),
+        },
+        {
+          key: 'delete',
+          label: t('common.actions.delete'),
+          icon: Trash2,
+          destructive: true,
+          onSelect: () => setConfirm('delete'),
+        },
+      ]}
+    />
+  );
+  const restoreFocus = phone ? { onCloseAutoFocus: restoreRowFocus } : {};
+
   return (
     <>
-      <PageHeader title={title} actions={actions} />
+      <PageHeader title={title} actions={actions} phoneActions={phoneMenu} />
       <div className="max-w-4xl space-y-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge status={transfer.status} />
-          <Button asChild variant="link" className="px-0 underline underline-offset-4">
-            <Link to="/transfers">{t('transfers.detail.backToList')}</Link>
-          </Button>
-        </div>
+        {phone ? (
+          <p className="text-base">
+            <StatusText status={transfer.status}>
+              <span className="text-muted-foreground">
+                <ExpiryText status={transfer.status} expiresAt={transfer.expiresAt} />
+              </span>
+            </StatusText>
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge status={transfer.status} />
+            <Button asChild variant="link" className="px-0 underline underline-offset-4">
+              <Link to="/transfers">{t('transfers.detail.backToList')}</Link>
+            </Button>
+          </div>
+        )}
 
         {isDraft ? (
           <p className="border-border border p-4 text-sm">{t('transfers.detail.draftNotice')}</p>
         ) : null}
+        {isDraft && phone ? (
+          <Button asChild className="h-12 w-full">
+            <Link to="/">
+              <Upload aria-hidden="true" />
+              {t('transfers.detail.resumeUpload')}
+            </Link>
+          </Button>
+        ) : null}
 
         {isReceived ? (
           <Section id="sender-heading" title={t('transfers.detail.sender')}>
-            <dl className="border-border grid gap-x-6 gap-y-4 border p-4 sm:grid-cols-2">
+            <dl className="border-border grid gap-x-6 max-md:grid-cols-2 max-md:gap-x-5 md:grid-cols-2 md:gap-y-4 md:border md:p-4">
               <Fact label={t('transfers.detail.senderName')}>
                 {transfer.senderName ?? t('transfers.detail.anonymousSender')}
               </Fact>
@@ -206,22 +269,18 @@ export default function TransferDetailPage() {
 
         {isActive && transfer.shareUrl ? (
           <Section id="share-heading" title={t('transfers.detail.shareLink')}>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                id="share-url"
-                readOnly
-                aria-labelledby="share-heading"
-                value={transfer.shareUrl}
-                className="font-mono"
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <CopyButton value={transfer.shareUrl}>{t('transfers.success.copyLink')}</CopyButton>
-            </div>
+            <LinkPanel
+              id="share-url"
+              url={transfer.shareUrl}
+              copyLabel={t('transfers.success.copyLink')}
+              title={title}
+              aria-labelledby="share-heading"
+            />
           </Section>
         ) : null}
 
         <Section id="facts-heading" title={t('transfers.detail.details')}>
-          <dl className="border-border grid gap-x-6 gap-y-4 border p-4 sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="border-border grid gap-x-6 max-md:grid-cols-2 max-md:gap-x-5 md:grid-cols-2 md:gap-y-4 md:border md:p-4 lg:grid-cols-3">
             <Fact label={t('transfers.detail.mode')}>{t(`transfers.mode.${transfer.mode}`)}</Fact>
             <Fact label={t('transfers.detail.created')}>
               {formatDateTime(transfer.createdAt, locale)}
@@ -270,7 +329,7 @@ export default function TransferDetailPage() {
 
         {transfer.message ? (
           <Section id="message-heading" title={t('transfers.detail.message')}>
-            <p className="border-border border p-4 text-sm break-words whitespace-pre-wrap">
+            <p className="border-border text-sm break-words whitespace-pre-wrap max-md:text-base md:border md:p-4">
               {transfer.message}
             </p>
           </Section>
@@ -282,16 +341,21 @@ export default function TransferDetailPage() {
           ) : (
             <FileTree
               files={transfer.files}
-              fileRowClassName="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 pl-3"
-              renderFile={(file) => (
+              defaultOpen={phone ? false : undefined}
+              fileRowClassName="flex items-center gap-x-4 gap-y-1 py-2 max-md:min-h-13 md:flex-wrap md:pl-3"
+              renderFile={(file, folder) => (
                 <>
-                  <span className="min-w-0 flex-1 basis-48 text-sm [overflow-wrap:anywhere]">
+                  <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere] max-md:text-base md:basis-48">
                     {file.name}
+                    {folder ? (
+                      <span className="text-muted-foreground block text-sm">{folder}</span>
+                    ) : null}
                   </span>
                   <span className="text-muted-foreground font-mono text-xs">
                     {formatBytes(file.sizeBytes, locale)}
                   </span>
-                  <span className="flex items-center">
+                  {/* The checksum is for a computer: a phone has no way to verify it. */}
+                  <span className="hidden items-center md:flex">
                     <HintText content={file.sha256}>
                       <code className="text-muted-foreground font-mono text-xs">
                         SHA-256 {file.sha256.slice(0, 12)}…
@@ -317,7 +381,7 @@ export default function TransferDetailPage() {
                       <Trash2 aria-hidden="true" />
                     </Button>
                   ) : (
-                    <span className="w-2" />
+                    <span className="w-2 max-md:hidden" />
                   )}
                 </>
               )}
@@ -326,11 +390,11 @@ export default function TransferDetailPage() {
           {isDraft && transfer.uploads.length > 0 ? (
             <div className="space-y-2">
               <h3 className="text-sm font-medium">{t('transfers.detail.uploads')}</h3>
-              <ul className="divide-border border-border divide-y border">
+              <ul className="divide-border border-border divide-y max-md:border-y md:border">
                 {transfer.uploads.map((upload) => (
                   <li
                     key={upload.id}
-                    className="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm"
+                    className="flex flex-wrap justify-between gap-2 py-2.5 md:px-3 md:py-2 text-sm"
                   >
                     <span className="min-w-0 break-all">
                       {displayPath(upload.path, upload.fileName)}
@@ -353,11 +417,11 @@ export default function TransferDetailPage() {
             {transfer.recipients.length === 0 ? (
               <p className="text-muted-foreground text-sm">{t('transfers.detail.noRecipients')}</p>
             ) : (
-              <ul className="divide-border border-border divide-y border">
+              <ul className="divide-border border-border divide-y max-md:border-y md:border">
                 {transfer.recipients.map((recipient) => (
                   <li
                     key={recipient.email}
-                    className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm"
+                    className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2.5 md:px-3 md:py-2 text-sm"
                   >
                     <span className="min-w-0 break-all">{recipient.email}</span>
                     <span className="text-muted-foreground">
@@ -382,7 +446,12 @@ export default function TransferDetailPage() {
       </div>
 
       {isActive ? (
-        <EditTransferDialog transfer={transfer} open={editing} onOpenChange={setEditing} />
+        <EditTransferDialog
+          transfer={transfer}
+          open={editing}
+          onOpenChange={setEditing}
+          {...restoreFocus}
+        />
       ) : null}
 
       <ConfirmDialog
@@ -392,6 +461,7 @@ export default function TransferDetailPage() {
         description={t('transfers.detail.revokeDescription')}
         confirmLabel={t('common.actions.revoke')}
         destructive
+        {...restoreFocus}
         onConfirm={revoke}
       />
       <ConfirmDialog
@@ -405,6 +475,7 @@ export default function TransferDetailPage() {
         )}
         confirmLabel={t('common.actions.delete')}
         destructive
+        {...restoreFocus}
         onConfirm={remove}
       />
       <ConfirmDialog

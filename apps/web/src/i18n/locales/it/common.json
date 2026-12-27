@@ -67,7 +67,9 @@
     "details": "Dettagli",
     "open": "Apri",
     "refresh": "Aggiorna",
-    "working": "Operazione in corso…"
+    "working": "Operazione in corso…",
+    "share": "Condividi",
+    "shareFailed": "Condivisione non riuscita: copia il link."
   },
   "status": {
     "uploading": "In caricamento",

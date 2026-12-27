@@ -55,16 +55,20 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
   const fileRow = (picked: PickedFile, index: number, label: string) => (
     <li
       key={`${index}-${picked.path}-${picked.file.name}-${picked.file.size}`}
-      className="flex items-center gap-2 pl-3"
+      className="flex items-center gap-2 md:pl-3"
     >
-      <span className="min-w-0 flex-1 py-2 text-sm [overflow-wrap:anywhere]">{label}</span>
-      <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-        {formatBytes(picked.file.size, i18n.language)}
+      {/* One line from `md` up; on phones the size goes below the name. */}
+      <span className="flex min-w-0 flex-1 flex-col py-2 text-sm max-md:text-base md:flex-row md:items-center md:gap-2">
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
+        <span className="text-muted-foreground shrink-0 text-xs tabular-nums max-md:text-sm">
+          {formatBytes(picked.file.size, i18n.language)}
+        </span>
       </span>
       <Button
         type="button"
         variant="ghost"
         size="icon"
+        className="max-md:-mr-3"
         disabled={disabled}
         aria-label={t('transfers.new.removeFile', { name: picked.file.name })}
         onClick={() => onRemove(index)}
@@ -76,7 +80,7 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
 
   return (
     <ul
-      className="divide-border border-border max-h-[max(10rem,calc(100dvh-36rem))] divide-y overflow-y-auto border"
+      className="divide-border border-border max-h-[max(10rem,calc(100dvh-36rem))] divide-y overflow-y-auto border max-md:max-h-[60dvh] max-md:border-x-0 max-md:pr-3"
       aria-label={t('transfers.new.selectedFiles')}
     >
       {folders.map((folder) => (
@@ -86,7 +90,7 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
               <CollapsibleTrigger asChild>
                 <button
                   type="button"
-                  className="hover:bg-muted focus-visible:ring-ring/50 flex min-h-11 min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-left outline-none focus-visible:ring-3"
+                  className="hover:bg-muted focus-visible:ring-ring/50 flex min-h-11 min-w-0 flex-1 items-center gap-2 py-2 text-left outline-none md:pl-3 focus-visible:ring-3"
                 >
                   <ChevronRight
                     aria-hidden="true"
@@ -106,6 +110,7 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
                 type="button"
                 variant="ghost"
                 size="icon"
+                className="max-md:-mr-3"
                 disabled={disabled}
                 aria-label={t('transfers.new.removeFolder', { name: folder.name })}
                 onClick={() => onRemoveFolder(folder.name)}

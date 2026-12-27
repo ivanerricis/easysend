@@ -67,7 +67,9 @@
     "details": "Details",
     "open": "Open",
     "refresh": "Refresh",
-    "working": "Working…"
+    "working": "Working…",
+    "share": "Share",
+    "shareFailed": "Sharing failed: copy the link instead."
   },
   "status": {
     "uploading": "Uploading",

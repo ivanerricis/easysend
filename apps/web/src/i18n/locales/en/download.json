@@ -22,12 +22,17 @@
     "selectedCount_one": "{{count}} file selected",
     "selectedCount_other": "{{count}} files selected",
     "download": "Download",
-    "downloadNamed": "Download {{name}} ({{size}})"
+    "downloadNamed": "Download {{name}} ({{size}})",
+    "select": "Select",
+    "chooseSome": "Choose the files to download"
   },
   "zip": {
     "all": "Download all as ZIP",
     "selected": "Download selected as ZIP",
-    "needSelection": "Select at least one file to download a ZIP of the selection."
+    "needSelection": "Select at least one file to download a ZIP of the selection.",
+    "allShort": "Download all",
+    "some_one": "Download {{count}} file",
+    "some_other": "Download {{count}} files"
   },
   "started": "Download started. Your browser shows its progress.",
   "locked": {
@@ -64,5 +69,7 @@
       "title": "Could not load the transfer",
       "description": "Something went wrong on our side. Try again in a moment."
     }
-  }
+  },
+  "remaining_one": "{{count}} download left of {{max}}",
+  "remaining_other": "{{count}} downloads left of {{max}}"
 }

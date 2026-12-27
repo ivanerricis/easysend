@@ -22,12 +22,17 @@
     "selectedCount_one": "{{count}} file selezionato",
     "selectedCount_other": "{{count}} file selezionati",
     "download": "Scarica",
-    "downloadNamed": "Scarica {{name}} ({{size}})"
+    "downloadNamed": "Scarica {{name}} ({{size}})",
+    "select": "Seleziona",
+    "chooseSome": "Scegli i file da scaricare"
   },
   "zip": {
     "all": "Scarica tutto in ZIP",
     "selected": "Scarica la selezione in ZIP",
-    "needSelection": "Seleziona almeno un file per scaricare uno ZIP della selezione."
+    "needSelection": "Seleziona almeno un file per scaricare uno ZIP della selezione.",
+    "allShort": "Scarica tutto",
+    "some_one": "Scarica {{count}} file",
+    "some_other": "Scarica {{count}} file"
   },
   "started": "Download avviato. Il browser ne mostra l'avanzamento.",
   "locked": {
@@ -64,5 +69,7 @@
       "title": "Impossibile caricare il trasferimento",
       "description": "Qualcosa è andato storto da parte nostra. Riprova tra un istante."
     }
-  }
+  },
+  "remaining_one": "Resta {{count}} download su {{max}}",
+  "remaining_other": "Restano {{count}} download su {{max}}"
 }

@@ -1,10 +1,9 @@
 import type { UploadRequestDetail } from '@easysend/shared';
 import { CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { CopyButton } from '@/components/common/CopyButton';
+import { LinkPanel } from '@/components/common/LinkPanel';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 
 /**
  * The link of a request that was just created, kept in the page (not in a toast) until the user
@@ -25,17 +24,13 @@ export function CreatedLinkCard({
       <AlertDescription className="space-y-3">
         <p>{t('requests.created.description')}</p>
         {request.shareUrl ? (
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              id="created-share-url"
-              readOnly
-              aria-label={t('requests.created.link')}
-              value={request.shareUrl}
-              className="font-mono"
-              onFocus={(event) => event.currentTarget.select()}
-            />
-            <CopyButton value={request.shareUrl}>{t('requests.created.copy')}</CopyButton>
-          </div>
+          <LinkPanel
+            id="created-share-url"
+            url={request.shareUrl}
+            copyLabel={t('requests.created.copy')}
+            title={request.title}
+            aria-label={t('requests.created.link')}
+          />
         ) : (
           <p>{t('requests.created.noLink')}</p>
         )}
