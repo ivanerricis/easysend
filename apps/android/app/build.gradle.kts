@@ -50,4 +50,7 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.webkit)
     implementation(libs.okhttp)
+    testImplementation(libs.junit)
+    // Android's own org.json is only a stub in unit tests.
+    testImplementation(libs.json)
 }

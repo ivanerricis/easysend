@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_upload">Invii</string>
+    <string name="channel_result">Esito degli invii</string>
+    <string name="notification_uploading">Invio in corso</string>
+    <string name="notification_progress">%1$s, %2$d%%</string>
+    <string name="notification_finishing">%1$s, quasi finito</string>
+    <string name="notification_waiting">In attesa della rete</string>
+    <string name="notification_sent">Inviato</string>
+    <string name="notification_sign_in">Accedi per continuare</string>
+    <string name="notification_stopped">Invio interrotto</string>
+    <string name="notification_open">Tocca per aprire</string>
+    <string name="server_title">Collegati al tuo server</string>
+    <string name="server_explanation">Scrivi l\'indirizzo del tuo server EasySend, lo stesso che usi nel browser, per esempio send.example.com.</string>
+    <string name="server_address">Indirizzo del server</string>
+    <string name="server_connect">Collega</string>
+    <string name="server_connecting">Collegamento in corso…</string>
+    <string name="server_invalid">L\'indirizzo non è valido.</string>
+    <string name="server_http">L\'app si collega solo in HTTPS.</string>
+    <string name="server_no_answer">Nessuna risposta. Controlla l\'indirizzo e la connessione.</string>
+    <string name="server_not_easysend">A questo indirizzo non c\'è un server EasySend.</string>
+    <string name="server_certificate">Il certificato del server non è valido: la connessione non è sicura.</string>
+    <string name="server_change_title">Cambiare server?</string>
+    <string name="server_change_message">L\'invio in corso verrà interrotto e dimenticato.</string>
+    <string name="server_change_confirm">Cambia</string>
+    <string name="shortcut_server">Cambia server</string>
+    <string name="error_title">La pagina non si è caricata</string>
+    <string name="error_unreachable">Il server non risponde. Controlla la connessione e riprova.</string>
+    <string name="error_certificate">Il certificato del server non è valido: la connessione non è sicura.</string>
+    <string name="error_retry">Riprova</string>
+    <string name="error_change_server">Cambia server</string>
+    <string name="download_started">Download di %1$s</string>
+    <string name="download_failed">Il download non è partito.</string>
+    <string name="download_unsupported">L\'app non può salvare questo file. Copiane il contenuto.</string>
+    <string name="open_failed">Nessuna app può aprire questo link.</string>
+    <string name="share_unsupported">EasySend può inviare solo file.</string>
+    <string name="share_waiting">I file verranno aggiunti quando chiudi l\'invio in corso.</string>
+    <plurals name="files">
+        <item quantity="one">%d file</item>
+        <item quantity="many">%d file</item>
+        <item quantity="other">%d file</item>
+    </plurals>
+    <plurals name="unreadable_files">
+        <item quantity="one">%d file non si può leggere.</item>
+        <item quantity="many">%d file non si possono leggere.</item>
+        <item quantity="other">%d file non si possono leggere.</item>
+    </plurals>
+</resources>
