@@ -73,7 +73,7 @@ test('an error in a closed option opens it, then the transfer is sent', async ({
   await limit.fill('5');
   await page.getByRole('button', { name: /^Titolo e messaggio/ }).click();
   await page.getByLabel('Titolo', { exact: false }).first().fill(TITLE);
-  await page.getByRole('radio', { name: 'Mai' }).click();
+  await page.getByRole('radio', { name: 'Mai', exact: true }).click();
   await fits(page);
   await checkA11y(page, 'phone-send');
 
