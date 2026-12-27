@@ -393,8 +393,8 @@ class UploadManagerTest {
             }
         }
         val run = background { manager.run() }
-        waitFor("many tries") { failures.get() > 10 }
-        assertTrue(manager.status()!!.waitingForNetwork)
+        // The flag drops for a moment when another request, like reading the draft, is answered.
+        waitFor("many tries") { failures.get() > 10 && manager.status()!!.waitingForNetwork }
         assertEquals("uploading", manager.status()!!.phase)
         down.set(false)
         assertEquals(RunOutcome.DONE, run.await())
