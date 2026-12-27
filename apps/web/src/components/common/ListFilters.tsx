@@ -128,8 +128,8 @@ export function ListFilters({
               {t('common.filters.title')}{' '}
               {active > 0 ? (
                 <span className="bg-primary text-primary-foreground min-w-5 px-1 text-center text-xs leading-5 tabular-nums">
-                  {active}
-                  <span className="sr-only"> {t('common.filters.active', { count: active })}</span>
+                  {active}{' '}
+                  <span className="sr-only">{t('common.filters.active', { count: active })}</span>
                 </span>
               ) : null}
             </Button>
