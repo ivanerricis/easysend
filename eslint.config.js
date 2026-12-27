@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '.local-data/**',
       'apps/api/drizzle/**',
+      'apps/android/**/build/**',
       'docs/**',
       'e2e/.output/**',
     ],

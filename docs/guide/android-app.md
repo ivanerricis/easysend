@@ -21,7 +21,7 @@ Type the address of your server, the same you use in the browser (for example `s
 
 ## Sending files
 
-Choose the files or a folder on **Send files** and create the link. The upload runs in the background with a notification that shows its progress; on Android 13 or later the app asks to show notifications at the first upload, and uploads even if you say no. Without a network it waits and then carries on. If Android stops the app or the phone restarts, open the app again: it takes up the upload, and may ask you to pick some files once more.
+Choose the files or a folder on **Send files** and create the link. The upload runs in the background with a notification that shows its progress; on Android 13 or later the app asks to show notifications at the first upload, and uploads even if you say no. Without a network it waits and then carries on. If Android stops the app, the upload starts again on its own. After a restart of the phone, or if you force the app to stop, open it again: the upload goes on from where it was. Files that came from the Share menu must then be picked once more, because Android withdraws the permission to read them.
 
 ## Share menu
 

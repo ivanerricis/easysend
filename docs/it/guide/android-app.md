@@ -21,7 +21,7 @@ Scrivi l'indirizzo del tuo server, lo stesso che usi nel browser (per esempio `s
 
 ## Inviare file
 
-In **Invia file** scegli i file o una cartella e crea il link. L'upload procede in background con una notifica che ne mostra l'avanzamento; da Android 13 l'app chiede di mostrare le notifiche al primo upload, e carica anche se rifiuti. Senza rete aspetta e poi riprende. Se Android chiude l'app o il telefono si riavvia, riaprila: l'upload riprende e può chiederti di scegliere di nuovo alcuni file.
+In **Invia file** scegli i file o una cartella e crea il link. L'upload procede in background con una notifica che ne mostra l'avanzamento; da Android 13 l'app chiede di mostrare le notifiche al primo upload, e carica anche se rifiuti. Senza rete aspetta e poi riprende. Se Android chiude l'app, l'upload riparte da solo. Dopo un riavvio del telefono, o se forzi l'arresto dell'app, riaprila: l'upload riprende dal punto in cui era. I file arrivati dal menu Condividi vanno però scelti di nuovo, perché Android ritira il permesso di leggerli.
 
 ## Menu Condividi
 

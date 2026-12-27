@@ -11,6 +11,8 @@ paths:
 - Il ponte è `apps/android/PROTOCOL.md` (versione 1): cambiarlo significa aggiornare insieme documento, app e `native-app.ts`. `easysendApp` è iniettato solo per l'origine del server e solo il frame principale è ascoltato. Un messaggio sconosciuto si ignora da entrambe le parti; nel browser il ponte non c'è.
 - L'upload è dell'app (bozza, tus, attesa della cifratura, `finalize`), la pagina lo mostra soltanto: prosegue senza pagina, activity o processo. Senza rete aspetta (non è un errore).
 - In background: da Android 14 un job di trasferimento avviato dall'utente, prima un servizio in primo piano `dataSync` con wake lock e Wi-Fi lock. I permessi di lettura temporanei viaggiano nella `ClipData`, quelli dei file scelti sono persistenti.
+- I permessi dei file condivisi si perdono con il riavvio o l'arresto forzato: la pagina li fa scegliere di nuovo. Un file riscelto riprende dal suo offset solo con stesso nome, dimensione e data al secondo (selettore e menu Condividi danno precisioni diverse; data assente = si ricomincia da zero).
+- `hello` porta l'utente: un upload di un altro account si elimina. Un upload finito si dimentica su `bye` o quando arrivano nuovi file condivisi.
 - La sessione è quella della WebView: `SessionCookieJar` la usa per OkHttp, e i cookie vanno scritti con `CookieManager.flush()` (pausa, fine pagina, avvio upload), altrimenti un processo chiuso perde l'accesso.
 - Il server conta ogni GET di un download pubblico: prima una HEAD (non contata) per nome ed esito, poi una sola GET con `DownloadManager`.
 - Solo HTTPS (`network_security_config`); solo le build di debug ammettono `http://localhost`. Le altre origini si aprono fuori dall'app. Nessun backup dei dati dell'app.
