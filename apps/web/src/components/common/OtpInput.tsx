@@ -17,7 +17,10 @@ interface OtpInputProps {
   autoFocus?: boolean;
 }
 
-/** Six-digit one-time code input (numeric keypad on mobile, one-time-code autofill). */
+/**
+ * Six-digit one-time code input (numeric keypad on mobile, one-time-code autofill). As wide as the
+ * fields and buttons around it, up to 28rem.
+ */
 export function OtpInput({
   value,
   onChange,
@@ -33,6 +36,7 @@ export function OtpInput({
   return (
     <InputOTP
       id={id}
+      containerClassName="w-full max-w-md"
       maxLength={TOTP_CODE_LENGTH}
       pattern={REGEXP_ONLY_DIGITS}
       inputMode="numeric"
@@ -47,9 +51,14 @@ export function OtpInput({
       aria-describedby={describedBy}
       aria-invalid={invalid}
     >
-      <InputOTPGroup>
+      <InputOTPGroup className="w-full">
         {Array.from({ length: TOTP_CODE_LENGTH }, (_, index) => (
-          <InputOTPSlot key={index} index={index} aria-invalid={invalid} />
+          <InputOTPSlot
+            key={index}
+            index={index}
+            aria-invalid={invalid}
+            className="h-12 w-auto flex-1 text-lg"
+          />
         ))}
       </InputOTPGroup>
     </InputOTP>
