@@ -33,13 +33,17 @@ class UploadJobService : JobService() {
 
     override fun onStopJob(params: JobParameters): Boolean {
         if (!uploads.isActive(run)) return false
-        val byPerson = params.stopReason == JobParameters.STOP_REASON_USER
-        if (byPerson) uploads.manager.pause()
+        if (params.stopReason == JobParameters.STOP_REASON_USER) {
+            // Stopped by the person: paused, not interrupted.
+            uploads.detach(run)
+            uploads.manager.pause()
+            return false
+        }
         uploads.stop(run)
         if (params.stopReason == JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY) {
             uploads.notifications.waitingForNetwork()
         }
-        return !byPerson
+        return true
     }
 
     companion object {

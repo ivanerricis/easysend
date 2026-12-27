@@ -109,11 +109,14 @@ class Uploads(private val app: App) {
 
     /** The system takes the job or the service away. Does nothing for a run that is over. */
     fun stop(run: Run?) {
-        synchronized(lock) {
-            if (run == null || active !== run) return
-            active = null
-        }
-        manager.interrupt()
+        if (detach(run)) manager.interrupt()
+    }
+
+    /** The run is not of its job or service any more. False when it was already over. */
+    fun detach(run: Run?): Boolean = synchronized(lock) {
+        if (run == null || active !== run) return false
+        active = null
+        true
     }
 
     /** Null when the run was stopped. */

@@ -3,7 +3,7 @@ package io.github.ivanerricis.easysend.files
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
+import androidx.core.content.IntentCompat
 
 /** Reads the files of an intent of the Share menu. */
 object ShareIntent {
@@ -21,16 +21,10 @@ object ShareIntent {
     }
 
     private fun stream(intent: Intent): Uri? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        } else {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM)
-        }
+        IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
 
     private fun streams(intent: Intent): List<Uri> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        } else {
-            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
-        }.orEmpty().filterNotNull()
+        IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            .orEmpty()
+            .filterNotNull()
 }

@@ -31,8 +31,11 @@ interface PageEvents {
 }
 
 class PageClient(private val origin: String, private val events: PageEvents) : WebViewClient() {
+    // The callbacks of a failed load come in no fixed order, and may be repeated: the failure is
+    // forgotten only when a load starts after one has ended.
     private var failed = false
-    private var loading: String? = null
+    private var certificate = false
+    private var finished = true
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         if (!request.isForMainFrame) return false
@@ -47,12 +50,18 @@ class PageClient(private val origin: String, private val events: PageEvents) : W
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-        failed = false
-        loading = url
+        if (finished) {
+            failed = false
+            certificate = false
+        }
+        finished = false
         events.pageStarted()
     }
 
-    override fun onPageFinished(view: WebView, url: String) = events.pageFinished(failed)
+    override fun onPageFinished(view: WebView, url: String) {
+        finished = true
+        events.pageFinished(failed)
+    }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
         if (request.isForMainFrame) fail(certificate = false)
@@ -65,7 +74,7 @@ class PageClient(private val origin: String, private val events: PageEvents) : W
 
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
         handler.cancel()
-        if (error.url == loading) fail(certificate = true)
+        if (PagePolicy.originOf(error.url) == origin) fail(certificate = true)
     }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = events.historyChanged(url)
@@ -76,7 +85,11 @@ class PageClient(private val origin: String, private val events: PageEvents) : W
     }
 
     private fun fail(certificate: Boolean) {
+        finished = false
         failed = true
+        // What follows a certificate error must not hide what was wrong.
+        if (this.certificate && !certificate) return
+        this.certificate = certificate
         events.pageFailed(certificate)
     }
 

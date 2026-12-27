@@ -1,35 +1,26 @@
 package io.github.ivanerricis.easysend.ui
 
+import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
-import android.os.Build
 import android.view.View
-import android.view.WindowInsets
 import android.widget.Toast
-import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /** Edge to edge: [root] keeps its content out of the bars, the cutout and the keyboard. */
 fun padForSystemBars(root: View) {
-    root.setOnApplyWindowInsetsListener { view, insets ->
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val types = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
-            val bars = insets.getInsets(types)
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            // Consumed, or the WebView would leave the same space a second time.
-            WindowInsets.CONSUMED
-        } else {
-            val cutout = insets.displayCutout
-            view.setPadding(
-                maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),
-                maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0),
-                maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0),
-                maxOf(insets.systemWindowInsetBottom, cutout?.safeInsetBottom ?: 0),
-            )
-            insets.consumeSystemWindowInsets().consumeDisplayCutout()
-        }
+    ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+        val types = WindowInsetsCompat.Type.systemBars() or
+            WindowInsetsCompat.Type.displayCutout() or
+            WindowInsetsCompat.Type.ime()
+        val bars = insets.getInsets(types)
+        view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        // Consumed, or the WebView would leave the same space a second time.
+        WindowInsetsCompat.CONSUMED
     }
 }
 

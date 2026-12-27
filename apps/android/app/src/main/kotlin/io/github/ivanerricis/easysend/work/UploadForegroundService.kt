@@ -17,22 +17,31 @@ class UploadForegroundService : Service() {
     private var run: Uploads.Run? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var lastStartId = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // Already here, so that stopping the service before its first command does not crash the app.
+    override fun onCreate() {
+        super.onCreate()
+        goForeground()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(
-            Notifications.PROGRESS_ID,
-            uploads.notifications.progress(uploads.manager.status()),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-        )
+        lastStartId = startId
+        if (!goForeground()) {
+            // Taken up again when the app is on screen.
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (!uploads.isActive(run)) {
             acquireLocks()
             var started: Uploads.Run? = null
             started = uploads.startRun {
                 if (run === started) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
+                    // Not when a newer start is on its way: it has to reach the service.
+                    stopSelf(lastStartId)
                 }
             }
             run = started
@@ -45,6 +54,19 @@ class UploadForegroundService : Service() {
         uploads.stop(run)
         releaseLocks()
         super.onDestroy()
+    }
+
+    private fun goForeground(): Boolean = try {
+        startForeground(
+            Notifications.PROGRESS_ID,
+            uploads.notifications.progress(uploads.manager.status()),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+        )
+        true
+    } catch (error: IllegalStateException) {
+        // Android 12: a service restarted in the background may not be allowed in the foreground.
+        Log.w("UploadService", "Foreground refused", error)
+        false
     }
 
     private fun acquireLocks() {
