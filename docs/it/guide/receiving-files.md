@@ -4,7 +4,7 @@ Di solito un trasferimento va da te a qualcun altro. Una **richiesta di file** f
 
 ## Creare una richiesta
 
-1. Apri **Ricevi file** nella barra laterale e premi **Nuova richiesta**.
+1. Apri **Ricevi file** nel menu e premi **Nuova richiesta**.
 2. Compila il modulo e premi **Crea**.
 3. Il link (`https://tuo-dominio/r/...`) compare nella pagina. Copialo e mandalo. Lo ritrovi sempre nella pagina della richiesta.
 

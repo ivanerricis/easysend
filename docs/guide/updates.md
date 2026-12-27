@@ -132,6 +132,6 @@ This removes the units and `runner.json` and keeps `updates/`. [`uninstall.sh`](
 
 ## Update notice in the admin panel
 
-When a newer release exists, admins see a notice in the sidebar and the **Settings → Updates** section shows the current version, the list of newer releases with their release notes, and either the **Update now** button (if the [one-click update](#one-click-update) is installed) or the exact commands to run on the server.
+When a newer release exists, admins see a notice in the menu (under **More** on phones) and the **Settings → Updates** section shows the current version, the list of newer releases with their release notes, and either the **Update now** button (if the [one-click update](#one-click-update) is installed) or the exact commands to run on the server.
 
 To know about new releases the server asks GitHub for the latest published release: only when an admin opens the panel, at most once a day (the answer is kept in memory for 24 hours). The request has no body and no cookies; GitHub only sees the server's IP address and the `User-Agent` header with the running version. No data about your instance is sent. Turn the check off in **Settings → General → Check for updates**.
