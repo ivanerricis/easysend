@@ -4,7 +4,7 @@ A transfer normally goes from you to someone else. A **file request** goes the o
 
 ## Create a request
 
-1. Open **Receive files** in the sidebar and click **New request**.
+1. Open **Receive files** in the menu and click **New request**.
 2. Fill in the form and click **Create**.
 3. The link (`https://your-domain/r/...`) appears on the page. Copy it and send it. You can find it again at any time on the request page.
 

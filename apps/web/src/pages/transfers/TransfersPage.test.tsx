@@ -64,8 +64,8 @@ describe('TransfersPage', () => {
 
     it('puts nothing that can be focused inside a link', async () => {
       await openList();
-      // Table row and card.
-      expect(await screen.findAllByRole('button', { name: /copy the link of/ })).toHaveLength(2);
+      // The list exists once: table or, on phones, rows.
+      expect(await screen.findAllByRole('button', { name: /copy the link of/ })).toHaveLength(1);
       expect(document.querySelectorAll('a button, a [tabindex]')).toHaveLength(0);
     });
 

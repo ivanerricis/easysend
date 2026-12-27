@@ -74,7 +74,20 @@
       "recipientsMax": "You can add at most {{max}} recipients.",
       "recipientsInvalid": "Check the recipients' email addresses.",
       "recipientInvalid": "\"{{email}}\" is not a valid email address."
-    }
+    },
+    "moreFiles": "More files",
+    "moreFolder": "Folder",
+    "chosen_one": "{{count}} file chosen",
+    "chosen_other": "{{count}} files chosen",
+    "free": "{{size}} free",
+    "modeShort_link": "Link",
+    "modeShort_email": "Email",
+    "options": "Options",
+    "titleAndMessage": "Title and message",
+    "noText": "None",
+    "noPassword": "None",
+    "passwordSet": "Set",
+    "noLimit": "Unlimited"
   },
   "progress": {
     "pickAgain": "The browser no longer has these files, sent in an earlier visit. Select them again to resend them: {{files}}.",
@@ -180,7 +193,10 @@
       "created": "Created",
       "expires": "Expires",
       "actions": "Actions"
-    }
+    },
+    "expires": "expires",
+    "noExpiry": "no expiry",
+    "downloadsOf": "{{count}} of {{max}} downloads"
   },
   "origin": {
     "sent": "Sent",
@@ -276,6 +292,13 @@
     "menu": "Actions for {{title}}",
     "linkCopied": "Link copied",
     "copyLinkOf": "{{label}}: copy the link of {{title}}",
-    "open": "Open details"
+    "open": "Open details",
+    "copyLinkIcon": "Copy the link of {{title}}"
+  },
+  "expiryShort": {
+    "3d": "3 days",
+    "1w": "1 week",
+    "1m": "1 month",
+    "never": "Never"
   }
 }

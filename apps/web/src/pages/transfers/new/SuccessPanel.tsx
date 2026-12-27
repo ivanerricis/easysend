@@ -3,9 +3,8 @@ import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { CopyButton } from '@/components/common/CopyButton';
+import { LinkPanel } from '@/components/common/LinkPanel';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { formatBytes, formatDateTime } from '@/lib/format';
 
 interface SuccessPanelProps {
@@ -44,25 +43,20 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
           <label htmlFor="share-url" className="text-sm font-medium">
             {t('transfers.success.link')}
           </label>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              id="share-url"
-              readOnly
-              value={transfer.shareUrl}
-              className="font-mono"
-              onFocus={(event) => event.currentTarget.select()}
-            />
-            <CopyButton value={transfer.shareUrl}>{t('transfers.success.copyLink')}</CopyButton>
-          </div>
+          <LinkPanel
+            id="share-url"
+            url={transfer.shareUrl}
+            copyLabel={t('transfers.success.copyLink')}
+          />
         </div>
       ) : null}
 
-      <dl className="border-border grid gap-x-6 gap-y-3 border p-4 text-sm sm:grid-cols-2">
+      <dl className="border-border grid gap-x-6 gap-y-3 text-sm max-md:grid-cols-2 max-md:border-y max-md:py-4 md:grid-cols-2 md:border md:p-4">
         <div>
           <dt className="text-muted-foreground">{t('transfers.success.files')}</dt>
           <dd>
             {t('common.units.files', { count: transfer.fileCount })} ·{' '}
-            <span className="font-mono">{formatBytes(transfer.totalBytes, locale)}</span>
+            <span className="md:font-mono">{formatBytes(transfer.totalBytes, locale)}</span>
           </dd>
         </div>
         <div>
@@ -74,7 +68,7 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
           </dd>
         </div>
         {transfer.mode === 'email' ? (
-          <div className="sm:col-span-2">
+          <div className="col-span-2">
             <dt className="text-muted-foreground">{t('transfers.success.notified')}</dt>
             <dd className="break-all">
               {notified.length > 0
@@ -97,7 +91,7 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
         {transfer.maxDownloads !== null ? (
           <div>
             <dt className="text-muted-foreground">{t('transfers.detail.maxDownloads')}</dt>
-            <dd className="font-mono">{transfer.maxDownloads}</dd>
+            <dd className="md:font-mono">{transfer.maxDownloads}</dd>
           </div>
         ) : null}
       </dl>

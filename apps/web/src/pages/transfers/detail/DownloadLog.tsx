@@ -76,13 +76,13 @@ export function DownloadLog({ transferId }: { transferId: string }) {
         </TableBody>
       </Table>
 
-      <ul className="space-y-3 md:hidden">
+      <ul className="border-t md:hidden">
         {items.map((entry) => (
-          <li key={entry.id} className="border-border space-y-1 border p-3 text-sm">
-            <p className="font-medium break-all">{target(entry)}</p>
-            <p className="text-muted-foreground text-xs">
+          <li key={entry.id} className="space-y-1 border-b py-3 text-sm">
+            <p className="text-base break-all">{target(entry)}</p>
+            <p className="text-muted-foreground text-sm">
               {formatDateTime(entry.createdAt, locale)} ·{' '}
-              <span className="font-mono">{formatBytes(entry.bytesSent, locale)}</span>
+              <span>{formatBytes(entry.bytesSent, locale)}</span>
             </p>
             {entry.userAgent ? (
               <p className="text-muted-foreground text-xs break-all">

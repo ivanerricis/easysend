@@ -20,6 +20,7 @@ import { queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { FormField, TextField } from '@/components/common/FormField';
 import { PageHeader } from '@/components/common/PageHeader';
+import { ActionBar } from '@/components/layout/ActionBar';
 import { PublicCard } from '@/components/layout/PublicLayout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -35,12 +36,14 @@ import {
 } from '@/features/upload/submission';
 import type { PickedFile, RunnerEvent } from '@/features/upload/types';
 import { useUploadSession } from '@/features/upload/useUploadSession';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { isApiError } from '@/lib/api/client';
 import { cancelSubmission, getSubmission } from '@/lib/api/submissions';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
 import { Dropzone } from '@/pages/transfers/new/Dropzone';
 import { ResumeBanner } from '@/pages/transfers/new/ResumeBanner';
 import { SelectedFiles } from '@/pages/transfers/new/SelectedFiles';
+import { FilesTotal } from '@/pages/transfers/new/TransferSummary';
 import { UploadProgressPanel } from '@/pages/transfers/new/UploadProgressPanel';
 
 type OpenRequest = Extract<RequestInfoResponse, { locked: false }>;
@@ -116,6 +119,7 @@ interface SubmitViewProps {
 /** The open upload request: form, upload progress and the final confirmation. */
 export function SubmitView({ token, info }: SubmitViewProps) {
   const { t, i18n } = useTranslation();
+  const phone = useIsMobile();
   const { instanceName } = useAppearance();
   const queryClient = useQueryClient();
   const locale = i18n.language;
@@ -289,6 +293,9 @@ export function SubmitView({ token, info }: SubmitViewProps) {
   };
 
   const sender = info.ownerName ?? instanceName;
+  const selectedFiles = (
+    <SelectedFiles files={files} onRemove={removeFile} onRemoveFolder={removeFolder} />
+  );
   const result =
     state.phase === 'done' && state.result && 'fileCount' in state.result ? state.result : null;
 
@@ -323,7 +330,7 @@ export function SubmitView({ token, info }: SubmitViewProps) {
 
           <dl className="mb-6 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
             <dt className="text-muted-foreground">{t('submit.remaining')}</dt>
-            <dd className="font-mono">
+            <dd className="md:font-mono">
               {remaining === null ? t('submit.unlimited') : formatBytes(remaining, locale)}
             </dd>
             <dt className="text-muted-foreground">{t('download.availability')}</dt>
@@ -392,11 +399,17 @@ export function SubmitView({ token, info }: SubmitViewProps) {
 
             <section aria-labelledby="submit-files-heading" className="space-y-4">
               <h2 id="submit-files-heading" className="text-base font-semibold">
-                {t('submit.form.filesHeading')}
+                {phone && files.length > 0 ? (
+                  <FilesTotal count={files.length} bytes={total} />
+                ) : (
+                  t('submit.form.filesHeading')
+                )}
               </h2>
+              {phone ? selectedFiles : null}
               <Dropzone
                 onFiles={addFiles}
                 buttonId={CHOOSE_BUTTON_ID}
+                hasFiles={files.length > 0}
                 invalid={filesError !== null}
                 describedBy="submit-files-limits"
               />
@@ -414,7 +427,7 @@ export function SubmitView({ token, info }: SubmitViewProps) {
               <p role="status" aria-live="polite" className="sr-only">
                 {fileNotice}
               </p>
-              <SelectedFiles files={files} onRemove={removeFile} onRemoveFolder={removeFolder} />
+              {phone ? null : selectedFiles}
               {overLimit ? (
                 <Alert variant="destructive" role="alert">
                   <AlertTriangle aria-hidden="true" />
@@ -428,17 +441,25 @@ export function SubmitView({ token, info }: SubmitViewProps) {
               ) : null}
             </section>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" size="lg" disabled={overLimit} className="w-full sm:w-auto">
-                {t('submit.form.submit')}
-              </Button>
-              {files.length > 0 ? (
-                <p className="text-sm tabular-nums" data-testid="submit-total">
-                  {t('common.units.files', { count: files.length })} {'· '}
-                  {formatBytes(total, locale)}
-                </p>
-              ) : null}
-            </div>
+            {phone ? (
+              <ActionBar>
+                <Button type="submit" disabled={overLimit}>
+                  {t('submit.form.submit')}
+                </Button>
+              </ActionBar>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="submit" size="lg" disabled={overLimit} className="w-full sm:w-auto">
+                  {t('submit.form.submit')}
+                </Button>
+                {files.length > 0 ? (
+                  <p className="text-sm tabular-nums" data-testid="submit-total">
+                    {t('common.units.files', { count: files.length })} {'· '}
+                    {formatBytes(total, locale)}
+                  </p>
+                ) : null}
+              </div>
+            )}
           </form>
         </>
       )}

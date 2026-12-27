@@ -48,7 +48,7 @@ export type PublicCardWidth = keyof typeof CARD_WIDTH;
 const PublicWidthContext = createContext<((width: PublicCardWidth) => void) | null>(null);
 
 /**
- * Centered content box of the public pages (a bordered card on the page background).
+ * Centered content box of the public pages (a bordered card on the page background; no box on phones).
  * `width`: `narrow` (28rem), `default` (36rem), `wide` (48rem, setup wizard).
  */
 export function PublicCard({
@@ -66,7 +66,7 @@ export function PublicCard({
   return (
     <div
       className={cn(
-        'bg-card text-card-foreground w-full border p-5 sm:p-8',
+        'bg-card text-card-foreground w-full max-md:bg-transparent md:border md:p-8',
         CARD_WIDTH[width],
         className,
       )}
@@ -92,7 +92,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
   return (
     <PublicWidthContext.Provider value={setWidth}>
       <div
-        className="bg-background relative flex min-h-dvh flex-col bg-cover bg-center"
+        className="bg-background relative flex min-h-dvh flex-col bg-cover bg-center max-md:pb-(--bottom-bars)"
         style={backgroundUrl ? { backgroundImage: `url("${backgroundUrl}")` } : undefined}
       >
         {/* Solid overlay keeps text contrast over any background image. */}
@@ -126,7 +126,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
         <main
           id="main"
           tabIndex={-1}
-          className="relative mx-auto flex w-full flex-1 flex-col items-center px-4 py-8 outline-none sm:px-6 sm:py-12"
+          className="relative mx-auto flex w-full flex-1 flex-col items-center px-4 pt-3 pb-8 outline-none sm:px-6 md:py-12"
         >
           {children ?? (
             <Suspense fallback={<LoadingState label={t('common.states.loadingPage')} />}>

@@ -63,8 +63,8 @@ describe('RequestsPage list', () => {
 
   it('puts nothing that can be focused inside a link', async () => {
     await openList();
-    // Table row and card.
-    expect(await screen.findAllByRole('link', { name: 'Contract documents' })).toHaveLength(2);
+    // The list exists once: table or, on phones, rows.
+    expect(await screen.findAllByRole('link', { name: 'Contract documents' })).toHaveLength(1);
     expect(document.querySelectorAll('a button, a [tabindex]')).toHaveLength(0);
   });
 
@@ -97,7 +97,7 @@ describe('RequestsPage list', () => {
           ? { items: [], total: 20, page: 2, pageSize: 20 }
           : { items: [makeRequest()], total: 20, page: 1, pageSize: 20 },
     });
-    expect((await screen.findAllByRole('link', { name: 'Contract documents' })).length).toBe(2);
+    expect((await screen.findAllByRole('link', { name: 'Contract documents' })).length).toBe(1);
     expect(router.state.location.search).toBe('?page=1&status=active');
   });
 

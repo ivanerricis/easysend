@@ -31,7 +31,8 @@
       "searchPlaceholder": "Email or name",
       "role": "Role",
       "allRoles": "All roles",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "region": "Filter the users"
     },
     "columns": {
       "user": "User",
@@ -125,7 +126,8 @@
       "allOrigins": "Sent and received",
       "owner": "Owner",
       "allOwners": "All users",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "region": "Filter the transfers"
     },
     "columns": {
       "transfer": "Transfer",

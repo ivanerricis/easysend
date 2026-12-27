@@ -21,7 +21,9 @@
       "size": "Received",
       "expires": "Expires",
       "actions": "Actions"
-    }
+    },
+    "received_one": "{{value}} submission",
+    "received_other": "{{value}} submissions"
   },
   "submissions": "Submissions",
   "received": "Received",

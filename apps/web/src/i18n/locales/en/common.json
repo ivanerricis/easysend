@@ -18,7 +18,9 @@
     "storage": "Storage",
     "settings": "Settings",
     "appearance": "Appearance",
-    "profile": "Profile"
+    "profile": "Profile",
+    "more": "More",
+    "backTo": "Back to {{page}}"
   },
   "userMenu": {
     "label": "User menu",
@@ -65,7 +67,9 @@
     "details": "Details",
     "open": "Open",
     "refresh": "Refresh",
-    "working": "Working…"
+    "working": "Working…",
+    "share": "Share",
+    "shareFailed": "Sharing failed: copy the link instead."
   },
   "status": {
     "uploading": "Uploading",
@@ -145,5 +149,12 @@
   },
   "updateNotice": {
     "label": "Update available"
+  },
+  "filters": {
+    "title": "Filters",
+    "active_one": "active",
+    "active_other": "active",
+    "clear": "Remove filters",
+    "show": "Show results"
   }
 }

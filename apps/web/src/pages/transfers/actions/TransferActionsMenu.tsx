@@ -23,13 +23,18 @@ interface TransferActionsMenuProps {
   };
   /** Title shown in the accessible name when the transfer has none. */
   fallbackTitle: string;
+  variant?: 'outline' | 'ghost';
 }
 
 /**
  * Per-row actions menu of the transfer lists: open details, edit, resend, revoke and delete,
  * copy the share link, limited to what the row's status allows. It owns the dialogs it opens.
  */
-export function TransferActionsMenu({ transfer, fallbackTitle }: TransferActionsMenuProps) {
+export function TransferActionsMenu({
+  transfer,
+  fallbackTitle,
+  variant,
+}: TransferActionsMenuProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isDraft = transfer.status === 'uploading';
@@ -56,6 +61,7 @@ export function TransferActionsMenu({ transfer, fallbackTitle }: TransferActions
   return (
     <>
       <RowActionsMenu
+        variant={variant}
         label={t('transfers.actions.menu', { title: transfer.title ?? fallbackTitle })}
         actions={[
           {

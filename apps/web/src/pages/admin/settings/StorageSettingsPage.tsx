@@ -78,7 +78,10 @@ function UsageSection({ settings }: { settings: StorageSettingsResponse }) {
       </h2>
       <dl className="grid gap-3 sm:grid-cols-2">
         {(['local', 's3'] as const).map((driver) => (
-          <div key={driver} className="ring-foreground/10 space-y-1 p-4 ring-1">
+          <div
+            key={driver}
+            className="md:ring-foreground/10 space-y-1 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
+          >
             <dt className="text-sm font-medium">
               {t(`admin.settings.storage.usage.${driver}`)}
               {settings.driver === driver ? (

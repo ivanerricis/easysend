@@ -18,7 +18,9 @@
     "storage": "Spazio",
     "settings": "Impostazioni",
     "appearance": "Aspetto",
-    "profile": "Profilo"
+    "profile": "Profilo",
+    "more": "Altro",
+    "backTo": "Torna a {{page}}"
   },
   "userMenu": {
     "label": "Menu utente",
@@ -65,7 +67,9 @@
     "details": "Dettagli",
     "open": "Apri",
     "refresh": "Aggiorna",
-    "working": "Operazione in corso…"
+    "working": "Operazione in corso…",
+    "share": "Condividi",
+    "shareFailed": "Condivisione non riuscita: copia il link."
   },
   "status": {
     "uploading": "In caricamento",
@@ -145,5 +149,12 @@
   },
   "updateNotice": {
     "label": "Aggiornamento disponibile"
+  },
+  "filters": {
+    "title": "Filtri",
+    "active_one": "attivo",
+    "active_other": "attivi",
+    "clear": "Togli i filtri",
+    "show": "Mostra i risultati"
   }
 }

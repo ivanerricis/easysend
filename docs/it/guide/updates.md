@@ -132,6 +132,6 @@ Rimuove le unità e `runner.json` e mantiene `updates/`. Anche [`uninstall.sh`](
 
 ## Avviso di aggiornamento nel pannello admin
 
-Quando esiste una release più recente, gli admin vedono un avviso nella barra laterale e la sezione **Impostazioni → Aggiornamenti** mostra la versione attuale, l'elenco delle release più recenti con le note di rilascio e, a seconda dei casi, il pulsante **Aggiorna ora** (se l'[aggiornamento con un clic](#aggiornamento-con-un-clic) è installato) o i comandi esatti da lanciare sul server.
+Quando esiste una release più recente, gli admin vedono un avviso nel menu (sul telefono in **Altro**) e la sezione **Impostazioni → Aggiornamenti** mostra la versione attuale, l'elenco delle release più recenti con le note di rilascio e, a seconda dei casi, il pulsante **Aggiorna ora** (se l'[aggiornamento con un clic](#aggiornamento-con-un-clic) è installato) o i comandi esatti da lanciare sul server.
 
 Per sapere se ci sono nuove release il server chiede a GitHub l'ultima versione pubblicata: solo quando un admin apre il pannello e al massimo una volta al giorno (la risposta resta in memoria per 24 ore). La richiesta non ha corpo né cookie; GitHub vede solo l'indirizzo IP del server e l'header `User-Agent` con la versione in uso. Nessun dato dell'istanza viene inviato. Il controllo si disattiva in **Impostazioni → Generali → Controlla gli aggiornamenti**.

@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useTheme } from '@/theme/theme-context';
 import { ThemeRadioGroup } from './ThemeRadioGroup';
 
@@ -15,6 +16,7 @@ const ICONS = { light: Sun, dark: Moon, system: Monitor } as const;
 export function ThemeSwitcher() {
   const { t } = useTranslation();
   const { theme } = useTheme();
+  const phone = useIsMobile();
   const Icon = ICONS[theme];
 
   return (
@@ -22,7 +24,7 @@ export function ThemeSwitcher() {
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant={phone ? 'ghost' : 'outline'}
           size="icon"
           aria-label={`${t('common.theme.label')}: ${t(`common.theme.${theme}`)}`}
         >
