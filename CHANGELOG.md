@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0](https://github.com/ivanerricis/easysend/compare/v0.7.0...v0.8.0) (2026-12-27)
+
+
+### Features
+
+* **web:** receive files from the Android Share menu ([#152](https://github.com/ivanerricis/easysend/issues/152)) ([8e13055](https://github.com/ivanerricis/easysend/commit/8e1305531297c625051d206e83ac8a3bfdbf621b))
+
+
+### Bug Fixes
+
+* **web:** apply the corner radius everywhere and tidy the send page on phones ([#154](https://github.com/ivanerricis/easysend/issues/154)) ([216212b](https://github.com/ivanerricis/easysend/commit/216212ba1dcdebaa9af77fc3dfcf5128285ce48d))
+
 ## [0.7.0](https://github.com/ivanerricis/easysend/compare/v0.6.7...v0.7.0) (2026-12-27)
 
 
