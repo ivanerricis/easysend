@@ -2,6 +2,7 @@ package io.github.ivanerricis.easysend.engine
 
 import mockwebserver3.RecordedRequest
 import org.json.JSONArray
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -475,6 +476,32 @@ class UploadManagerTest {
         assertEquals(1, server.requests("DELETE /api/uploads").size)
         assertEquals(1200L, manager.status()!!.totalBytes)
         harness.assertStored(other)
+    }
+
+    @Test
+    fun `the same file picked again goes on only with the same date to the second`() {
+        for ((before, after, resumes) in listOf(
+            Triple(5_000L, 5_678L, true),
+            Triple(5_000L, 6_000L, false),
+            Triple(0L, 0L, false),
+        )) {
+            val manager = harness.manager()
+            val deletes = server.requests("DELETE /api/uploads").size
+            val a = phone.add("a$before-$after", 2500).copy(lastModified = before)
+            manager.create(harness.request(a))
+            once({ it.isTus("PATCH") && it.headers["Upload-Offset"] == "1000" }) {
+                phone.content.remove(a.uri)
+                server.error(409, "CONFLICT")
+            }
+            assertEquals(RunOutcome.ERROR, manager.run())
+            val again = phone.add(a.name, 2500, uri = "content://new/$before-$after").copy(lastModified = after)
+            assertTrue(manager.retry(listOf(again)))
+            assertEquals(RunOutcome.DONE, manager.run())
+            assertEquals(if (resumes) 0 else 1, server.requests("DELETE /api/uploads").size - deletes)
+            val stored = server.transfers.values.last().files.single()
+            assertArrayEquals(phone.content[again.uri], stored.data.toByteArray())
+            manager.dismiss()
+        }
     }
 
     @Test

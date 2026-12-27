@@ -102,9 +102,10 @@ internal class Session(request: UploadRequest) {
 
     private fun replace(state: FileState, file: UploadFile) {
         val old = state.file
-        // As the fingerprint of the web version: only the very same file goes on from its offset.
-        val same = old.name == file.name && old.size == file.size && old.type == file.type &&
-            old.lastModified == file.lastModified
+        // Only the very same file goes on from its offset: two contents must never be mixed. Seconds,
+        // because the picker and the Share menu give the date with a different precision.
+        val same = old.name == file.name && old.size == file.size && old.lastModified > 0 &&
+            old.lastModified / 1000 == file.lastModified / 1000
         if (!same) {
             state.url?.let { trash.add(it) }
             state.url = null

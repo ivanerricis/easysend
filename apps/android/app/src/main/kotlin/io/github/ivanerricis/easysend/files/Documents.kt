@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import io.github.ivanerricis.easysend.engine.UploadFile
 import java.io.IOException
@@ -24,7 +25,10 @@ class Documents(private val resolver: ContentResolver) {
                     if (!cursor.moveToFirst()) return@use null
                     cursor.string(OpenableColumns.DISPLAY_NAME)?.let { name = it }
                     val size = cursor.long(OpenableColumns.SIZE) ?: sizeOf(uri)
-                    val modified = cursor.long(Document.COLUMN_LAST_MODIFIED) ?: 0
+                    // The gallery and the like give seconds, in a column of their own.
+                    val modified = cursor.long(Document.COLUMN_LAST_MODIFIED)
+                        ?: cursor.long(MediaStore.MediaColumns.DATE_MODIFIED)?.times(1000)
+                        ?: 0
                     size?.let { UploadFile(uri.toString(), name, it, resolver.getType(uri).orEmpty(), modified, "") }
                 }
             } catch (_: IOException) {
