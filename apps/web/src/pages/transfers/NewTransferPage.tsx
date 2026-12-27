@@ -16,6 +16,7 @@ import { clearDraft, loadDraft, saveDraft, type DraftRecord } from '@/features/u
 import { pickedKey, topFolder } from '@/features/upload/folders';
 import type { UploadItem } from '@/features/upload/runner';
 import type { PickedFile, RunnerEvent } from '@/features/upload/types';
+import { useSharedFiles } from '@/features/upload/useSharedFiles';
 import { useUploadSession } from '@/features/upload/useUploadSession';
 import { isApiError } from '@/lib/api/client';
 import { getConfig } from '@/lib/api/me';
@@ -150,6 +151,8 @@ export default function NewTransferPage() {
     if (duplicates > 0) parts.push(t('transfers.new.duplicatesSkipped', { count: duplicates }));
     setFileNotice(parts.join(' '));
   };
+
+  const shareFailed = useSharedFiles(config.data !== undefined, addFiles);
 
   const removeFile = (index: number) => {
     const name = files[index]?.file.name ?? '';
@@ -314,6 +317,9 @@ export default function NewTransferPage() {
             />
           ) : null}
           <form onSubmit={onSubmit} noValidate className="space-y-6">
+            {shareFailed && !filled ? (
+              <Notice tone="error">{t('transfers.new.errors.shareFailed')}</Notice>
+            ) : null}
             <FormErrorSummary
               errors={form.formState.errors}
               submitCount={form.formState.submitCount}

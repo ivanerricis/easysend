@@ -2,6 +2,15 @@
 
 Open **Send files** (the home page after you sign in), choose what to send, set the options and click **Create link** (or **Send** for the email mode). The files are uploaded in chunks, can be resumed after an interruption or a page reload, and are encrypted on the server. When the upload ends you get the link to share.
 
+## From the Android Share menu
+
+With EasySend installed on the phone you can start from any app (gallery, files, recorder): select the files, tap **Share** and choose **EasySend**. **Send files** opens with the files already listed; if you are not signed in, you find them after signing in.
+
+- **To install it:** open your EasySend address in Chrome and tap **Install app** (or **Add to Home screen**) in the menu. Then sign in once: from then on shared files arrive.
+- **Already installed with an earlier version?** If EasySend is not in the menu, remove the app and install it again.
+- **Very large files.** Android passes the files through a temporary copy on the phone. If there is not enough space EasySend tells you: choose the files directly from **Send files**, which needs no copy.
+- **iPhone.** iOS does not let web apps appear in the Share menu.
+
 ## Folders
 
 You can send whole folders, not only single files.

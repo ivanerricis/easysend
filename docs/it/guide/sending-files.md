@@ -2,6 +2,15 @@
 
 Apri **Invia file** (la pagina iniziale dopo l'accesso), scegli cosa inviare, imposta le opzioni e fai clic su **Crea link** (oppure **Invia** nella modalità email). I file si caricano a blocchi, si possono riprendere dopo un'interruzione o un refresh della pagina e sono cifrati sul server. Alla fine dell'upload ottieni il link da condividere.
 
+## Dal menu Condividi di Android
+
+Con EasySend installata sul telefono puoi partire da qualsiasi app (galleria, file, registratore): seleziona i file, tocca **Condividi** e scegli **EasySend**. Si apre **Invia file** con i file già in elenco; se non hai effettuato l'accesso, li ritrovi dopo.
+
+- **Per installarla:** apri il tuo indirizzo EasySend in Chrome e tocca **Installa app** (o **Aggiungi a schermata Home**) nel menu. Poi accedi una volta: da quel momento i file condivisi arrivano.
+- **Già installata con una versione precedente?** Se EasySend non compare nel menu, rimuovi l'app e installala di nuovo.
+- **File molto grandi.** Android passa i file con una copia temporanea sul telefono. Se lo spazio non basta, EasySend lo segnala: scegli i file direttamente da **Invia file**, dove la copia non serve.
+- **iPhone.** iOS non permette alle app web di comparire nel menu Condividi.
+
 ## Cartelle
 
 Puoi inviare intere cartelle, non solo singoli file.

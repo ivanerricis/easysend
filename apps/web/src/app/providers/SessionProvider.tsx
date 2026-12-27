@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { clearUserData, queryKeys } from '@/app/query';
 import { forgetUploads } from '@/features/upload/draft';
+import { clearSharedFiles } from '@/features/upload/shared-files';
 import { logout as apiLogout, getSession } from '@/lib/api/auth';
 import { hasErrorCode } from '@/lib/errors';
 
@@ -66,6 +67,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!hasErrorCode(error, 'UNAUTHENTICATED')) throw error;
     }
     forgetUploads();
+    void clearSharedFiles();
     setLoggedOut(true);
     setSessionUser(null);
   }, [setSessionUser]);

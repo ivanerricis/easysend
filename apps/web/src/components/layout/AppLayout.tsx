@@ -6,7 +6,7 @@ import {
   Settings,
   User as UserIcon,
 } from 'lucide-react';
-import { Suspense, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
@@ -55,6 +55,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
+import { registerShareWorker } from '@/features/upload/shared-files';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useUpdateStatus } from '@/hooks/use-update-status';
 import { LocaleRadioGroup } from '@/components/LocaleRadioGroup';
@@ -322,6 +323,8 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   const { appearance } = useAppearance();
   const phone = useIsMobile();
+  // Here and not at startup: guests on a download or upload link have no use for it.
+  useEffect(registerShareWorker, []);
 
   return (
     <PhoneShellContext.Provider value={phone}>
