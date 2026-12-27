@@ -15,7 +15,7 @@ export function CopyLinkIcon({ url, title }: { url: string; title: string }) {
       aria-label={t('transfers.actions.copyLinkIcon', { title })}
       onClick={() => void copy(url)}
     >
-      <Copy aria-hidden="true" className="size-5" />
+      <Copy aria-hidden="true" />
     </Button>
   );
 }

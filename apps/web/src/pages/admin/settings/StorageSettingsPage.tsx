@@ -55,7 +55,7 @@ function StorageSettings({ settings }: { settings: StorageSettingsResponse }) {
         test={testStorage}
         save={saveStorage}
         className="form-rows"
-        actionsClassName="flex flex-wrap gap-3"
+        actionsClassName="flex flex-wrap gap-2"
         onSaved={async (response) => {
           queryClient.setQueryData(queryKeys.admin.storageSettings, response);
           await queryClient.invalidateQueries({ queryKey: queryKeys.admin.storage });
@@ -74,7 +74,7 @@ function UsageSection({ settings }: { settings: StorageSettingsResponse }) {
   const { t, i18n } = useTranslation();
   return (
     <section aria-labelledby="storage-usage" className="max-w-3xl space-y-3">
-      <h2 id="storage-usage" className="text-lg font-semibold">
+      <h2 id="storage-usage" className="text-base font-semibold">
         {t('admin.settings.storage.usage.title')}
       </h2>
       <dl className="grid gap-3 sm:grid-cols-2">

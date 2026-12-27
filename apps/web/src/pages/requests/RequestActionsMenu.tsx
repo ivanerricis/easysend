@@ -59,7 +59,7 @@ export function RequestActionsMenu({
           },
           {
             key: 'copy',
-            label: t('requests.actions.copyLink'),
+            label: t('common.actions.copyLink'),
             icon: Copy,
             hidden: !isActive || !request.shareUrl,
             onSelect: () => void actions.copyLink(request.shareUrl ?? ''),

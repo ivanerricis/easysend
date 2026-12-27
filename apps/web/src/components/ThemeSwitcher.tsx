@@ -28,7 +28,7 @@ export function ThemeSwitcher() {
           size="icon"
           aria-label={`${t('common.theme.label')}: ${t(`common.theme.${theme}`)}`}
         >
-          <Icon aria-hidden="true" className="size-5" />
+          <Icon aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

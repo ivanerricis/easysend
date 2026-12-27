@@ -1,6 +1,6 @@
 import { USER_ROLES, type AdminUser, type UserRole } from '@easysend/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Trash2, UserPlus, KeyRound } from 'lucide-react';
+import { Pencil, Trash2, Plus, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '@/app/providers/SessionProvider';
@@ -114,7 +114,7 @@ export default function UsersPage() {
         hideDescriptionOnPhone
         actions={
           <Button type="button" onClick={() => setCreating(true)}>
-            <UserPlus aria-hidden="true" />
+            <Plus aria-hidden="true" />
             {t('admin.users.create.open')}
           </Button>
         }
@@ -162,7 +162,7 @@ export default function UsersPage() {
                   update({ q: undefined, role: undefined });
                 }}
               >
-                {t('admin.users.filters.clear')}
+                {t('common.filters.clear')}
               </Button>
             ) : undefined
           }

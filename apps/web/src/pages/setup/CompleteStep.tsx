@@ -5,7 +5,7 @@ import { completeSetup } from '@/lib/api/setup';
 import { hasErrorCode } from '@/lib/errors';
 import { isApiError } from '@/lib/api/client';
 import { apiErrorText } from '../auth/helpers';
-import { Notice } from '../auth/Notice';
+import { Notice } from '@/components/common/Notice';
 import { StepHeading } from './StepHeading';
 import { stepActionsClass, type StepProps, type SetupSummary } from './types';
 import type { SetupStepId } from './Stepper';

@@ -15,13 +15,13 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { Notice } from '@/components/common/Notice';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { FormField, TextField, SelectField } from '@/components/common/FormField';
 import { PageHeader } from '@/components/common/PageHeader';
 import { LoadingState } from '@/components/common/States';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { resetAppearance, updateAppearance } from '@/lib/api/settings';
@@ -115,17 +115,13 @@ function AppearanceForm({ initial }: { initial: Appearance }) {
           })(event)
         }
       >
-        <h2 className="text-lg font-semibold">{t('admin.appearance.fields.title')}</h2>
+        <h2 className="text-base font-semibold">{t('admin.appearance.fields.title')}</h2>
         <FormErrorSummary
           errors={formState.errors}
           submitCount={formState.submitCount}
           idPrefix="appearance"
         />
-        {formError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{formError}</AlertDescription>
-          </Alert>
-        ) : null}
+        {formError ? <Notice tone="error">{formError}</Notice> : null}
         <TextField
           control={control}
           name="instanceName"
@@ -216,7 +212,7 @@ function AppearanceForm({ initial }: { initial: Appearance }) {
             }))}
           />
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={save.isPending} aria-busy={save.isPending}>
             {save.isPending ? t('common.actions.saving') : t('common.actions.save')}
           </Button>

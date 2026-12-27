@@ -1,5 +1,5 @@
 import type { TransferDetail } from '@easysend/shared';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Plus } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -46,7 +46,7 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
           <LinkPanel
             id="share-url"
             url={transfer.shareUrl}
-            copyLabel={t('transfers.success.copyLink')}
+            copyLabel={t('common.actions.copyLink')}
           />
         </div>
       ) : null}
@@ -98,6 +98,7 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={onNew}>
+          <Plus aria-hidden="true" />
           {t('transfers.success.newTransfer')}
         </Button>
         <Button asChild variant="outline">

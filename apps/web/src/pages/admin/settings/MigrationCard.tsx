@@ -95,7 +95,7 @@ export function MigrationCard({ settings }: { settings: StorageSettingsResponse 
         id="storage-migration"
         ref={titleRef}
         tabIndex={-1}
-        className="text-lg font-semibold outline-none"
+        className="text-base font-semibold outline-none"
       >
         {t('admin.settings.storage.migration.title')}
       </h2>

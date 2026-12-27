@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { saveSetupGeneral } from '@/lib/api/setup';
 import { useZodForm } from '../auth/form-errors';
 import { apiErrorText } from '../auth/helpers';
-import { Notice } from '../auth/Notice';
+import { Notice } from '@/components/common/Notice';
 import { ChoiceField } from '@/components/common/ChoiceField';
 import { StepHeading } from './StepHeading';
 import { stepActionsClass, type StepProps } from './types';
@@ -129,7 +129,11 @@ export function GeneralStep({ onFatal, onDone }: StepProps) {
           ]}
         />
         <div className={stepActionsClass}>
-          <Button type="submit" disabled={formState.isSubmitting}>
+          <Button
+            type="submit"
+            disabled={formState.isSubmitting}
+            aria-busy={formState.isSubmitting}
+          >
             {formState.isSubmitting ? t('common.actions.saving') : t('common.actions.continue')}
           </Button>
         </div>

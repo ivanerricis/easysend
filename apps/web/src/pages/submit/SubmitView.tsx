@@ -10,11 +10,12 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { TFunction } from 'i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { Notice } from '@/components/common/Notice';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
@@ -22,7 +23,6 @@ import { FormField, TextField } from '@/components/common/FormField';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ActionBar } from '@/components/layout/ActionBar';
 import { PublicCard } from '@/components/layout/PublicLayout';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { pickedKey, topFolder } from '@/features/upload/folders';
@@ -421,15 +421,12 @@ export function SubmitView({ token, info }: SubmitViewProps) {
                 {fileNotice}
               </p>
               {overLimit ? (
-                <Alert variant="destructive" role="alert">
-                  <AlertTriangle aria-hidden="true" />
-                  <AlertDescription>
-                    {t('submit.form.errors.overLimit', {
-                      total: formatBytes(total, locale),
-                      remaining: formatBytes(remaining ?? 0, locale),
-                    })}
-                  </AlertDescription>
-                </Alert>
+                <Notice tone="error">
+                  {t('submit.form.errors.overLimit', {
+                    total: formatBytes(total, locale),
+                    remaining: formatBytes(remaining ?? 0, locale),
+                  })}
+                </Notice>
               ) : null}
             </section>
 

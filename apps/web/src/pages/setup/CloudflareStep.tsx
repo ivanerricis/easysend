@@ -7,10 +7,10 @@ import { isApiError } from '@/lib/api/client';
 import { setupCloudflare } from '@/lib/api/setup';
 import { useZodForm } from '../auth/form-errors';
 import { apiErrorText } from '../auth/helpers';
-import { Notice } from '../auth/Notice';
+import { Notice } from '@/components/common/Notice';
 import { CLOUDFLARE_FORM_DEFAULTS, cloudflareFormSchema } from '../settings-forms/cloudflare';
 import { CloudflareFields, cloudflareFieldLabels } from '../settings-forms/CloudflareFields';
-import { ExternalLink } from './ExternalLink';
+import { ExternalLink } from '@/components/common/ExternalLink';
 import { StepHeading } from './StepHeading';
 import { stepActionsClass, type StepProps } from './types';
 
@@ -117,7 +117,11 @@ function CloudflareForm({ onFatal, onDone }: Pick<StepProps, 'onFatal' | 'onDone
         ) : null}
         <CloudflareFields control={control} />
         <div className={stepActionsClass}>
-          <Button type="submit" disabled={formState.isSubmitting}>
+          <Button
+            type="submit"
+            disabled={formState.isSubmitting}
+            aria-busy={formState.isSubmitting}
+          >
             {formState.isSubmitting
               ? t('setup.cloudflare.connecting')
               : error

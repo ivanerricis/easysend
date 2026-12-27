@@ -11,7 +11,7 @@ import { getSetupSmtp, saveSetupSmtp, testSetupSmtp } from '@/lib/api/setup';
 import { hasErrorCode } from '@/lib/errors';
 import { useZodForm } from '../auth/form-errors';
 import { apiErrorText } from '../auth/helpers';
-import { Notice } from '../auth/Notice';
+import { Notice } from '@/components/common/Notice';
 import { SmtpFields, smtpFieldLabels } from '../settings-forms/SmtpFields';
 import {
   smtpFormDefaults,

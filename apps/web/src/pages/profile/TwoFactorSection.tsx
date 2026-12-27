@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { Notice } from '@/components/common/Notice';
 import { useSession } from '@/app/providers/SessionProvider';
 import { queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
@@ -144,11 +145,7 @@ function ReauthPanel({
           )}
         </FormField>
       )}
-      {formError ? (
-        <p role="alert" className="text-destructive text-sm">
-          {formError}
-        </p>
-      ) : null}
+      {formError ? <Notice tone="error">{formError}</Notice> : null}
       <div className="flex flex-wrap gap-2">
         <Button
           type="submit"
@@ -158,7 +155,7 @@ function ReauthPanel({
           {submit}
         </Button>
         <Button type="button" variant="outline" onClick={onCancel}>
-          {t('profile.twoFactor.cancel')}
+          {t('common.actions.cancel')}
         </Button>
       </div>
     </form>
@@ -186,7 +183,7 @@ function SetupPanel({
         secret={secret}
         otpauthUri={uri}
         submitLabel={t('profile.twoFactor.verify')}
-        cancelLabel={t('profile.twoFactor.cancel')}
+        cancelLabel={t('common.actions.cancel')}
         onCancel={onCancel}
         onVerify={async (code) => {
           try {
@@ -304,7 +301,7 @@ export function TwoFactorSection() {
             </Button>
             <Button
               type="button"
-              variant="destructive"
+              variant="outline"
               disabled={isAdmin}
               aria-describedby={isAdmin ? 'twofactor-admin-note' : undefined}
               onClick={() => setMode({ kind: 'disable' })}

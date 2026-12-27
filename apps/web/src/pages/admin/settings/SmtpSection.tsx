@@ -4,6 +4,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { Notice } from '@/components/common/Notice';
 import { queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -95,16 +96,8 @@ export function SmtpSection({ smtp }: { smtp: SmtpSettingsPublic | null }) {
       <SmtpFields control={control} idPrefix="smtp" hasPassword={hasPassword} />
 
       <div aria-live="polite" className="space-y-2">
-        {testError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{testError}</AlertDescription>
-          </Alert>
-        ) : null}
-        {saveError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{saveError}</AlertDescription>
-          </Alert>
-        ) : null}
+        {testError ? <Notice tone="error">{testError}</Notice> : null}
+        {saveError ? <Notice tone="error">{saveError}</Notice> : null}
         {isVerified ? (
           <Alert>
             <CheckCircle2 aria-hidden="true" />
@@ -117,7 +110,7 @@ export function SmtpSection({ smtp }: { smtp: SmtpSettingsPublic | null }) {
         )}
       </div>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"

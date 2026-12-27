@@ -10,7 +10,7 @@ import { submitSetupCode } from '@/lib/api/setup';
 import { hasErrorCode } from '@/lib/errors';
 import { useZodForm } from '../auth/form-errors';
 import { apiErrorText } from '../auth/helpers';
-import { Notice } from '../auth/Notice';
+import { Notice } from '@/components/common/Notice';
 import { StepHeading } from './StepHeading';
 import { stepActionsClass, type StepProps } from './types';
 
@@ -92,7 +92,11 @@ export function CodeStep({ appMode, onFatal, onDone, notice }: CodeStepProps) {
           maxLength={32}
         />
         <div className={stepActionsClass}>
-          <Button type="submit" disabled={formState.isSubmitting}>
+          <Button
+            type="submit"
+            disabled={formState.isSubmitting}
+            aria-busy={formState.isSubmitting}
+          >
             {formState.isSubmitting ? t('setup.code.checking') : t('setup.code.submit')}
           </Button>
         </div>

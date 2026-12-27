@@ -159,7 +159,7 @@ export default function AdminTransfersPage() {
                   });
                 }}
               >
-                {t('admin.transfers.filters.clear')}
+                {t('common.filters.clear')}
               </Button>
             ) : undefined
           }

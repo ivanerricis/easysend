@@ -72,7 +72,7 @@ export function TransferActionsMenu({
           },
           {
             key: 'copy-link',
-            label: t('transfers.success.copyLink'),
+            label: t('common.actions.copyLink'),
             icon: Copy,
             hidden: transfer.status !== 'active' || !transfer.shareUrl,
             onSelect: () => transfer.shareUrl && void actions.copyLink(transfer.shareUrl),

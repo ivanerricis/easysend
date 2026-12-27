@@ -56,7 +56,7 @@ describe('SelectedFiles', () => {
     expect(screen.queryByText('a.jpg')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^photos/ }));
     expect(screen.getByText('a.jpg')).toBeInTheDocument();
-    expect(screen.getByText('2030/b.jpg')).toBeInTheDocument();
+    expect(screen.getByText('b.jpg')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove b.jpg' }));
     expect(onRemove).toHaveBeenCalledWith(1);
   });

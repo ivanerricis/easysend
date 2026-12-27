@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
+import { textLinkClass } from '@/components/common/link-class';
 import { useSession } from '@/app/providers/SessionProvider';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { FormField, TextField } from '@/components/common/FormField';
@@ -16,7 +17,7 @@ import { login, login2fa, login2faSetup, login2faSetupVerify, loginRecovery } fr
 import { hasErrorCode } from '@/lib/errors';
 import { useZodForm } from './form-errors';
 import { apiErrorText, safeReturnTo } from './helpers';
-import { Notice } from './Notice';
+import { Notice } from '@/components/common/Notice';
 import { RecoveryCodesStep } from './RecoveryCodesStep';
 import { TwoFactorEnrollment } from './TwoFactorEnrollment';
 
@@ -27,9 +28,6 @@ type Step =
   | { name: 'enroll'; secret: string; otpauthUri: string }
   | { name: 'enrollCodes'; user: User; codes: string[] }
   | { name: 'lowCodes'; user: User; left: number };
-
-const linkClass =
-  'text-primary inline-flex min-h-11 items-center underline underline-offset-4 hover:no-underline';
 
 const passwordFormSchema = loginRequestSchema.extend({
   email: z.string().trim().pipe(emailSchema),
@@ -117,6 +115,7 @@ export default function LoginPage() {
             description={t('auth.enrollDescription')}
           />
           <TwoFactorEnrollment
+            actionsClassName="grid gap-2"
             secret={step.secret}
             otpauthUri={step.otpauthUri}
             onVerify={async (code) => {
@@ -146,6 +145,7 @@ export default function LoginPage() {
             description={t('auth.enrollDoneDescription')}
           />
           <RecoveryCodesStep
+            actionsClassName="grid gap-2"
             codes={step.codes}
             onContinue={() => finish(step.user)}
             continueLabel={t('auth.finishSignIn')}
@@ -160,7 +160,7 @@ export default function LoginPage() {
             <Notice tone="warning" title={t('auth.lowCodesNotice', { count: step.left })}>
               <p>{step.left === 0 ? t('auth.lowCodesNone') : t('auth.lowCodesBody')}</p>
             </Notice>
-            <Button type="button" className="w-full sm:w-auto" onClick={() => finish(step.user)}>
+            <Button type="button" className="w-full" onClick={() => finish(step.user)}>
               {t('auth.finishSignIn')}
             </Button>
           </div>
@@ -246,11 +246,16 @@ function PasswordStep({
           <PasswordInput autoComplete="current-password" {...field} {...controlProps} />
         )}
       </FormField>
-      <Button type="submit" className="w-full" disabled={formState.isSubmitting}>
+      <Button
+        type="submit"
+        className="w-full"
+        disabled={formState.isSubmitting}
+        aria-busy={formState.isSubmitting}
+      >
         {formState.isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
       </Button>
       <p>
-        <Link to="/forgot-password" className={linkClass}>
+        <Link to="/forgot-password" className={textLinkClass}>
           {t('auth.forgotLink')}
         </Link>
       </p>
@@ -382,7 +387,12 @@ function RecoveryStep({
         description={t('auth.recoveryFormat')}
         autoComplete="off"
       />
-      <Button type="submit" className="w-full" disabled={formState.isSubmitting}>
+      <Button
+        type="submit"
+        className="w-full"
+        disabled={formState.isSubmitting}
+        aria-busy={formState.isSubmitting}
+      >
         {formState.isSubmitting ? t('auth.verifying') : t('auth.verify')}
       </Button>
       <div className="flex flex-col items-start">

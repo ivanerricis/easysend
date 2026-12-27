@@ -13,7 +13,7 @@ import { ChoiceField } from '@/components/common/ChoiceField';
 import { FormField, SwitchField, TextField } from '@/components/common/FormField';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Notice } from '../auth/Notice';
+import { Notice } from '@/components/common/Notice';
 import type { StorageFormValues } from './storage';
 
 interface StorageFieldsProps {

@@ -27,15 +27,15 @@ export function CreatedLinkCard({
           <LinkPanel
             id="created-share-url"
             url={request.shareUrl}
-            copyLabel={t('requests.created.copy')}
+            copyLabel={t('common.actions.copyLink')}
             title={request.title}
             aria-label={t('requests.created.link')}
           />
         ) : (
           <p>{t('requests.created.noLink')}</p>
         )}
-        <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
-          {t('requests.created.dismiss')}
+        <Button type="button" variant="outline" onClick={onDismiss}>
+          {t('common.actions.close')}
         </Button>
       </AlertDescription>
     </Alert>

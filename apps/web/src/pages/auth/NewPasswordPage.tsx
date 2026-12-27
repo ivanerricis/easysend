@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { z } from 'zod';
+import { textLinkClass } from '@/components/common/link-class';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PublicCard } from '@/components/layout/PublicLayout';
@@ -13,15 +14,12 @@ import { useZodForm } from './form-errors';
 import { apiErrorText } from './helpers';
 import { NewPasswordFields } from './NewPasswordFields';
 import { withPasswordConfirmation } from './password-confirmation';
-import { Notice } from './Notice';
+import { Notice } from '@/components/common/Notice';
 
 const formSchema = withPasswordConfirmation(
   z.object({ newPassword: passwordSchema, confirmPassword: z.string() }),
   'newPassword',
 );
-
-const linkClass =
-  'text-primary inline-flex min-h-11 items-center underline underline-offset-4 hover:no-underline';
 
 interface NewPasswordPageProps {
   /** `reset`: forgotten password; `welcome`: first password of an account created by an admin. */
@@ -59,7 +57,7 @@ export function NewPasswordPage({ variant }: NewPasswordPageProps) {
           <Notice tone="error" role="none">
             <p>{t(`auth.${variant}.invalidBody`)}</p>
           </Notice>
-          <Link to={variant === 'reset' ? '/forgot-password' : '/login'} className={linkClass}>
+          <Link to={variant === 'reset' ? '/forgot-password' : '/login'} className={textLinkClass}>
             {variant === 'reset' ? t('auth.requestNewLink') : t('auth.backToLogin')}
           </Link>
           {variant === 'welcome' ? (
@@ -107,7 +105,12 @@ export function NewPasswordPage({ variant }: NewPasswordPageProps) {
           control={control}
           description={t('auth.passwordRule', { count: PASSWORD_MIN_LENGTH })}
         />
-        <Button type="submit" className="w-full" disabled={formState.isSubmitting}>
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={formState.isSubmitting}
+          aria-busy={formState.isSubmitting}
+        >
           {formState.isSubmitting ? t('common.actions.saving') : t(`auth.${variant}.submit`)}
         </Button>
       </form>

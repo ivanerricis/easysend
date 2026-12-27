@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { Notice } from '@/components/common/Notice';
 import { invalidateTransferData, queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { FormField, TextField, SelectField } from '@/components/common/FormField';
@@ -109,11 +110,7 @@ function EditForm({
           submitCount={form.formState.submitCount}
           idPrefix="edit"
         />
-        {mutation.isError ? (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription>{errorMessage(t, mutation.error)}</AlertDescription>
-          </Alert>
-        ) : null}
+        {mutation.isError ? <Notice tone="error">{errorMessage(t, mutation.error)}</Notice> : null}
         {noChanges ? (
           <Alert role="status">
             <AlertDescription>{t('transfers.edit.noChanges')}</AlertDescription>

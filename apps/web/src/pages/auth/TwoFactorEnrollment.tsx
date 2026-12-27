@@ -16,6 +16,8 @@ interface TwoFactorEnrollmentProps {
   /** Shows a secondary cancel button next to the submit one. */
   onCancel?: () => void;
   cancelLabel?: string;
+  /** Layout of the buttons: full width in the login card, on the right in the wizard. */
+  actionsClassName?: string;
 }
 
 /**
@@ -29,6 +31,7 @@ export function TwoFactorEnrollment({
   submitLabel,
   onCancel,
   cancelLabel,
+  actionsClassName = 'flex flex-wrap gap-2',
 }: TwoFactorEnrollmentProps) {
   const { t } = useTranslation();
   const id = useId();
@@ -104,23 +107,16 @@ export function TwoFactorEnrollment({
           </div>
         </li>
       </ol>
-      <div className="flex flex-wrap gap-2">
+      <div className={actionsClassName}>
         <Button
           type="button"
-          className="w-full sm:w-auto"
           disabled={pending || code.length !== 6}
           onClick={() => void submit(code)}
         >
           {submitLabel ?? t('auth.enroll.verify')}
         </Button>
         {onCancel ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full sm:w-auto"
-            disabled={pending}
-            onClick={onCancel}
-          >
+          <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
             {cancelLabel ?? t('common.actions.cancel')}
           </Button>
         ) : null}

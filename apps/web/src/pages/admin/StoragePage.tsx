@@ -1,9 +1,12 @@
 import type { StorageResponse } from '@easysend/shared';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, ExternalLink, RefreshCw } from 'lucide-react';
+import { BookOpen, RefreshCw } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { cn } from '@/lib/utils';
+import { textLinkClass } from '@/components/common/link-class';
+import { ExternalLink } from '@/components/common/ExternalLink';
 import { queryKeys } from '@/app/query';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
@@ -114,7 +117,7 @@ function DataLocation({ data, locale }: { data: StorageResponse; locale: string 
   const hostPath = data.dataLocation.hostPath;
   return (
     <section aria-labelledby="storage-location" className="space-y-3 border-t pt-6">
-      <h2 id="storage-location" className="text-lg font-semibold">
+      <h2 id="storage-location" className="text-base font-semibold">
         {t('admin.storage.location.title')}
       </h2>
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
@@ -138,17 +141,10 @@ function DataLocation({ data, locale }: { data: StorageResponse; locale: string 
         </div>
       </dl>
       <p className="text-muted-foreground text-sm">{t('admin.storage.location.help')}</p>
-      <a
-        href={t('admin.storage.location.docsUrl')}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex min-h-11 items-center gap-1.5 text-sm underline underline-offset-4"
-      >
+      <ExternalLink href={t('admin.storage.location.docsUrl')} className="text-sm">
         <BookOpen aria-hidden="true" className="size-4" />
         {t('admin.storage.location.docs')}
-        <ExternalLink aria-hidden="true" className="size-4" />
-        <span className="sr-only">{t('admin.storage.location.newTab')}</span>
-      </a>
+      </ExternalLink>
     </section>
   );
 }
@@ -158,7 +154,7 @@ function DriverCard({ data, locale }: { data: StorageResponse; locale: string })
   const { t } = useTranslation();
   return (
     <section aria-labelledby="storage-driver" className="space-y-3 border-t pt-6">
-      <h2 id="storage-driver" className="text-lg font-semibold">
+      <h2 id="storage-driver" className="text-base font-semibold">
         {t('admin.storage.driver.title')}
       </h2>
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
@@ -180,10 +176,7 @@ function DriverCard({ data, locale }: { data: StorageResponse; locale: string })
       {data.driver === 's3' ? (
         <p className="text-muted-foreground text-sm">{t('admin.storage.driver.s3Note')}</p>
       ) : null}
-      <Link
-        to="/admin/settings/storage"
-        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
-      >
+      <Link to="/admin/settings/storage" className={cn(textLinkClass, 'text-sm')}>
         {t('admin.storage.driver.manage')}
       </Link>
     </section>
@@ -220,7 +213,7 @@ function StorageContent({
       <DataLocation data={data} locale={locale} />
       <section aria-labelledby="storage-disk" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="storage-disk" className="text-lg font-semibold">
+          <h2 id="storage-disk" className="text-base font-semibold">
             {t('admin.storage.diskTitle')}
           </h2>
           <p className="text-muted-foreground text-sm">
@@ -280,7 +273,7 @@ function StorageContent({
       </section>
 
       <section aria-labelledby="storage-numbers" className="space-y-3">
-        <h2 id="storage-numbers" className="text-lg font-semibold">
+        <h2 id="storage-numbers" className="text-base font-semibold">
           {t('admin.storage.numbersTitle')}
         </h2>
         <dl className="grid gap-3 sm:grid-cols-3">
@@ -298,7 +291,7 @@ function StorageContent({
       </section>
 
       <section aria-labelledby="storage-users" className="space-y-3">
-        <h2 id="storage-users" className="text-lg font-semibold">
+        <h2 id="storage-users" className="text-base font-semibold">
           {t('admin.storage.usersTitle')}
         </h2>
         {users.length === 0 ? (

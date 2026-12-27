@@ -13,7 +13,6 @@
     "emptyDescription": "Crea una richiesta e condividi il link: i file che ricevi compaiono tra i trasferimenti.",
     "noResults": "Nessuna richiesta trovata",
     "noResultsHint": "Prova con altri filtri o un'altra ricerca.",
-    "clearFilters": "Azzera i filtri",
     "columns": {
       "request": "Richiesta",
       "status": "Stato",
@@ -29,8 +28,7 @@
   "unlimited": "nessun limite",
   "actions": {
     "menu": "Azioni per {{title}}",
-    "open": "Apri",
-    "copyLink": "Copia il link"
+    "open": "Apri"
   },
   "form": {
     "createTitle": "Nuova richiesta",
@@ -72,8 +70,6 @@
     "title": "Richiesta creata",
     "description": "Condividi questo link: chi lo apre può inviarti dei file.",
     "link": "Link di invio",
-    "copy": "Copia il link",
-    "dismiss": "Chiudi",
     "noLink": "L'indirizzo pubblico non è ancora configurato: il link non è disponibile."
   },
   "saved": "Richiesta salvata",

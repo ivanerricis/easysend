@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { Notice } from '@/components/common/Notice';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { queryKeys } from '@/app/query';
 import { restoreRowFocus } from '@/components/common/RowActionsMenu';
@@ -23,7 +24,6 @@ import { LocaleSelectField } from '@/components/common/LocaleSelectField';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { LoadingState } from '@/components/common/States';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -179,11 +179,7 @@ function CreateUserForm({ onDone }: { onDone: () => void }) {
         submitCount={formState.submitCount}
         idPrefix="create-user"
       />
-      {formError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{formError}</AlertDescription>
-        </Alert>
-      ) : null}
+      {formError ? <Notice tone="error">{formError}</Notice> : null}
       <TextField
         control={control}
         name="email"
@@ -239,7 +235,7 @@ function CreateUserForm({ onDone }: { onDone: () => void }) {
       ) : null}
       <QuotaField control={control} idPrefix="create-user" />
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" disabled={mutation.isPending} onClick={onDone}>
           {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={mutation.isPending} aria-busy={mutation.isPending}>
@@ -349,11 +345,7 @@ function EditUserForm({
         submitCount={formState.submitCount}
         idPrefix="edit-user"
       />
-      {formError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{formError}</AlertDescription>
-        </Alert>
-      ) : null}
+      {formError ? <Notice tone="error">{formError}</Notice> : null}
       <TextField
         control={control}
         name="displayName"
@@ -394,7 +386,7 @@ function EditUserForm({
         description={t('admin.users.fields.disabledHelp')}
       />
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" disabled={mutation.isPending} onClick={onDone}>
           {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={mutation.isPending} aria-busy={mutation.isPending}>
@@ -472,11 +464,7 @@ function DeleteUserForm({ user, onDone }: { user: AdminUser; onDone: () => void 
         mutation.mutate();
       }}
     >
-      {formError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{formError}</AlertDescription>
-        </Alert>
-      ) : null}
+      {formError ? <Notice tone="error">{formError}</Notice> : null}
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium">{t('admin.users.delete.question')}</legend>
         <RadioGroup
@@ -512,9 +500,7 @@ function DeleteUserForm({ user, onDone }: { user: AdminUser; onDone: () => void 
           {candidates.isPending ? (
             <LoadingState />
           ) : candidates.isError ? (
-            <Alert variant="destructive">
-              <AlertDescription>{errorMessage(t, candidates.error)}</AlertDescription>
-            </Alert>
+            <Notice tone="error">{errorMessage(t, candidates.error)}</Notice>
           ) : (
             <SelectInput
               id="delete-reassign-target"
@@ -538,7 +524,7 @@ function DeleteUserForm({ user, onDone }: { user: AdminUser; onDone: () => void 
       ) : null}
       <p className="text-muted-foreground text-sm">{t('admin.users.delete.irreversible')}</p>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" disabled={mutation.isPending} onClick={onDone}>
           {t('common.actions.cancel')}
         </Button>
         <Button

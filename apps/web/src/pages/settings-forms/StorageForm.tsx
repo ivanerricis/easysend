@@ -12,7 +12,7 @@ import { hasErrorCode } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 import { useZodForm } from '../auth/form-errors';
 import { apiErrorText } from '../auth/helpers';
-import { Notice } from '../auth/Notice';
+import { Notice } from '@/components/common/Notice';
 import { StorageFields, storageFieldLabels } from './StorageFields';
 import {
   storageFormDefaults,

@@ -14,7 +14,7 @@ export default function RouteErrorPage() {
         title={t('common.crash.title')}
         description={<span role="alert">{t('common.crash.description')}</span>}
       />
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={() => window.location.reload()}>
           {t('common.crash.reload')}
         </Button>

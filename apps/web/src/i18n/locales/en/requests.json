@@ -13,7 +13,6 @@
     "emptyDescription": "Create a request and share the link: the files you receive show up among your transfers.",
     "noResults": "No requests found",
     "noResultsHint": "Try other filters or another search.",
-    "clearFilters": "Clear filters",
     "columns": {
       "request": "Request",
       "status": "Status",
@@ -29,8 +28,7 @@
   "unlimited": "no limit",
   "actions": {
     "menu": "Actions for {{title}}",
-    "open": "Open",
-    "copyLink": "Copy link"
+    "open": "Open"
   },
   "form": {
     "createTitle": "New request",
@@ -72,8 +70,6 @@
     "title": "Request created",
     "description": "Share this link: anyone who opens it can send you files.",
     "link": "Upload link",
-    "copy": "Copy link",
-    "dismiss": "Dismiss",
     "noLink": "The public address is not configured yet: the link is not available."
   },
   "saved": "Request saved",

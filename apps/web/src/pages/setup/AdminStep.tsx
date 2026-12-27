@@ -17,7 +17,7 @@ import { hasErrorCode } from '@/lib/errors';
 import { useZodForm } from '../auth/form-errors';
 import { apiErrorText } from '../auth/helpers';
 import { NewPasswordFields } from '../auth/NewPasswordFields';
-import { Notice } from '../auth/Notice';
+import { Notice } from '@/components/common/Notice';
 import { withPasswordConfirmation } from '../auth/password-confirmation';
 import { RecoveryCodesStep } from '../auth/RecoveryCodesStep';
 import { TwoFactorEnrollment } from '../auth/TwoFactorEnrollment';
@@ -76,6 +76,7 @@ export function AdminStep({ onFatal, onDone }: StepProps) {
           {t('setup.admin.enrollTitle')}
         </StepHeading>
         <TwoFactorEnrollment
+          actionsClassName={stepActionsClass}
           secret={phase.secret}
           otpauthUri={phase.otpauthUri}
           onVerify={async (code) => {
@@ -105,7 +106,11 @@ export function AdminStep({ onFatal, onDone }: StepProps) {
         <StepHeading description={t('setup.admin.codesIntro')}>
           {t('setup.admin.codesTitle')}
         </StepHeading>
-        <RecoveryCodesStep codes={phase.codes} onContinue={() => onDone({ adminEmail: email })} />
+        <RecoveryCodesStep
+          actionsClassName={stepActionsClass}
+          codes={phase.codes}
+          onContinue={() => onDone({ adminEmail: email })}
+        />
       </div>
     );
   }
@@ -196,7 +201,11 @@ function AdminForm({
           description={t('auth.passwordRule', { count: PASSWORD_MIN_LENGTH })}
         />
         <div className={stepActionsClass}>
-          <Button type="submit" disabled={formState.isSubmitting}>
+          <Button
+            type="submit"
+            disabled={formState.isSubmitting}
+            aria-busy={formState.isSubmitting}
+          >
             {formState.isSubmitting ? t('common.actions.working') : t('setup.admin.submit')}
           </Button>
         </div>

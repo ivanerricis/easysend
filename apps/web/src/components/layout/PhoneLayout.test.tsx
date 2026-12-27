@@ -88,7 +88,7 @@ describe('layout on phones', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Filters\s+2 active$/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Filters' });
     expect(within(sheet).getAllByRole('combobox')).toHaveLength(3);
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Remove filters' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(router.state.location.search).toBe(''));
   });
 
