@@ -215,8 +215,12 @@ export default function UsersPage() {
                   <TableHead>{t('admin.users.columns.role')}</TableHead>
                   <TableHead>{t('admin.users.columns.twoFactor')}</TableHead>
                   <TableHead>{t('admin.users.columns.usage')}</TableHead>
-                  <TableHead>{t('admin.users.columns.transfers')}</TableHead>
-                  <TableHead>{t('admin.users.columns.lastLogin')}</TableHead>
+                  <TableHead className="max-xl:hidden">
+                    {t('admin.users.columns.transfers')}
+                  </TableHead>
+                  <TableHead className="max-xl:hidden">
+                    {t('admin.users.columns.lastLogin')}
+                  </TableHead>
                   <TableHead>
                     <span className="sr-only">{t('admin.users.columns.actions')}</span>
                   </TableHead>
@@ -252,8 +256,8 @@ export default function UsersPage() {
                           label={user.email}
                         />
                       </TableCell>
-                      <TableCell>{user.transferCount}</TableCell>
-                      <TableCell>
+                      <TableCell className="max-xl:hidden">{user.transferCount}</TableCell>
+                      <TableCell className="max-xl:hidden">
                         {user.lastLoginAt !== null
                           ? formatRelative(user.lastLoginAt, i18n.language)
                           : t('admin.users.never')}

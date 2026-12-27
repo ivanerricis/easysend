@@ -317,19 +317,26 @@ export default function TransferDetailPage() {
               renderFile={(file, folder) => (
                 <>
                   <File aria-hidden="true" className="size-5 shrink-0 max-md:hidden" />
-                  <span className="min-w-0 flex-1 text-base [overflow-wrap:anywhere] md:text-[0.9375rem]">
-                    {file.name}
-                    {folder ? (
-                      <span className="text-muted-foreground text-sm max-md:block"> {folder}</span>
-                    ) : null}
+                  <span className="flex min-w-0 flex-1 flex-col gap-x-4 min-[90rem]:flex-row min-[90rem]:items-center">
+                    <span className="min-w-0 flex-1 text-base [overflow-wrap:anywhere] md:text-[0.9375rem]">
+                      {file.name}
+                      {folder ? (
+                        <span className="text-muted-foreground text-sm max-md:block">
+                          {' '}
+                          {folder}
+                        </span>
+                      ) : null}
+                    </span>
+                    {/* The checksum is for a computer: a phone has no way to verify it. */}
+                    <span className="hidden lg:block">
+                      <HintText content={file.sha256}>
+                        <code className="text-muted-foreground font-mono text-xs">
+                          SHA-256 {file.sha256.slice(0, 12)}…
+                        </code>
+                      </HintText>
+                    </span>
                   </span>
-                  {/* The checksum is for a computer: a phone has no way to verify it. */}
-                  <span className="hidden items-center lg:flex">
-                    <HintText content={file.sha256}>
-                      <code className="text-muted-foreground font-mono text-xs">
-                        SHA-256 {file.sha256.slice(0, 12)}…
-                      </code>
-                    </HintText>
+                  <span className="hidden lg:block">
                     <CopyButton
                       value={file.sha256}
                       variant="ghost"

@@ -59,14 +59,14 @@ export default function TransfersPage() {
 
       <ListFilters
         label={t('transfers.list.filters')}
-        className="sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem_12rem_12rem]"
+        className="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_12rem_12rem_12rem]"
         search={{
           id: 'transfers-search',
           label: t('transfers.list.search'),
           placeholder: t('transfers.list.searchPlaceholder'),
           value: search,
           onChange: setSearch,
-          className: 'sm:col-span-2 lg:col-span-1',
+          className: 'sm:col-span-2 lg:col-span-3 xl:col-span-1',
         }}
         onClear={() => update({ status: undefined, mode: undefined, source: undefined })}
         filters={[

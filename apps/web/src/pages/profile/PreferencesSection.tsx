@@ -46,7 +46,7 @@ export function PreferencesSection() {
           <SegmentedField
             id={`${base}-theme`}
             aria-labelledby={`${base}-theme`}
-            className="md:min-w-100"
+            className="md:max-lg:min-w-100 xl:min-w-100"
             value={currentTheme}
             onValueChange={(value) => {
               if (value === 'instance') setTheme(null);

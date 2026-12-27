@@ -2,6 +2,7 @@
 // app on a fresh stack: setup wizard, admin, transfer, public download. Every page is captured in
 // light and dark and checked with axe-core; serious/critical violations and CSP violations fail it.
 import { type BrowserContextOptions, type Page } from '@playwright/test';
+import { openOption } from '../support/transfers.ts';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { analyzeA11y, type A11yFinding } from '../support/a11y.ts';
@@ -209,11 +210,14 @@ test('screenshots and accessibility', async ({ newSession }) => {
     a.getByRole('button', { name: new RegExp(`^${FOLDER_NAME} .*5 file`) }),
   ).toBeVisible();
   await a.getByRole('button', { name: new RegExp(`^${FOLDER_NAME} `) }).click();
+  await openOption(a, 'Titolo e messaggio');
   await a.getByLabel('Titolo').fill('Documenti della vacanza');
   await a
     .getByLabel('Messaggio')
     .fill('Ciao! Qui ci sono i file di cui parlavamo. Scrivimi se manca qualcosa.');
+  await openOption(a, 'Password');
   await a.getByLabel(/^Password/).fill(LINK_PASSWORD);
+  await openOption(a, 'Limite di download');
   await a.getByLabel('Limite di download').fill('5');
   await capture(a, '06-new-transfer', { full: true });
 
