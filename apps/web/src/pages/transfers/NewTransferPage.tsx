@@ -16,6 +16,7 @@ import { clearDraft, loadDraft, saveDraft, type DraftRecord } from '@/features/u
 import { pickedKey, topFolder } from '@/features/upload/folders';
 import type { UploadItem } from '@/features/upload/runner';
 import type { PickedFile, RunnerEvent } from '@/features/upload/types';
+import { useSharedFiles } from '@/features/upload/useSharedFiles';
 import { useUploadSession } from '@/features/upload/useUploadSession';
 import { isApiError } from '@/lib/api/client';
 import { getConfig } from '@/lib/api/me';
@@ -151,6 +152,11 @@ export default function NewTransferPage() {
     setFileNotice(parts.join(' '));
   };
 
+  const { failed: shareFailed, discard: discardShared } = useSharedFiles(
+    config.data !== undefined,
+    addFiles,
+  );
+
   const removeFile = (index: number) => {
     const name = files[index]?.file.name ?? '';
     setFiles(files.filter((_, i) => i !== index));
@@ -221,6 +227,12 @@ export default function NewTransferPage() {
     clearDraft();
     await session.cancel();
   };
+
+  // Sent: the copies of the shared files are not needed any more.
+  const sent = state.phase === 'done';
+  useEffect(() => {
+    if (sent) discardShared();
+  }, [sent, discardShared]);
 
   const pageTitle = t('transfers.newTitle');
   const idle = state.phase === 'idle';
@@ -314,6 +326,9 @@ export default function NewTransferPage() {
             />
           ) : null}
           <form onSubmit={onSubmit} noValidate className="space-y-6">
+            {shareFailed && !filled ? (
+              <Notice tone="error">{t('transfers.new.errors.shareFailed')}</Notice>
+            ) : null}
             <FormErrorSummary
               errors={form.formState.errors}
               submitCount={form.formState.submitCount}
