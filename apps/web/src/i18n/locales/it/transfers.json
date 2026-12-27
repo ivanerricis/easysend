@@ -39,6 +39,7 @@
     "recipients": "Destinatari",
     "recipientsPlaceholder": "nome@esempio.it",
     "recipientsHint": "Premi Invio o Aggiungi dopo ogni indirizzo. Puoi incollarne più di uno, separati da virgole o a capo.",
+    "recipientsHintShort": "Separa più indirizzi con una virgola.",
     "recipientsList": "Destinatari aggiunti",
     "removeRecipient": "Rimuovi {{email}}",
     "expiry": "Scadenza del link",
@@ -145,6 +146,8 @@
     "pending_other": "{{count}} email non ancora inviate. Apri il trasferimento per controllare.",
     "newTransfer": "Nuovo trasferimento",
     "viewTransfer": "Vedi trasferimento",
+    "newShort": "Nuovo invio",
+    "viewShort": "Vedi dettagli",
     "toast": "Caricamento completato"
   },
   "resume": {

@@ -352,7 +352,7 @@ export default function NewTransferPage() {
                 </p>
               </section>
 
-              <div className="space-y-7 md:border md:p-6 xl:sticky xl:top-8">
+              <div className="space-y-7 md:rounded-lg md:border md:p-6 xl:sticky xl:top-8">
                 <OptionsFields form={form} config={config.data} />
                 {overQuota ? (
                   <Notice tone="error">

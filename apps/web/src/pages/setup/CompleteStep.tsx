@@ -77,7 +77,7 @@ export function CompleteStep({
   return (
     <div className="space-y-5">
       <StepHeading description={t('setup.complete.intro')}>{t('setup.complete.title')}</StepHeading>
-      <dl className="divide-border border-border divide-y border text-sm">
+      <dl className="divide-border border-border divide-y rounded-lg border text-sm">
         {rows.map((row) => (
           <div key={row.label} className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">
             <dt className="text-muted-foreground">{row.label}</dt>

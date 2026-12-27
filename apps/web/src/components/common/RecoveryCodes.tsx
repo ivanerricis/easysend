@@ -40,7 +40,7 @@ export function RecoveryCodes({ codes, confirmed, onConfirmedChange }: RecoveryC
         {t('common.recoveryCodes.title')}
       </h2>
       <p className="text-muted-foreground text-sm">{t('common.recoveryCodes.description')}</p>
-      <ul className="bg-muted grid grid-cols-1 gap-x-6 gap-y-2 p-4 font-mono text-base min-[400px]:grid-cols-2">
+      <ul className="bg-muted grid rounded-lg grid-cols-1 gap-x-6 gap-y-2 p-4 font-mono text-base min-[400px]:grid-cols-2">
         {codes.map((code) => (
           <li key={code}>{code}</li>
         ))}

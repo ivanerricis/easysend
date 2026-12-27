@@ -28,7 +28,7 @@ export function CommandBlock({ label, value }: { label: string; value: string })
       <pre
         role="group"
         aria-label={label}
-        className="bg-muted p-3 font-mono text-sm break-words whitespace-pre-wrap"
+        className="bg-muted rounded-md p-3 font-mono text-sm break-words whitespace-pre-wrap"
       >
         <code>{value}</code>
       </pre>
@@ -192,7 +192,9 @@ export function UpdateOutcome({ run }: { run: UpdateRunStatus }) {
         <AlertTitle>{t('admin.settings.updates.oneClick.rolledBackTitle', { to })}</AlertTitle>
         <AlertDescription className="space-y-2">
           <p>{t('admin.settings.updates.oneClick.rolledBackBody', { from })}</p>
-          <code className="bg-muted block p-2 font-mono break-all">{UPDATE_LOG_PATH}</code>
+          <code className="bg-muted block rounded-md p-2 font-mono break-all">
+            {UPDATE_LOG_PATH}
+          </code>
         </AlertDescription>
       </Alert>
     );
@@ -206,7 +208,9 @@ export function UpdateOutcome({ run }: { run: UpdateRunStatus }) {
         <AlertDescription className="space-y-2">
           <p>{t(`admin.settings.updates.oneClick.failed.${known}`)}</p>
           <p>{t('admin.settings.updates.oneClick.logPath')}:</p>
-          <code className="bg-muted block p-2 font-mono break-all">{UPDATE_LOG_PATH}</code>
+          <code className="bg-muted block rounded-md p-2 font-mono break-all">
+            {UPDATE_LOG_PATH}
+          </code>
         </AlertDescription>
       </Alert>
     );

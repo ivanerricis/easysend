@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { addAddresses, type TransferFormValues } from './form';
 
 interface OptionsFieldsProps {
@@ -50,6 +51,7 @@ function Recipients({
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
+  const phone = useIsMobile();
   const id = fieldId('recipients');
   const recipients = useWatch({ control: form.control, name: 'recipients' });
   const error = form.formState.errors.recipients?.message;
@@ -104,7 +106,7 @@ function Recipients({
         </Button>
       </div>
       <FieldDescription id={`${id}-description`}>
-        {t('transfers.new.recipientsHint')}
+        {t(phone ? 'transfers.new.recipientsHintShort' : 'transfers.new.recipientsHint')}
       </FieldDescription>
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
       {recipients.length > 0 ? (
@@ -112,7 +114,7 @@ function Recipients({
           {recipients.map((email) => (
             <li
               key={email}
-              className="border-border bg-muted flex items-center gap-1 border py-0.5 pl-2 text-sm"
+              className="border-border bg-muted flex items-center gap-1 rounded-md border py-0.5 pl-2 text-sm"
             >
               <span className="break-all">{email}</span>
               <Button

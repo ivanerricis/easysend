@@ -37,14 +37,14 @@ export function Stepper({ current, cloudflareSkipped }: StepperProps) {
               key={id}
               aria-current={state === 'current' ? 'step' : undefined}
               className={cn(
-                'flex min-h-11 items-center gap-3 border px-3 py-1.5',
+                'flex min-h-11 items-center gap-3 rounded-md border px-3 py-1.5',
                 state === 'current' ? 'border-primary border-2' : 'border-border',
               )}
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  'flex size-6 shrink-0 items-center justify-center border text-xs font-medium',
+                  'flex size-6 shrink-0 items-center justify-center rounded-xs border text-xs font-medium',
                   state === 'done' && 'bg-primary text-primary-foreground border-primary',
                   state === 'current' && 'border-primary text-primary',
                 )}

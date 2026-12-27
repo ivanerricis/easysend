@@ -73,7 +73,7 @@ export function TwoFactorEnrollment({
             <div className="flex flex-wrap items-center gap-2">
               <code
                 aria-labelledby={`${id}-secret-label`}
-                className="bg-muted min-w-0 px-3 py-2 font-mono text-sm tracking-wider break-all"
+                className="bg-muted min-w-0 rounded-md px-3 py-2 font-mono text-sm tracking-wider break-all"
               >
                 {groupSecret(secret)}
               </code>

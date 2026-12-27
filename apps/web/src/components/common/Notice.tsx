@@ -26,7 +26,7 @@ export function Notice({ tone, title, role, className, children }: NoticeProps) 
   return (
     <div
       role={resolvedRole === 'none' ? undefined : resolvedRole}
-      className={cn('flex gap-3 border p-3 text-sm', toneClass, className)}
+      className={cn('flex gap-3 rounded-lg border p-3 text-sm', toneClass, className)}
     >
       <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 space-y-1">

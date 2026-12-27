@@ -315,7 +315,7 @@ export function UploadProgressPanel({
       </div>
 
       <ul
-        className="divide-border border-border divide-y border"
+        className="divide-border border-border divide-y rounded-lg border"
         aria-label={t('transfers.new.selectedFiles')}
       >
         {state.files.map((file) => (

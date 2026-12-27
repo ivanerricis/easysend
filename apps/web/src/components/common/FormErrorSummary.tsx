@@ -62,7 +62,7 @@ export function FormErrorSummary<TValues extends FieldValues>({
       ref={ref}
       tabIndex={-1}
       role="alert"
-      className="border-destructive text-destructive border p-4 text-sm outline-none focus-visible:outline-2"
+      className="border-destructive text-destructive rounded-lg border p-4 text-sm outline-none focus-visible:outline-2"
     >
       <p className="font-medium">{t('common.form.errorSummaryTitle')}</p>
       <ul className="mt-2 list-disc space-y-1 pl-5">

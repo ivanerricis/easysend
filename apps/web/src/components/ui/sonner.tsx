@@ -10,7 +10,10 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useTheme } from '@/theme/theme-context';
 
-/** Bottom-center on narrow screens, bottom-right otherwise; theme follows our ThemeProvider. */
+/**
+ * Bottom-center on narrow screens, bottom-right otherwise; theme follows our ThemeProvider. On
+ * phones a toast has no close button: it is swiped down or to a side, or goes away on its own.
+ */
 const Toaster = ({ ...props }: ToasterProps) => {
   const { resolvedTheme } = useTheme();
   const { t } = useTranslation();
@@ -20,7 +23,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={resolvedTheme}
       position={isMobile ? 'bottom-center' : 'bottom-right'}
-      closeButton
+      closeButton={!isMobile}
+      {...(isMobile ? { swipeDirections: ['bottom', 'left', 'right'] } : {})}
       containerAriaLabel={t('common.notifications')}
       className="toaster group"
       icons={{

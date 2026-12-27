@@ -43,13 +43,13 @@ export function SegmentedField({
       value={value}
       onValueChange={onValueChange}
       disabled={disabled}
-      className={cn('border-input flex w-full gap-0 border', className)}
+      className={cn('border-input flex w-full gap-0 rounded-md border', className)}
       {...aria}
     >
       {options.map((option) => (
         <div
           key={option.value}
-          className="has-data-checked:bg-primary has-data-checked:text-primary-foreground has-focus-visible:outline-ring relative flex min-h-11 flex-auto items-center justify-center border-l px-2 py-2 text-center text-sm first:border-l-0 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-data-checked:font-semibold"
+          className="has-data-checked:bg-primary has-data-checked:text-primary-foreground has-focus-visible:outline-ring relative flex min-h-11 min-w-0 flex-1 items-center justify-center border-l px-1 py-2 text-center text-sm first:rounded-l-[calc(var(--radius-md)-1px)] first:border-l-0 last:rounded-r-[calc(var(--radius-md)-1px)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-data-checked:font-semibold"
         >
           <RadioGroupItem
             id={`${id}-${option.value}`}

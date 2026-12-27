@@ -61,7 +61,7 @@ function Swatch({ id }: { id: SegmentId }) {
   return (
     <span
       aria-hidden="true"
-      className={`inline-block size-3.5 shrink-0 ${SWATCH_CLASS[id]}`}
+      className={`inline-block size-3.5 shrink-0 rounded-xs ${SWATCH_CLASS[id]}`}
       style={id === 'reserve' ? HATCH : undefined}
     />
   );
@@ -227,7 +227,7 @@ function StorageContent({
         <div
           role="img"
           aria-label={`${t('admin.storage.barLabel', { total: formatBytes(data.disk.totalBytes, locale) })} ${summary}`}
-          className="flex h-6 w-full gap-0.5"
+          className="flex h-6 w-full gap-0.5 overflow-hidden rounded-md"
         >
           {segments
             .filter((segment) => segment.bytes > 0)

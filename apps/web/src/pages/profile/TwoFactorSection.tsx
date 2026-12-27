@@ -248,7 +248,7 @@ export function TwoFactorSection() {
           <span
             aria-hidden="true"
             className={cn(
-              'mr-2 inline-block size-2',
+              'mr-2 inline-block size-2 rounded-xs',
               enabled ? 'bg-accent' : 'border-input border',
             )}
           />

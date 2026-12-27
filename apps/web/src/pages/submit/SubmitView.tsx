@@ -318,7 +318,10 @@ export function SubmitView({ token, info }: SubmitViewProps) {
       ) : (
         <>
           {info.message ? (
-            <section aria-label={t('submit.instructionsLabel')} className="bg-muted mb-4 p-4">
+            <section
+              aria-label={t('submit.instructionsLabel')}
+              className="bg-muted mb-4 rounded-lg p-4"
+            >
               <p className="text-sm break-words whitespace-pre-wrap">{info.message}</p>
             </section>
           ) : null}

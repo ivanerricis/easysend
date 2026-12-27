@@ -93,7 +93,7 @@ function CloudflareForm({ onFatal, onDone }: Pick<StepProps, 'onFatal' | 'onDone
       <StepHeading description={t('setup.cloudflare.intro')}>
         {t('setup.cloudflare.title')}
       </StepHeading>
-      <div className="bg-muted mb-6 space-y-2 p-4 text-sm">
+      <div className="bg-muted mb-6 space-y-2 rounded-lg p-4 text-sm">
         <p className="font-medium">{t('setup.cloudflare.tokenTitle')}</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>{t('setup.cloudflare.permTunnel')}</li>
