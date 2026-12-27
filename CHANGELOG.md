@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.0](https://github.com/ivanerricis/easysend/compare/v0.6.7...v0.7.0) (2026-12-27)
+
+
+### Features
+
+* **web:** restyle the site for computers ([#146](https://github.com/ivanerricis/easysend/issues/146)) ([8fc8bf0](https://github.com/ivanerricis/easysend/commit/8fc8bf0dbc9762271de4b3a185b1bb451c1c21d2))
+* **web:** restyle the site for phones ([#144](https://github.com/ivanerricis/easysend/issues/144)) ([16a9e64](https://github.com/ivanerricis/easysend/commit/16a9e64331004306065f5db5a61033256d859419))
+
+
+### Bug Fixes
+
+* **web:** give controls with the same role the same look ([#150](https://github.com/ivanerricis/easysend/issues/150)) ([87d1d97](https://github.com/ivanerricis/easysend/commit/87d1d97e346c3b14a763c861bea3ad9c464c3054))
+* **web:** make the 2FA code field as wide as the form ([#148](https://github.com/ivanerricis/easysend/issues/148)) ([3993e7c](https://github.com/ivanerricis/easysend/commit/3993e7ce24deeba0f156cc70185fd8d572dd80cf))
+* **web:** show the logo in the icon of the installed app ([#141](https://github.com/ivanerricis/easysend/issues/141)) ([b59503a](https://github.com/ivanerricis/easysend/commit/b59503a4cbb680da9ef277f6cd0cc9e1c2c53c25))
+
 ## [0.6.7](https://github.com/ivanerricis/easysend/compare/v0.6.6...v0.6.7) (2026-12-27)
 
 
