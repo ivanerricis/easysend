@@ -57,6 +57,7 @@
     "submitEmail": "Invia",
     "errors": {
       "noFiles": "Aggiungi almeno un file.",
+      "shareFailed": "I file condivisi non sono arrivati: forse sono troppo grandi per lo spazio libero sul telefono. Sceglili da questa pagina.",
       "tooManyFiles_one": "{{count}} file non è stato aggiunto: il limite è {{max}} file per trasferimento.",
       "tooManyFiles_other": "{{count}} file non sono stati aggiunti: il limite è {{max}} file per trasferimento.",
       "nameTooLong_one": "{{count}} file non è stato aggiunto: il nome supera {{max}} caratteri.",

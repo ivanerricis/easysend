@@ -28,6 +28,19 @@ vi.mock('@/features/upload/tus-file', () => ({
   },
 }));
 
+const shared = vi.hoisted(() => ({
+  files: [] as File[],
+  clear: vi.fn(() => Promise.resolve()),
+  discard: vi.fn(),
+}));
+vi.mock('@/features/upload/shared-files', () => ({
+  SHARED_PARAM: 'shared',
+  takeSharedFiles: (id: string) =>
+    Promise.resolve(id === 'share1' ? { files: shared.files, discard: shared.discard } : null),
+  clearSharedFiles: shared.clear,
+  registerShareWorker: () => undefined,
+}));
+
 const config = { chunkSizeBytes: 5_000_000, ...staticConfig };
 const draftTransfer = makeTransferDetail({
   id: 'draft1',
@@ -68,6 +81,48 @@ beforeEach(() => {
   uploads.calls.length = 0;
   uploads.hold = false;
   uploads.pause.mockClear();
+  shared.files.length = 0;
+  shared.clear.mockClear();
+  shared.discard.mockClear();
+});
+
+describe('files shared from other apps', () => {
+  it('lists them, sends them and then deletes the copies', async () => {
+    shared.files.push(photo, new File(['x'], 'clip.mp4'));
+    const { router } = renderApp({
+      route: '/?shared=share1',
+      session: makeUser(),
+      routes: baseRoutes(),
+    });
+    const list = await screen.findByRole('list', { name: 'Selected files' });
+    expect(within(list).getByText('photo.jpg')).toBeInTheDocument();
+    expect(within(list).getByText('clip.mp4')).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(shared.discard).not.toHaveBeenCalled();
+    expect(shared.clear).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the parameter for after the login', async () => {
+    const { router } = renderApp({ route: '/?shared=share1' });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(new URLSearchParams(router.state.location.search).get('returnTo')).toBe(
+      '/?shared=share1',
+    );
+  });
+
+  it('says so when they did not arrive, until files are chosen', async () => {
+    renderApp({ route: '/?shared=failed', session: makeUser(), routes: baseRoutes() });
+    expect(await screen.findByText(/The shared files did not arrive/)).toBeInTheDocument();
+    pickFiles([photo]);
+    await waitFor(() =>
+      expect(screen.queryByText(/The shared files did not arrive/)).not.toBeInTheDocument(),
+    );
+  });
+
+  it('drops an unused share when the page is opened normally', async () => {
+    await renderPage();
+    await waitFor(() => expect(shared.clear).toHaveBeenCalledOnce());
+  });
 });
 
 describe('NewTransferPage form', () => {
