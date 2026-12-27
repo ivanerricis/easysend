@@ -37,14 +37,13 @@ afterEach(() => {
 });
 
 describe('TransfersPage', () => {
-  describe('share link cell', () => {
-    it('copies the link and shows a toast when the mode cell is clicked', async () => {
+  describe('copy link button', () => {
+    it('copies the link and shows a toast when it is clicked', async () => {
       const writeText = mockClipboard();
       await openList();
       const [button] = await screen.findAllByRole('button', {
-        name: /^[^:]+: copy the link of Holiday photos$/,
+        name: 'Copy the link of Holiday photos',
       });
-      expect(button).toHaveTextContent('Link');
       fireEvent.click(button!);
       await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://localhost:8080/d/abc123'));
       await waitFor(() => expect(toasts.notifySuccess).toHaveBeenCalledWith('Link copied'));
@@ -55,7 +54,7 @@ describe('TransfersPage', () => {
       document.execCommand = vi.fn().mockReturnValue(false);
       await openList();
       const [button] = await screen.findAllByRole('button', {
-        name: /^[^:]+: copy the link of Holiday photos$/,
+        name: 'Copy the link of Holiday photos',
       });
       fireEvent.click(button!);
       await waitFor(() => expect(toasts.notifyError).toHaveBeenCalled());
@@ -65,20 +64,20 @@ describe('TransfersPage', () => {
     it('puts nothing that can be focused inside a link', async () => {
       await openList();
       // The list exists once: table or, on phones, rows.
-      expect(await screen.findAllByRole('button', { name: /copy the link of/ })).toHaveLength(1);
+      expect(await screen.findAllByRole('button', { name: /copy the link of/i })).toHaveLength(1);
       expect(document.querySelectorAll('a button, a [tabindex]')).toHaveLength(0);
     });
 
-    it('is plain text without a share link', async () => {
+    it('is missing without a share link', async () => {
       await openList('/transfers', list([makeTransferSummary({ shareUrl: null })]));
       await screen.findAllByRole('link', { name: 'Holiday photos' });
-      expect(screen.queryByRole('button', { name: /copy the link of/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /copy the link of/i })).toBeNull();
     });
 
-    it('is plain text when the transfer is no longer active', async () => {
+    it('is missing when the transfer is no longer active', async () => {
       await openList('/transfers', list([makeTransferSummary({ status: 'revoked' })]));
       await screen.findAllByRole('link', { name: 'Holiday photos' });
-      expect(screen.queryByRole('button', { name: /copy the link of/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /copy the link of/i })).toBeNull();
     });
   });
 
@@ -171,7 +170,6 @@ describe('TransfersPage', () => {
   });
 
   describe('row actions', () => {
-    // The table and the mobile list are both in the DOM: use the first menu.
     async function openMenu(title = 'Holiday photos') {
       const trigger = (await screen.findAllByRole('button', { name: `Actions for ${title}` }))[0]!;
       fireEvent.keyDown(trigger, { key: 'Enter' });

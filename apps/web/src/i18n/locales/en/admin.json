@@ -108,7 +108,6 @@
   "transfers": {
     "description": "Transfers of all users. Open one to manage it.",
     "untitled": "Untitled transfer",
-    "passwordProtected": "Password",
     "empty": "There are no transfers yet.",
     "emptyFiltered": "No transfer matches these filters.",
     "modes": {
@@ -130,13 +129,7 @@
       "region": "Filter the transfers"
     },
     "columns": {
-      "transfer": "Transfer",
-      "owner": "Owner",
-      "status": "Status",
-      "content": "Content",
-      "downloads": "Downloads",
-      "expires": "Expires",
-      "actions": "Actions"
+      "owner": "Owner"
     }
   },
   "storage": {

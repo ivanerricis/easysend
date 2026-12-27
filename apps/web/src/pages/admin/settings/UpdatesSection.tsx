@@ -105,8 +105,8 @@ export function UpdatesSection() {
   const outcome = !run.active && runState && runState.state !== 'running' ? runState : null;
 
   return (
-    <div className="max-w-xl space-y-4">
-      <dl className="md:ring-foreground/10 grid gap-x-6 gap-y-2 text-sm max-md:border-t max-md:pt-4 md:p-4 md:ring-1 sm:grid-cols-[auto_1fr]">
+    <div className="space-y-6">
+      <dl className="grid gap-x-10 gap-y-2 text-[0.9375rem] sm:grid-cols-[auto_1fr] lg:grid-cols-[19rem_1fr]">
         <dt className="text-muted-foreground">{t('admin.settings.updates.current')}</dt>
         <dd className="font-mono break-all">{data.currentVersion}</dd>
         {data.latestVersion ? (
@@ -189,7 +189,7 @@ export function UpdatesSection() {
       {outcome ? <UpdateOutcome run={outcome} /> : null}
 
       {canStart && chosen ? (
-        <div className="md:ring-foreground/10 space-y-3 max-md:border-t max-md:pt-4 md:p-4 md:ring-1">
+        <div className="max-w-3xl space-y-3 border-t pt-6">
           <div className="space-y-2">
             <Label htmlFor="update-version">
               {t('admin.settings.updates.oneClick.versionLabel')}
@@ -244,7 +244,7 @@ export function UpdatesSection() {
       ) : null}
 
       {runner === 'missing' ? (
-        <div className="md:ring-foreground/10 space-y-3 max-md:border-t max-md:pt-4 md:p-4 md:ring-1">
+        <div className="max-w-3xl space-y-3 border-t pt-6">
           <h3 className="font-medium">{t('admin.settings.updates.oneClick.missingTitle')}</h3>
           <p className="text-muted-foreground text-sm">
             {t('admin.settings.updates.oneClick.missingBody')}
@@ -269,7 +269,7 @@ sudo ./scripts/update-service.sh install`}
       ) : null}
 
       {showManual && !run.active ? (
-        <div className="md:ring-foreground/10 space-y-3 max-md:border-t max-md:pt-4 md:p-4 md:ring-1">
+        <div className="max-w-3xl space-y-3 border-t pt-6">
           <h3 className="font-medium">{t('admin.settings.updates.howTitle')}</h3>
           <p className="text-muted-foreground text-sm">{t('admin.settings.updates.howBody')}</p>
           <pre

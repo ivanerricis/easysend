@@ -134,12 +134,12 @@
   --chart-4: oklch(0.37 0.013 285.805);
   --chart-5: oklch(0.21 0.006 285.885);
   --radius: 0;
-  --sidebar: oklch(0.985 0 0);
+  --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.141 0.005 285.823);
   --sidebar-primary: oklch(0.21 0.006 285.885);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.508 0.118 165.612);
-  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.967 0.001 286.375);
+  --sidebar-accent-foreground: oklch(0.141 0.005 285.823);
   --sidebar-border: oklch(0.92 0.004 286.32);
   --sidebar-ring: oklch(0.508 0.118 165.612);
 }
@@ -168,12 +168,12 @@
   --chart-3: oklch(0.705 0.015 286.067);
   --chart-4: oklch(0.552 0.016 285.938);
   --chart-5: oklch(0.985 0 0);
-  --sidebar: oklch(0.21 0.006 285.885);
+  --sidebar: oklch(0.141 0.005 285.823);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.985 0 0);
   --sidebar-primary-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-accent: oklch(0.765 0.177 163.223);
-  --sidebar-accent-foreground: oklch(0.141 0.005 285.823);
+  --sidebar-accent: oklch(0.274 0.006 286.033);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 12%);
   --sidebar-ring: oklch(0.765 0.177 163.223);
 }
@@ -280,5 +280,56 @@ body[data-scroll-locked] {
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+/*
+ * Settings forms from `lg` up: one line per field, label and help on the left, control and error on
+ * the right. Below `lg` the fields keep their usual stack.
+ */
+@media (min-width: 64rem) {
+  .form-rows {
+    --form-label: 19rem;
+  }
+  .form-rows .form-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form-rows [data-slot='field'],
+  .form-rows fieldset {
+    display: grid;
+    grid-template-columns: var(--form-label) minmax(0, 1fr);
+    /* The last row takes the rest of a long description, so an error stays under its field. */
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 2.5rem;
+    row-gap: 0;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1.25rem;
+  }
+  .form-rows [data-slot='field'] > * {
+    grid-column: 2;
+    align-self: start;
+  }
+  /* A floated legend is a normal box, so it can take the first column. */
+  .form-rows fieldset > legend {
+    float: left;
+  }
+  .form-rows [data-slot='field'] > :first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .form-rows [data-slot='field'] > :first-child:not([data-slot='field-label']) {
+    grid-column: 1 / -1;
+  }
+  .form-rows [data-slot='field'] > [data-slot='field-label'] + * {
+    grid-row: 1 / span 2;
+  }
+  .form-rows [data-slot='field'] > [data-slot='field-description'] {
+    grid-column: 1;
+    grid-row: 2 / span 3;
+    margin-top: 0.25rem;
+  }
+  .form-rows [data-slot='field'] > [data-slot='field-error'] {
+    grid-row: 3;
+    margin-top: 0.375rem;
   }
 }

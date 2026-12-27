@@ -72,10 +72,7 @@ export function UpdateProgress({
   const stepText = t(`admin.settings.updates.oneClick.steps.${current}`);
 
   return (
-    <div
-      className="md:ring-foreground/10 space-y-4 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
-      data-testid="update-progress"
-    >
+    <div className="max-w-3xl space-y-4 border-t pt-6" data-testid="update-progress">
       <h3 className="font-medium">
         {t('admin.settings.updates.oneClick.progressTitle', { version })}
       </h3>

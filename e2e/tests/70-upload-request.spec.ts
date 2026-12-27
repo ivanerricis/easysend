@@ -8,7 +8,7 @@ import { createTestFile } from '../support/files.ts';
 import { expect, test } from '../support/fixtures.ts';
 import { deleteAllMessages, extractUrl, waitForMessage } from '../support/mailpit.ts';
 import { requireAdmin, requireValue, updateState } from '../support/state.ts';
-import { downloadVia } from '../support/transfers.ts';
+import { chooseDetailAction, downloadVia } from '../support/transfers.ts';
 import { pickOption, sessionFile } from '../support/ui.ts';
 import { readZip } from '../support/zip.ts';
 
@@ -117,7 +117,7 @@ test('the received files download byte-identical in a zip', async ({ newSession 
   await expect(page.getByRole('heading', { name: REQUEST_TITLE })).toBeVisible();
   const zipPath = await downloadVia(
     page,
-    () => page.getByRole('link', { name: 'Scarica tutto in ZIP' }).click(),
+    () => page.getByRole('link', { name: /^Scarica tutto/ }).click(),
     'received.zip',
   );
   const entries = await readZip(zipPath);
@@ -156,7 +156,7 @@ test('a revoked request shows the closed page', async ({ page, newSession }) => 
   await page.goto('/requests');
   await page.getByRole('link', { name: REQUEST_TITLE }).click();
   await expect(page.getByRole('heading', { name: REQUEST_TITLE }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Revoca', exact: true }).click();
+  await chooseDetailAction(page, 'Revoca');
   await checkA11y(page, 'request-revoke-dialog');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Revoca' }).click();
   await expect(page.getByText('Richiesta revocata').first()).toBeVisible();

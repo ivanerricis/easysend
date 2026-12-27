@@ -8,7 +8,7 @@ import { deleteAllMessages, extractUrl, waitForMessage } from '../support/mailpi
 import { requireAccount, requireAdmin, requireValue, updateState } from '../support/state.ts';
 import type { Account } from '../support/state.ts';
 import { nextTotp } from '../support/totp.ts';
-import { createTransfer, fillTransferForm } from '../support/transfers.ts';
+import { chooseDetailAction, createTransfer, fillTransferForm } from '../support/transfers.ts';
 import { login, pickOption, sessionFile } from '../support/ui.ts';
 
 test.use({ storageState: sessionFile('admin') });
@@ -136,7 +136,7 @@ test("the admin revokes another user's link from all transfers", async ({ page, 
   await checkA11y(page, 'admin-transfers');
   await page.getByRole('link', { name: 'Da revocare' }).first().click();
   await expect(page.getByText(requireAccount('member').email).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Revoca', exact: true }).click();
+  await chooseDetailAction(page, 'Revoca');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Revoca' }).click();
   await expect(page.getByText('Trasferimento revocato').first()).toBeVisible();
 

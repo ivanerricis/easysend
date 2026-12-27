@@ -3,8 +3,8 @@
   "loading": "Caricamento del trasferimento…",
   "sentBy": "Inviato da {{name}}",
   "untitled": "File condivisi con te",
-  "contents": "Contenuto",
   "availability": "Disponibilità",
+  "availableUntil": "Disponibile fino al",
   "messageLabel": "Messaggio del mittente",
   "expires": "Disponibile fino al {{date}} ({{relative}})",
   "expiresNever": "Sempre disponibile",
@@ -16,7 +16,6 @@
   "limitSoon": "Restano solo {{remaining}} download. Ogni download che parte dall'inizio viene conteggiato, anche se non lo completi.",
   "attachmentNote": "I file vengono consegnati come allegati e non si aprono mai nel browser.",
   "files": {
-    "heading": "File",
     "selectAll": "Seleziona tutti i file",
     "selectFile": "Seleziona {{name}}",
     "selectedCount_one": "{{count}} file selezionato",
@@ -27,9 +26,6 @@
     "chooseSome": "Scegli i file da scaricare"
   },
   "zip": {
-    "all": "Scarica tutto in ZIP",
-    "selected": "Scarica la selezione in ZIP",
-    "needSelection": "Seleziona almeno un file per scaricare uno ZIP della selezione.",
     "allShort": "Scarica tutto",
     "some_one": "Scarica {{count}} file",
     "some_other": "Scarica {{count}} file"

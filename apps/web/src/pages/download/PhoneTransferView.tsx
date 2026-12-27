@@ -175,7 +175,7 @@ export function PhoneTransferView({
               {selecting
                 ? t('download.zip.some', { count: chosen.length })
                 : t('download.zip.allShort')}
-              <span className="font-mono text-xs opacity-80">
+              <span className="text-sm font-normal tabular-nums">
                 {formatBytes(
                   selecting ? chosen.reduce((sum, file) => sum + file.sizeBytes, 0) : totalBytes,
                   locale,

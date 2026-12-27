@@ -27,7 +27,7 @@ export function SmtpFields({ control, idPrefix, hasPassword }: SmtpFieldsProps) 
   const { t } = useTranslation();
   return (
     <>
-      <div className="grid gap-5 sm:grid-cols-[1fr_8rem]">
+      <div className="form-pair grid gap-5 sm:grid-cols-[1fr_8rem]">
         <TextField
           control={control}
           name="host"
@@ -67,7 +67,7 @@ export function SmtpFields({ control, idPrefix, hasPassword }: SmtpFieldsProps) 
           },
         ]}
       />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="form-pair grid gap-5 sm:grid-cols-2">
         <TextField
           control={control}
           name="username"
@@ -94,7 +94,7 @@ export function SmtpFields({ control, idPrefix, hasPassword }: SmtpFieldsProps) 
           )}
         </FormField>
       </div>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="form-pair grid gap-5 sm:grid-cols-2">
         <TextField
           control={control}
           name="fromEmail"

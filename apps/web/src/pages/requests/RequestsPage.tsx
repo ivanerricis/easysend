@@ -5,15 +5,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { queryKeys } from '@/app/query';
-import { HintText } from '@/components/common/HintTooltip';
 import { ListFilters } from '@/components/common/ListFilters';
 import { ListRow } from '@/components/common/ListRow';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Pager } from '@/components/common/Pager';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
-import { StatusBadge } from '@/components/common/StatusBadge';
 import { StatusText } from '@/components/common/StatusText';
-import { usePhoneShell } from '@/components/layout/shell-context';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -23,9 +20,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useRowLists } from '@/hooks/use-mobile';
 import { useLastPageFallback, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 import { listUploadRequests } from '@/lib/api/requests';
-import { formatDateTime, formatRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { CopyLinkIcon } from '@/pages/transfers/actions/CopyLinkIcon';
 import { ExpiryText } from '@/pages/transfers/ExpiryText';
@@ -35,18 +32,6 @@ import { RequestFormDialog } from './RequestFormDialog';
 import { readRequestParams, receivedText, submissionsText } from './utils';
 
 const STATUS_FILTERS = ['active', 'revoked', 'expired'] as const;
-
-function Expires({ expiresAt }: { expiresAt: number | null }) {
-  const { t, i18n } = useTranslation();
-  if (expiresAt === null) return <span>{t('common.neverExpires')}</span>;
-  return (
-    <HintText content={formatDateTime(expiresAt, i18n.language)}>
-      <time dateTime={new Date(expiresAt * 1000).toISOString()}>
-        {formatRelative(expiresAt, i18n.language)}
-      </time>
-    </HintText>
-  );
-}
 
 function Title({ title, hasPassword }: { title: string; hasPassword: boolean }) {
   const { t } = useTranslation();
@@ -72,7 +57,7 @@ export default function RequestsPage() {
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<UploadRequestDetail | null>(null);
   const locale = i18n.language;
-  const phone = usePhoneShell();
+  const rows = useRowLists();
 
   const query = { page, pageSize: PAGE_SIZE_DEFAULT, status, q: q || undefined };
   const list = useQuery({
@@ -163,7 +148,7 @@ export default function RequestsPage() {
             {t('common.pagination.total', { count: list.data.total })}
           </p>
 
-          {phone ? (
+          {rows ? (
             <ul>
               {list.data.items.map((request) => (
                 <ListRow
@@ -190,23 +175,22 @@ export default function RequestsPage() {
                       {request.status === 'active' && request.shareUrl ? (
                         <CopyLinkIcon url={request.shareUrl} title={request.title} />
                       ) : null}
-                      <RequestActionsMenu request={request} variant="ghost" />
+                      <RequestActionsMenu request={request} />
                     </>
                   }
                 />
               ))}
             </ul>
           ) : (
-            <Table>
+            <Table aria-label={t('requests.title')}>
               <TableHeader>
-                <TableRow>
+                <TableRow className="hover:bg-transparent">
                   <TableHead>{t('requests.list.columns.request')}</TableHead>
                   <TableHead>{t('requests.list.columns.status')}</TableHead>
                   <TableHead className="text-right">
                     {t('requests.list.columns.submissions')}
                   </TableHead>
                   <TableHead className="text-right">{t('requests.list.columns.size')}</TableHead>
-                  <TableHead>{t('requests.list.columns.expires')}</TableHead>
                   <TableHead>
                     <span className="sr-only">{t('requests.list.columns.actions')}</span>
                   </TableHead>
@@ -214,29 +198,37 @@ export default function RequestsPage() {
               </TableHeader>
               <TableBody>
                 {list.data.items.map((request) => (
-                  <TableRow key={request.id}>
-                    <TableCell className="max-w-64 whitespace-normal">
+                  <TableRow
+                    key={request.id}
+                    className={cn(request.status !== 'active' && 'text-muted-foreground')}
+                  >
+                    <TableCell className="w-full max-w-0 min-w-48 whitespace-normal">
                       <Link
                         to={`/requests/${request.id}`}
-                        className="font-medium break-words underline-offset-4 hover:underline"
+                        className="font-semibold break-words underline-offset-4 hover:underline"
                       >
                         <Title title={request.title} hasPassword={request.hasPassword} />
                       </Link>
                     </TableCell>
                     <TableCell>
-                      <StatusBadge status={request.status} />
+                      <StatusText status={request.status} />
+                      <span className="text-muted-foreground block pl-4 text-sm">
+                        <ExpiryText status={request.status} expiresAt={request.expiresAt} alone />
+                      </span>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs">
+                    <TableCell className="text-right tabular-nums">
                       {submissionsText(request)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs">
+                    <TableCell className="text-right tabular-nums">
                       {receivedText(request, locale)}
                     </TableCell>
                     <TableCell>
-                      <Expires expiresAt={request.expiresAt} />
-                    </TableCell>
-                    <TableCell>
-                      <RequestActionsMenu request={request} />
+                      <span className="flex justify-end">
+                        {request.status === 'active' && request.shareUrl ? (
+                          <CopyLinkIcon url={request.shareUrl} title={request.title} />
+                        ) : null}
+                        <RequestActionsMenu request={request} />
+                      </span>
                     </TableCell>
                   </TableRow>
                 ))}

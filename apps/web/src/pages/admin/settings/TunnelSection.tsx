@@ -77,7 +77,7 @@ export function TunnelSection({ tunnel }: { tunnel: TunnelStatusResponse }) {
   });
 
   return (
-    <div className="max-w-xl space-y-4">
+    <div className="space-y-6">
       {isLocal ? (
         <Alert>
           <Info aria-hidden="true" />
@@ -85,7 +85,7 @@ export function TunnelSection({ tunnel }: { tunnel: TunnelStatusResponse }) {
           <AlertDescription>{t('admin.settings.tunnel.localBody')}</AlertDescription>
         </Alert>
       ) : (
-        <dl className="md:ring-foreground/10 grid gap-x-6 gap-y-2 text-sm max-md:border-t max-md:pt-4 md:p-4 md:ring-1 sm:grid-cols-[auto_1fr]">
+        <dl className="grid gap-x-10 gap-y-2 border-b pb-6 text-[0.9375rem] sm:grid-cols-[auto_1fr] lg:grid-cols-[19rem_1fr]">
           <dt className="text-muted-foreground">{t('admin.settings.tunnel.status')}</dt>
           <dd className="flex items-center gap-1.5 font-medium">
             {tunnel.configured ? (
@@ -141,7 +141,7 @@ export function TunnelSection({ tunnel }: { tunnel: TunnelStatusResponse }) {
 
       <form
         noValidate
-        className="space-y-4"
+        className="form-rows space-y-5"
         onSubmit={(event) =>
           void handleSubmit((values) => {
             setFormError(null);
@@ -160,7 +160,7 @@ export function TunnelSection({ tunnel }: { tunnel: TunnelStatusResponse }) {
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         ) : null}
-        <fieldset disabled={isLocal} className="space-y-4">
+        <fieldset disabled={isLocal} className="space-y-5">
           <CloudflareFields control={control} idPrefix="tunnel" />
 
           <div className="space-y-2 text-sm">

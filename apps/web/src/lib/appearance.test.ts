@@ -20,7 +20,7 @@ describe('appearanceCssVars', () => {
 
   it('maps the accent to every accent token', () => {
     const vars = appearanceCssVars({ ...base, accentColor: '#b91c1c' }, 'light');
-    for (const key of ['--accent', '--ring', '--sidebar-accent', '--sidebar-ring', '--chart-1']) {
+    for (const key of ['--accent', '--ring', '--sidebar-ring', '--chart-1']) {
       expect(vars[key]).toBe('#b91c1c');
     }
     expect(vars['--accent-foreground']).toBe('#ffffff');

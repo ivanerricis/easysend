@@ -8,9 +8,9 @@ import { CopyLinkIcon } from './actions/CopyLinkIcon';
 import { TransferActionsMenu } from './actions/TransferActionsMenu';
 import { ExpiryText } from './ExpiryText';
 import { transferTitle } from './list-utils';
-import { senderLabel } from './ReceivedFrom';
+import { useTransferOrigin } from './useTransferOrigin';
 
-/** A transfer in the lists on phones (own transfers and, with `owner`, the admin list). */
+/** A transfer in the lists below `lg` (own transfers and, with `owner`, the admin list). */
 export function TransferRow({
   transfer,
   fallbackTitle,
@@ -22,14 +22,7 @@ export function TransferRow({
 }) {
   const { t, i18n } = useTranslation();
   const title = transferTitle(transfer, fallbackTitle);
-  const origin =
-    transfer.source === 'received'
-      ? t('transfers.received.from', {
-          who: senderLabel(transfer, t('transfers.received.anonymous')),
-        })
-      : transfer.mode === 'email'
-        ? `${t('transfers.mode.email')}, ${t('common.units.recipients', { count: transfer.recipientCount })}`
-        : null;
+  const origin = useTransferOrigin()(transfer);
   return (
     <ListRow
       to={`/transfers/${transfer.id}`}
@@ -66,7 +59,7 @@ export function TransferRow({
           {transfer.status === 'active' && transfer.shareUrl ? (
             <CopyLinkIcon url={transfer.shareUrl} title={title} />
           ) : null}
-          <TransferActionsMenu transfer={transfer} fallbackTitle={fallbackTitle} variant="ghost" />
+          <TransferActionsMenu transfer={transfer} fallbackTitle={fallbackTitle} />
         </>
       }
     />

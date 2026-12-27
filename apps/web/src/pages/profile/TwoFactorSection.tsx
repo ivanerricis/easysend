@@ -12,11 +12,11 @@ import { FormField } from '@/components/common/FormField';
 import { OtpInput } from '@/components/common/OtpInput';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { RecoveryCodes } from '@/components/common/RecoveryCodes';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { disable2fa, enable2fa, regenerateRecoveryCodes, start2faSetup } from '@/lib/api/me';
 import { errorMessage, hasErrorCode } from '@/lib/errors';
 import { notifySuccess } from '@/lib/toast';
+import { cn } from '@/lib/utils';
 import { TwoFactorEnrollment } from '../auth/TwoFactorEnrollment';
 import { lockMessage } from './lock-message';
 import { Section } from './Section';
@@ -247,9 +247,16 @@ export function TwoFactorSection() {
   return (
     <Section title={t('profile.twoFactor.title')} description={t('profile.twoFactor.description')}>
       <div className="flex flex-wrap items-center gap-3">
-        <Badge variant={enabled ? 'default' : 'outline'}>
+        <p className="font-medium">
+          <span
+            aria-hidden="true"
+            className={cn(
+              'mr-2 inline-block size-2',
+              enabled ? 'bg-accent' : 'border-input border',
+            )}
+          />
           {enabled ? t('profile.twoFactor.statusOn') : t('profile.twoFactor.statusOff')}
-        </Badge>
+        </p>
       </div>
 
       {mode.kind === 'setup' ? (

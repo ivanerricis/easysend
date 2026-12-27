@@ -248,7 +248,7 @@ function UpdateNotice() {
           {/* No aria-label: the name comes from the visible text, so it always contains it (WCAG 2.5.3). */}
           <Link to="/admin/settings/updates">
             <ArrowUpCircle aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate">
+            <span className="min-w-0 flex-1 text-sm leading-tight whitespace-normal!">
               {text}
               <span className="sr-only">: </span>
             </span>
@@ -270,16 +270,16 @@ function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
+      <SidebarHeader className="flex-row items-center justify-between group-data-[collapsible=icon]:flex-col">
         <Link
           to="/"
-          className="flex min-h-11 items-center px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          className="flex min-h-11 min-w-0 items-center px-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
           aria-label={instanceName}
         >
           <img
             src={logoUrl(resolvedTheme)}
             alt={instanceName}
-            className="h-7 w-auto max-w-44 object-contain object-left group-data-[collapsible=icon]:hidden"
+            className="h-7 w-auto max-w-full object-contain object-left group-data-[collapsible=icon]:hidden"
           />
           <img
             src={faviconUrl ?? '/favicon.svg'}
@@ -288,6 +288,7 @@ function AppSidebar() {
             className="hidden size-6 object-contain group-data-[collapsible=icon]:block"
           />
         </Link>
+        <SidebarTrigger className="text-muted-foreground" />
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label={t('common.nav.main')}>
@@ -298,7 +299,7 @@ function AppSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter>
-        <div className="px-2 group-data-[collapsible=icon]:hidden">
+        <div className="px-2.5 group-data-[collapsible=icon]:hidden">
           <MyQuotaMeter />
         </div>
         <UpdateNotice />
@@ -313,7 +314,7 @@ function AppSidebar() {
 }
 
 /**
- * Layout of the logged-in area. From `md` up: collapsible sidebar and a top bar with its trigger.
+ * Layout of the logged-in area. From `md` up: collapsible sidebar with its trigger, no top bar.
  * On phones: the page title is the top bar (`PageHeader`) and the navigation is a bottom bar, with
  * the rest under "More". `main#main` holds the routed page; admin entries appear only for admins.
  */
@@ -328,15 +329,10 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         <SkipLink />
         {phone ? null : <AppSidebar />}
         <div className="flex min-w-0 flex-1 flex-col max-md:pb-(--bottom-bars)">
-          {phone ? null : (
-            <header className="bg-background sticky top-0 z-10 flex h-14 items-center gap-3 border-b px-3 sm:px-4">
-              <SidebarTrigger />
-            </header>
-          )}
           <main
             id="main"
             tabIndex={-1}
-            className="mx-auto w-full max-w-5xl flex-1 px-4 pb-6 outline-none sm:px-6 md:py-8"
+            className="mx-auto w-full max-w-[77.25rem] flex-1 px-4 pb-6 outline-none sm:px-6 md:py-8 lg:px-12"
           >
             {children ?? (
               <Suspense fallback={<LoadingState label={t('common.states.loadingPage')} />}>
@@ -346,7 +342,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           </main>
           {appearance.footer ? (
             <footer className="border-t">
-              <p className="text-muted-foreground px-4 py-4 text-sm sm:px-6">{appearance.footer}</p>
+              <p className="text-muted-foreground mx-auto max-w-[77.25rem] px-4 py-4 text-sm sm:px-6 lg:px-12">
+                {appearance.footer}
+              </p>
             </footer>
           ) : null}
         </div>

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { makeTransferDetail } from '@/features/upload/fixtures';
 import { chooseOption } from '@/test/select';
 import { apiError, makeAdmin, makeUser, renderApp } from '@/test/render';
+import { chooseAction, openActions } from '@/test/menu';
 
 const emptyLog = { items: [], total: 0, page: 1, pageSize: 20 };
 
@@ -71,7 +72,7 @@ describe('TransferDetailPage', () => {
     );
     expect(screen.getByText('a@example.com')).toBeVisible();
     expect(screen.getByText('not notified yet')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Resend email' }));
+    await chooseAction('Resend email');
     await waitFor(() => expect(api.callsTo('POST /api/transfers/t1/resend')).toHaveLength(1));
   });
 
@@ -96,21 +97,22 @@ describe('TransferDetailPage', () => {
         },
       },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+    await chooseAction('Revoke');
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Revoke this link?')).toBeVisible();
     expect(api.callsTo('POST /api/transfers/t1/revoke')).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke' }));
     await waitFor(() => expect(api.callsTo('POST /api/transfers/t1/revoke')).toHaveLength(1));
     expect(await screen.findByText('Revoked')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
+    const menu = await openActions();
+    expect(within(menu).queryByRole('menuitem', { name: 'Revoke' })).not.toBeInTheDocument();
   });
 
   it('deletes after confirmation and goes back to the list', async () => {
     const { api, router } = await openDetail(makeTransferDetail(), {
       routes: { 'DELETE /api/transfers/t1': { status: 204 } },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await chooseAction('Delete');
     const dialog = await screen.findByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(api.callsTo('DELETE /api/transfers/t1')).toHaveLength(1));
@@ -136,7 +138,9 @@ describe('TransferDetailPage', () => {
       { routes: { 'DELETE /api/transfers/t1/files/f1': { status: 204 } } },
     );
     expect(screen.getByRole('link', { name: 'Resume upload' })).toHaveAttribute('href', '/');
-    expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
+    const menu = await openActions();
+    expect(within(menu).queryByRole('menuitem', { name: 'Revoke' })).not.toBeInTheDocument();
+    fireEvent.keyDown(menu, { key: 'Escape' });
     expect(screen.getByText('big.iso')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Delete photo.jpg' }));
     const dialog = await screen.findByRole('alertdialog');

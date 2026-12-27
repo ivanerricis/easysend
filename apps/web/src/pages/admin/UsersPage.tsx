@@ -1,6 +1,6 @@
 import { USER_ROLES, type AdminUser, type UserRole } from '@easysend/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, ShieldCheck, ShieldOff, Trash2, UserPlus, KeyRound } from 'lucide-react';
+import { Pencil, Trash2, UserPlus, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '@/app/providers/SessionProvider';
@@ -12,22 +12,21 @@ import { ListRow } from '@/components/common/ListRow';
 import { Pager } from '@/components/common/Pager';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
-import { usePhoneShell } from '@/components/layout/shell-context';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { listUsers, resetUser2fa } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/errors';
 import { formatBytes, formatRelative } from '@/lib/format';
 import { notifyError, notifySuccess } from '@/lib/toast';
 import {
-  DataBody,
-  DataCell,
-  DataHead,
-  DataHeadCell,
-  DataRow,
-  DataTable,
-} from './components/DataTable';
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHead,
+  TableRow,
+  Table,
+} from '@/components/ui/table';
 import { UsageMeter } from './components/UsageMeter';
+import { useRowLists } from '@/hooks/use-mobile';
 import { readSearch, useLastPageFallback, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 import { CreateUserDialog, DeleteUserDialog, EditUserDialog } from './users/UserDialogs';
 
@@ -42,7 +41,7 @@ export default function UsersPage() {
   const { user: me } = useSession();
   const queryClient = useQueryClient();
   const { params, update, page } = useUrlState();
-  const phone = usePhoneShell();
+  const rows = useRowLists();
 
   const q = readSearch(params);
   const role = parseRole(params.get('role'));
@@ -80,7 +79,6 @@ export default function UsersPage() {
 
   const userMenu = (user: AdminUser) => (
     <RowActionsMenu
-      variant={phone ? 'ghost' : 'outline'}
       label={t('admin.users.actions.menu', { email: user.email })}
       actions={[
         {
@@ -124,7 +122,6 @@ export default function UsersPage() {
 
       <ListFilters
         label={t('admin.users.filters.region')}
-        showLabels
         className="mb-4 sm:grid-cols-[1fr_12rem]"
         search={{
           id: 'users-search',
@@ -172,7 +169,7 @@ export default function UsersPage() {
         />
       ) : (
         <div className="space-y-4" aria-busy={users.isFetching}>
-          {phone ? (
+          {rows ? (
             <ul>
               {users.data.items.map((user) => (
                 <ListRow
@@ -211,79 +208,68 @@ export default function UsersPage() {
               ))}
             </ul>
           ) : (
-            <DataTable aria-label={t('admin.usersTitle')}>
-              <DataHead>
-                <DataRow>
-                  <DataHeadCell>{t('admin.users.columns.user')}</DataHeadCell>
-                  <DataHeadCell>{t('admin.users.columns.role')}</DataHeadCell>
-                  <DataHeadCell>{t('admin.users.columns.twoFactor')}</DataHeadCell>
-                  <DataHeadCell>{t('admin.users.columns.usage')}</DataHeadCell>
-                  <DataHeadCell>{t('admin.users.columns.transfers')}</DataHeadCell>
-                  <DataHeadCell>{t('admin.users.columns.lastLogin')}</DataHeadCell>
-                  <DataHeadCell>
+            <Table aria-label={t('admin.usersTitle')}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('admin.users.columns.user')}</TableHead>
+                  <TableHead>{t('admin.users.columns.role')}</TableHead>
+                  <TableHead>{t('admin.users.columns.twoFactor')}</TableHead>
+                  <TableHead>{t('admin.users.columns.usage')}</TableHead>
+                  <TableHead className="max-xl:hidden">
+                    {t('admin.users.columns.transfers')}
+                  </TableHead>
+                  <TableHead className="max-xl:hidden">
+                    {t('admin.users.columns.lastLogin')}
+                  </TableHead>
+                  <TableHead>
                     <span className="sr-only">{t('admin.users.columns.actions')}</span>
-                  </DataHeadCell>
-                </DataRow>
-              </DataHead>
-              <DataBody>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {users.data.items.map((user) => {
                   return (
-                    <DataRow key={user.id}>
-                      <DataCell label={t('admin.users.columns.user')}>
-                        <div className="min-w-0 text-right break-words lg:min-w-52 lg:text-left">
-                          <p className="font-medium break-all">{user.email}</p>
-                          {user.displayName ? (
-                            <p className="text-muted-foreground text-xs">{user.displayName}</p>
-                          ) : null}
-                          {user.disabled ? (
-                            <Badge variant="destructive" className="mt-1">
-                              {t('admin.users.disabled')}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      </DataCell>
-                      <DataCell label={t('admin.users.columns.role')}>
-                        <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
-                          {t(`admin.users.roles.${user.role}`)}
-                        </Badge>
-                      </DataCell>
-                      <DataCell label={t('admin.users.columns.twoFactor')}>
-                        <span className="inline-flex items-center gap-1.5">
-                          {user.totpEnabled ? (
-                            <ShieldCheck aria-hidden="true" className="size-4" />
-                          ) : (
-                            <ShieldOff aria-hidden="true" className="size-4" />
-                          )}
-                          {user.totpEnabled
-                            ? t('admin.users.twoFactor.on')
-                            : t('admin.users.twoFactor.off')}
-                        </span>
-                      </DataCell>
-                      <DataCell label={t('admin.users.columns.usage')}>
+                    <TableRow key={user.id}>
+                      <TableCell className="min-w-52 whitespace-normal">
+                        <p className="font-semibold break-all">{user.email}</p>
+                        {user.displayName ? (
+                          <p className="text-muted-foreground text-sm">{user.displayName}</p>
+                        ) : null}
+                        {user.disabled ? (
+                          <p className="text-destructive text-sm font-medium">
+                            {t('admin.users.disabled')}
+                          </p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>{t(`admin.users.roles.${user.role}`)}</TableCell>
+                      <TableCell>
+                        {t(
+                          user.totpEnabled
+                            ? 'admin.users.twoFactor.on'
+                            : 'admin.users.twoFactor.off',
+                        )}
+                      </TableCell>
+                      <TableCell>
                         <UsageMeter
                           usedBytes={user.usedBytes}
                           quotaBytes={user.quotaBytes}
                           label={user.email}
                         />
-                      </DataCell>
-                      <DataCell label={t('admin.users.columns.transfers')}>
-                        <span className="font-mono">{user.transferCount}</span>
-                      </DataCell>
-                      <DataCell label={t('admin.users.columns.lastLogin')}>
+                      </TableCell>
+                      <TableCell className="max-xl:hidden">{user.transferCount}</TableCell>
+                      <TableCell className="max-xl:hidden">
                         {user.lastLoginAt !== null
                           ? formatRelative(user.lastLoginAt, i18n.language)
                           : t('admin.users.never')}
-                      </DataCell>
-                      <DataCell>
-                        <div className="max-lg:flex max-lg:w-full max-lg:justify-end">
-                          {userMenu(user)}
-                        </div>
-                      </DataCell>
-                    </DataRow>
+                      </TableCell>
+                      <TableCell>
+                        <span className="flex justify-end">{userMenu(user)}</span>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </DataBody>
-            </DataTable>
+              </TableBody>
+            </Table>
           )}
           <Pager
             page={users.data.page}

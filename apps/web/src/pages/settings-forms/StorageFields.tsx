@@ -99,7 +99,7 @@ export function StorageFields({
             disabled={isLocked('endpoint')}
             description={isLocked('endpoint') ? lockedHint : t('setup.storage.endpointHelp')}
           />
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="form-pair grid gap-5 sm:grid-cols-2">
             <TextField
               control={control}
               name="region"
@@ -138,7 +138,7 @@ export function StorageFields({
             label={t('setup.storage.fields.forcePathStyle')}
             description={t('setup.storage.pathStyleHelp')}
           />
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="form-pair grid gap-5 sm:grid-cols-2">
             <TextField
               control={control}
               name="accessKeyId"

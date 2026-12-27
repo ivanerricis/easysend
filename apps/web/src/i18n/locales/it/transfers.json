@@ -13,13 +13,11 @@
     "never": "Senza scadenza"
   },
   "new": {
-    "description": "Scegli i file, imposta le opzioni e ottieni un link da condividere. I file sono cifrati sul server.",
+    "description": "I file sono cifrati sul server.",
     "filesHeading": "File",
-    "detailsHeading": "Dettagli",
-    "protectionHeading": "Protezione",
-    "summaryEmpty": "Nessun file selezionato",
     "quotaLabel": "Spazio usato",
     "dropHint": "Trascina qui file o cartelle, oppure scegli dal tuo dispositivo",
+    "dropMore": "Trascina qui altri file o cartelle",
     "dropActive": "Rilascia file o cartelle per aggiungerli",
     "chooseFiles": "Scegli i file",
     "chooseFolder": "Scegli cartella",
@@ -37,9 +35,7 @@
     "fileRemoved": "{{name}} rimosso.",
     "mode": "Come vuoi inviarlo?",
     "mode_link": "Condividi un link",
-    "mode_link_hint": "Ottieni un link da inviare come preferisci.",
     "mode_email": "Invia per email",
-    "mode_email_hint": "Inviamo il link ai destinatari via email e ti avvisiamo al primo download.",
     "recipients": "Destinatari",
     "recipientsPlaceholder": "nome@esempio.it",
     "recipientsHint": "Premi Invio o Aggiungi dopo ogni indirizzo. Puoi incollarne più di uno, separati da virgole o a capo.",
@@ -186,17 +182,16 @@
     "columns": {
       "transfer": "Trasferimento",
       "status": "Stato",
-      "mode": "Modalità",
       "size": "Dimensione",
       "files": "File",
       "downloads": "Download",
       "created": "Creato",
-      "expires": "Scade",
       "actions": "Azioni"
     },
     "expires": "scade",
     "noExpiry": "senza scadenza",
-    "downloadsOf": "{{count}} di {{max}} download"
+    "downloadsOf": "{{count}} di {{max}} download",
+    "withPassword": "con password"
   },
   "origin": {
     "sent": "Inviati",
@@ -291,7 +286,6 @@
   "actions": {
     "menu": "Azioni per {{title}}",
     "linkCopied": "Link copiato",
-    "copyLinkOf": "{{label}}: copia il link di {{title}}",
     "open": "Apri i dettagli",
     "copyLinkIcon": "Copia il link di {{title}}"
   },

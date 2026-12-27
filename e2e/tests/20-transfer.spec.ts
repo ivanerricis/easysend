@@ -7,6 +7,7 @@ import { expect, test } from '../support/fixtures.ts';
 import { deleteAllMessages, extractUrl, waitForMessage } from '../support/mailpit.ts';
 import { requireAdmin, requireValue, updateState } from '../support/state.ts';
 import {
+  chooseDetailAction,
   createTransfer,
   downloadFileHash,
   downloadVia,
@@ -86,7 +87,7 @@ test('public download: one file and the zip are byte-identical', async ({ newSes
 
   const zipPath = await downloadVia(
     page,
-    () => page.getByRole('link', { name: 'Scarica tutto in ZIP' }).click(),
+    () => page.getByRole('link', { name: /^Scarica tutto/ }).click(),
     'all.zip',
   );
   const entries = await readZip(zipPath);
@@ -258,7 +259,7 @@ test('revoke: the link stops working', async ({ page, newSession }) => {
   await page.goto('/transfers');
   await page.getByRole('link', { name: 'Documenti E2E' }).first().click();
   await expect(page.getByRole('heading', { name: 'Documenti E2E' }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Revoca', exact: true }).click();
+  await chooseDetailAction(page, 'Revoca');
   await checkA11y(page, 'revoke-dialog');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Revoca' }).click();
   await expect(page.getByText('Trasferimento revocato').first()).toBeVisible();

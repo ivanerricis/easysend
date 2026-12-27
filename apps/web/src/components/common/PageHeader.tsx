@@ -10,6 +10,12 @@ import { usePageTitle } from '@/hooks/use-page-title';
 import { cn } from '@/lib/utils';
 
 interface PageHeaderProps {
+  /** Link to the list above this page; phones have an arrow in the title bar instead. */
+  back?: { to: string; label: string };
+  /** Line below the title, e.g. the status of a transfer. */
+  subtitle?: ReactNode;
+  /** Bigger title, for a page that is about one thing (download). */
+  large?: boolean;
   /** Page title: rendered as the single `h1` and used for `document.title`. */
   title: string;
   description?: ReactNode;
@@ -37,6 +43,9 @@ export function PageHeader({
   description,
   actions,
   phoneActions = actions,
+  back,
+  subtitle,
+  large = false,
   hideDescriptionOnPhone,
   focusOnMount = true,
   className,
@@ -83,6 +92,7 @@ export function PageHeader({
             <div className="flex shrink-0 items-center gap-1">{phoneActions}</div>
           ) : null}
         </div>
+        {subtitle ? <p className="mb-7 text-base">{subtitle}</p> : null}
         {description && !hideDescriptionOnPhone ? (
           <p className="text-muted-foreground mb-5 text-sm">{description}</p>
         ) : null}
@@ -92,14 +102,31 @@ export function PageHeader({
 
   return (
     <div
-      className={cn('mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3', className)}
+      className={cn('mb-7 flex flex-wrap items-start justify-between gap-x-6 gap-y-3', className)}
     >
       <div className="min-w-0 flex-1">
-        <h1 ref={ref} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
+        {back ? (
+          <Link
+            to={back.to}
+            className="text-muted-foreground hover:text-foreground -mt-2 mb-1 inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-4"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            {back.label}
+          </Link>
+        ) : null}
+        <h1
+          ref={ref}
+          tabIndex={-1}
+          className={cn(
+            'leading-tight font-semibold tracking-tight break-words outline-none',
+            large ? 'text-3xl' : 'text-[1.625rem]',
+          )}
+        >
           {title}
         </h1>
+        {subtitle ? <p className="mt-2 text-[0.9375rem]">{subtitle}</p> : null}
         {description ? (
-          <p className="text-muted-foreground mt-2 max-w-prose text-sm">{description}</p>
+          <p className="text-muted-foreground mt-2 max-w-prose text-[0.9375rem]">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

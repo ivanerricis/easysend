@@ -35,7 +35,8 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System",
-    "instance": "Instance default"
+    "instance": "Instance default",
+    "instanceShort": "Default"
   },
   "language": {
     "label": "Language"

@@ -19,7 +19,6 @@
       "status": "Stato",
       "submissions": "Invii",
       "size": "Ricevuti",
-      "expires": "Scade",
       "actions": "Azioni"
     },
     "received_one": "{{value}} invio",

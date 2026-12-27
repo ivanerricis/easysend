@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { Button } from '@/components/ui/button';
 import { hasErrorCode } from '@/lib/errors';
+import { cn } from '@/lib/utils';
 import { useZodForm } from '../auth/form-errors';
 import { apiErrorText } from '../auth/helpers';
 import { Notice } from '../auth/Notice';
@@ -32,6 +33,8 @@ interface StorageFormProps {
   onFatal?: (error: unknown) => boolean;
   saveLabels?: { local: string; s3: string };
   actionsClassName: string;
+  /** The panel lays the fields out in rows (`form-rows`); the wizard stacks them. */
+  className?: string;
 }
 
 /**
@@ -48,6 +51,7 @@ export function StorageForm({
   onFatal,
   saveLabels,
   actionsClassName,
+  className,
 }: StorageFormProps) {
   const { t } = useTranslation();
   const hasSecret = settings.s3?.hasSecret ?? false;
@@ -122,7 +126,7 @@ export function StorageForm({
   return (
     <form
       noValidate
-      className="max-w-xl space-y-5"
+      className={cn('space-y-5', className)}
       onSubmit={(event) => void (isS3 ? onTest(event) : onSave(event))}
     >
       <FormErrorSummary

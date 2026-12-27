@@ -1,4 +1,4 @@
-import { ChevronRight, Folder, X } from 'lucide-react';
+import { ChevronRight, File, Folder, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -55,12 +55,13 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
   const fileRow = (picked: PickedFile, index: number, label: string) => (
     <li
       key={`${index}-${picked.path}-${picked.file.name}-${picked.file.size}`}
-      className="flex items-center gap-2 md:pl-3"
+      className="flex items-center gap-3 md:min-h-13"
     >
+      <File aria-hidden="true" className="size-5 shrink-0 max-md:hidden" />
       {/* One line from `md` up; on phones the size goes below the name. */}
-      <span className="flex min-w-0 flex-1 flex-col py-2 text-sm max-md:text-base md:flex-row md:items-center md:gap-2">
+      <span className="flex min-w-0 flex-1 flex-col py-2 text-base md:flex-row md:items-center md:gap-3 md:text-[0.9375rem]">
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
-        <span className="text-muted-foreground shrink-0 text-xs tabular-nums max-md:text-sm">
+        <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
           {formatBytes(picked.file.size, i18n.language)}
         </span>
       </span>
@@ -80,7 +81,7 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
 
   return (
     <ul
-      className="divide-border border-border max-h-[max(10rem,calc(100dvh-36rem))] divide-y overflow-y-auto border max-md:-mr-3 max-md:max-h-[60dvh] max-md:divide-y-0 max-md:border-0 max-md:pr-3 max-md:[&>li]:border-b"
+      className="max-h-[max(16rem,calc(100dvh-24rem))] overflow-y-auto max-md:-mr-3 max-md:max-h-[60dvh] max-md:pr-3 [&>li]:border-b"
       aria-label={t('transfers.new.selectedFiles')}
     >
       {folders.map((folder) => (
@@ -90,17 +91,20 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
               <CollapsibleTrigger asChild>
                 <button
                   type="button"
-                  className="hover:bg-muted focus-visible:ring-ring/50 flex min-h-11 min-w-0 flex-1 items-center gap-2 py-2 text-left outline-none md:pl-3 focus-visible:ring-3"
+                  className="hover:bg-muted focus-visible:ring-ring/50 flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 text-left outline-none focus-visible:ring-3 md:min-h-13"
                 >
                   <ChevronRight
                     aria-hidden="true"
                     className="size-4 shrink-0 transition-transform group-data-[state=open]/folder:rotate-90 motion-reduce:transition-none"
                   />
-                  <Folder aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium" title={folder.name}>
+                  <Folder aria-hidden="true" className="size-5 shrink-0" />
+                  <span
+                    className="min-w-0 flex-1 truncate text-[0.9375rem] font-medium"
+                    title={folder.name}
+                  >
                     {folder.name}
                   </span>
-                  <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                  <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
                     {t('common.units.files', { count: folder.items.length })} ·{' '}
                     {formatBytes(folder.bytes, i18n.language)}
                   </span>
@@ -119,7 +123,7 @@ export function SelectedFiles({ files, onRemove, onRemoveFolder, disabled }: Sel
               </Button>
             </div>
             <CollapsibleContent>
-              <ul className="divide-border border-border ml-5 divide-y border-t border-l">
+              <ul className="divide-border divide-y border-t pl-7">
                 {folder.items.map(({ picked, index }) =>
                   fileRow(
                     picked,

@@ -1,11 +1,12 @@
 import type { TransferDetail } from '@easysend/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Mail, Pencil, Trash2, Upload } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Ban, File, Mail, Pencil, Trash2, Upload } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useSession } from '@/app/providers/SessionProvider';
 import { queryKeys } from '@/app/query';
+import { DetailColumns, DetailSection, Fact, Facts } from '@/components/common/Details';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CopyButton } from '@/components/common/CopyButton';
 import { LinkPanel } from '@/components/common/LinkPanel';
@@ -13,7 +14,6 @@ import { HintText } from '@/components/common/HintTooltip';
 import { PageHeader } from '@/components/common/PageHeader';
 import { RowActionsMenu, restoreRowFocus } from '@/components/common/RowActionsMenu';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
-import { StatusBadge } from '@/components/common/StatusBadge';
 import { StatusText } from '@/components/common/StatusText';
 import { usePhoneShell } from '@/components/layout/shell-context';
 import { Button } from '@/components/ui/button';
@@ -29,26 +29,6 @@ import { DownloadLog } from './detail/DownloadLog';
 import { EditTransferDialog } from './detail/EditTransferDialog';
 import { downloadsText, transferTitle } from './list-utils';
 import { ExpiryText } from './ExpiryText';
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0 max-md:border-b max-md:py-3">
-      <dt className="text-muted-foreground text-sm">{label}</dt>
-      <dd className="text-sm break-words max-md:text-base">{children}</dd>
-    </div>
-  );
-}
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="space-y-3">
-      <h2 id={id} className="text-base font-semibold">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 export default function TransferDetailPage() {
   const { id = '' } = useParams();
@@ -135,51 +115,16 @@ export default function TransferDetailPage() {
 
   const title = transferTitle(transfer, t('transfers.list.untitled'));
 
-  const actions = (
-    <>
-      {isDraft ? (
-        <Button asChild>
-          <Link to="/">
-            <Upload aria-hidden="true" />
-            {t('transfers.detail.resumeUpload')}
-          </Link>
-        </Button>
-      ) : null}
-      {isActive ? (
-        <Button type="button" variant="outline" onClick={() => setEditing(true)}>
-          <Pencil aria-hidden="true" />
-          {t('common.actions.edit')}
-        </Button>
-      ) : null}
-      {isActive && transfer.mode === 'email' && !isReceived ? (
-        <Button type="button" variant="outline" disabled={resending} onClick={() => void resend()}>
-          <Mail aria-hidden="true" />
-          {resending ? t('common.actions.working') : t('transfers.detail.resend')}
-        </Button>
-      ) : null}
-      {isActive ? (
-        <Button type="button" variant="outline" onClick={() => setConfirm('revoke')}>
-          <Ban aria-hidden="true" />
-          {t('common.actions.revoke')}
-        </Button>
-      ) : null}
-      <Button type="button" variant="destructive" onClick={() => setConfirm('delete')}>
-        <Trash2 aria-hidden="true" />
-        {t('common.actions.delete')}
-      </Button>
-    </>
-  );
-
-  const phoneMenu = (
+  const menu = (hideEdit: boolean) => (
     <RowActionsMenu
-      variant="ghost"
+      variant={hideEdit ? 'outline' : 'ghost'}
       label={t('transfers.actions.menu', { title })}
       actions={[
         {
           key: 'edit',
           label: t('common.actions.edit'),
           icon: Pencil,
-          hidden: !isActive,
+          hidden: !isActive || hideEdit,
           onSelect: () => setEditing(true),
         },
         {
@@ -208,159 +153,190 @@ export default function TransferDetailPage() {
       ]}
     />
   );
-  const restoreFocus = phone ? { onCloseAutoFocus: restoreRowFocus } : {};
+  const status = (
+    <StatusText status={transfer.status}>
+      <span className="text-muted-foreground">
+        <ExpiryText status={transfer.status} expiresAt={transfer.expiresAt} />
+      </span>
+    </StatusText>
+  );
 
   return (
     <>
-      <PageHeader title={title} actions={actions} phoneActions={phoneMenu} />
-      <div className="max-w-4xl space-y-8">
-        {phone ? (
-          <p className="text-base">
-            <StatusText status={transfer.status}>
-              <span className="text-muted-foreground">
-                <ExpiryText status={transfer.status} expiresAt={transfer.expiresAt} />
-              </span>
-            </StatusText>
-          </p>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <StatusBadge status={transfer.status} />
-            <Button asChild variant="link" className="px-0 underline underline-offset-4">
-              <Link to="/transfers">{t('transfers.detail.backToList')}</Link>
-            </Button>
-          </div>
-        )}
-
-        {isDraft ? (
-          <p className="border-border border p-4 text-sm">{t('transfers.detail.draftNotice')}</p>
-        ) : null}
-        {isDraft && phone ? (
-          <Button asChild className="h-12 w-full">
-            <Link to="/">
-              <Upload aria-hidden="true" />
-              {t('transfers.detail.resumeUpload')}
-            </Link>
-          </Button>
-        ) : null}
-
-        {isReceived ? (
-          <Section id="sender-heading" title={t('transfers.detail.sender')}>
-            <dl className="border-border grid gap-x-6 max-md:grid-cols-2 max-md:gap-x-5 md:grid-cols-2 md:gap-y-4 md:border md:p-4">
-              <Fact label={t('transfers.detail.senderName')}>
-                {transfer.senderName ?? t('transfers.detail.anonymousSender')}
-              </Fact>
-              <Fact label={t('transfers.detail.senderEmail')}>
-                {transfer.senderEmail ?? t('transfers.detail.anonymousSender')}
-              </Fact>
-            </dl>
-            {transfer.uploadRequestId ? (
-              <p className="text-sm">
-                {t('transfers.detail.receivedVia')}:{' '}
-                <Link
-                  to={`/requests/${transfer.uploadRequestId}`}
-                  className="underline underline-offset-4"
-                >
-                  {t('transfers.detail.openRequest')}
+      <PageHeader
+        title={title}
+        back={{ to: '/transfers', label: t('transfers.detail.backToList') }}
+        subtitle={status}
+        phoneActions={menu(false)}
+        actions={
+          <>
+            {isDraft ? (
+              <Button asChild>
+                <Link to="/">
+                  <Upload aria-hidden="true" />
+                  {t('transfers.detail.resumeUpload')}
                 </Link>
-              </p>
+              </Button>
             ) : null}
-          </Section>
-        ) : null}
+            {isActive ? (
+              <Button type="button" variant="outline" onClick={() => setEditing(true)}>
+                <Pencil aria-hidden="true" />
+                {t('common.actions.edit')}
+              </Button>
+            ) : null}
+            {menu(true)}
+          </>
+        }
+      />
+      {isDraft ? (
+        <div className="mb-8 space-y-4">
+          <p className="bg-muted p-4 text-[0.9375rem]">{t('transfers.detail.draftNotice')}</p>
+          {phone ? (
+            <Button asChild className="h-12 w-full">
+              <Link to="/">
+                <Upload aria-hidden="true" />
+                {t('transfers.detail.resumeUpload')}
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      <DetailColumns
+        panel={
+          <>
+            {isActive && transfer.shareUrl ? (
+              <DetailSection id="share-heading" title={t('transfers.detail.shareLink')}>
+                <LinkPanel
+                  id="share-url"
+                  url={transfer.shareUrl}
+                  copyLabel={t('transfers.success.copyLink')}
+                  title={title}
+                  aria-labelledby="share-heading"
+                />
+              </DetailSection>
+            ) : null}
 
-        {isActive && transfer.shareUrl ? (
-          <Section id="share-heading" title={t('transfers.detail.shareLink')}>
-            <LinkPanel
-              id="share-url"
-              url={transfer.shareUrl}
-              copyLabel={t('transfers.success.copyLink')}
-              title={title}
-              aria-labelledby="share-heading"
-            />
-          </Section>
-        ) : null}
-
-        <Section id="facts-heading" title={t('transfers.detail.details')}>
-          <dl className="border-border grid gap-x-6 max-md:grid-cols-2 max-md:gap-x-5 md:grid-cols-2 md:gap-y-4 md:border md:p-4 lg:grid-cols-3">
-            <Fact label={t('transfers.detail.mode')}>{t(`transfers.mode.${transfer.mode}`)}</Fact>
-            <Fact label={t('transfers.detail.created')}>
-              {formatDateTime(transfer.createdAt, locale)}
-            </Fact>
-            {!isDraft ? (
-              <Fact label={t('transfers.detail.expires')}>
-                {transfer.expiresAt === null ? (
-                  t('common.neverExpires')
-                ) : (
-                  <>
-                    <time dateTime={new Date(transfer.expiresAt * 1000).toISOString()}>
-                      {formatDateTime(transfer.expiresAt, locale)}
-                    </time>{' '}
+            <DetailSection id="facts-heading" title={t('transfers.detail.details')}>
+              <Facts>
+                <Fact label={t('transfers.detail.mode')}>
+                  {t(`transfers.mode.${transfer.mode}`)}
+                </Fact>
+                <Fact label={t('transfers.detail.created')}>
+                  {formatDateTime(transfer.createdAt, locale)}
+                </Fact>
+                {!isDraft ? (
+                  <Fact label={t('transfers.detail.expires')}>
+                    {transfer.expiresAt === null ? (
+                      t('common.neverExpires')
+                    ) : (
+                      <>
+                        <time dateTime={new Date(transfer.expiresAt * 1000).toISOString()}>
+                          {formatDateTime(transfer.expiresAt, locale)}
+                        </time>{' '}
+                        <span className="text-muted-foreground">
+                          ({formatRelative(transfer.expiresAt, locale)})
+                        </span>
+                      </>
+                    )}
+                  </Fact>
+                ) : null}
+                <Fact label={t('transfers.detail.size')}>
+                  <span className="tabular-nums">{formatBytes(transfer.totalBytes, locale)}</span> ·{' '}
+                  {t('common.units.files', { count: transfer.fileCount })}
+                </Fact>
+                <Fact label={t('transfers.detail.downloads')}>
+                  <span className="tabular-nums">{downloadsText(transfer)}</span>
+                  {transfer.maxDownloads === null ? (
                     <span className="text-muted-foreground">
-                      ({formatRelative(transfer.expiresAt, locale)})
+                      {' '}
+                      ({t('transfers.detail.unlimited')})
                     </span>
-                  </>
-                )}
-              </Fact>
+                  ) : null}
+                </Fact>
+                <Fact label={t('transfers.detail.password')}>
+                  {transfer.hasPassword
+                    ? t('transfers.detail.passwordSet')
+                    : t('transfers.detail.passwordNone')}
+                </Fact>
+                <Fact label={t('transfers.detail.firstDownload')}>
+                  {transfer.firstDownloadedAt
+                    ? formatDateTime(transfer.firstDownloadedAt, locale)
+                    : t('transfers.detail.never')}
+                </Fact>
+                {showOwner ? (
+                  <Fact label={t('transfers.detail.owner')}>{transfer.ownerEmail}</Fact>
+                ) : null}
+              </Facts>
+            </DetailSection>
+            {isReceived ? (
+              <DetailSection id="sender-heading" title={t('transfers.detail.sender')}>
+                <Facts>
+                  <Fact label={t('transfers.detail.senderName')}>
+                    {transfer.senderName ?? t('transfers.detail.anonymousSender')}
+                  </Fact>
+                  <Fact label={t('transfers.detail.senderEmail')}>
+                    {transfer.senderEmail ?? t('transfers.detail.anonymousSender')}
+                  </Fact>
+                </Facts>
+                {transfer.uploadRequestId ? (
+                  <p className="text-sm">
+                    {t('transfers.detail.receivedVia')}:{' '}
+                    <Link
+                      to={`/requests/${transfer.uploadRequestId}`}
+                      className="underline underline-offset-4"
+                    >
+                      {t('transfers.detail.openRequest')}
+                    </Link>
+                  </p>
+                ) : null}
+              </DetailSection>
             ) : null}
-            <Fact label={t('transfers.detail.size')}>
-              <span className="md:font-mono">{formatBytes(transfer.totalBytes, locale)}</span> ·{' '}
-              {t('common.units.files', { count: transfer.fileCount })}
-            </Fact>
-            <Fact label={t('transfers.detail.downloads')}>
-              <span className="md:font-mono">{downloadsText(transfer)}</span>
-              {transfer.maxDownloads === null ? (
-                <span className="text-muted-foreground"> ({t('transfers.detail.unlimited')})</span>
-              ) : null}
-            </Fact>
-            <Fact label={t('transfers.detail.password')}>
-              {transfer.hasPassword
-                ? t('transfers.detail.passwordSet')
-                : t('transfers.detail.passwordNone')}
-            </Fact>
-            <Fact label={t('transfers.detail.firstDownload')}>
-              {transfer.firstDownloadedAt
-                ? formatDateTime(transfer.firstDownloadedAt, locale)
-                : t('transfers.detail.never')}
-            </Fact>
-            {showOwner ? (
-              <Fact label={t('transfers.detail.owner')}>{transfer.ownerEmail}</Fact>
-            ) : null}
-          </dl>
-        </Section>
-
+          </>
+        }
+      >
         {transfer.message ? (
-          <Section id="message-heading" title={t('transfers.detail.message')}>
-            <p className="border-border text-sm break-words whitespace-pre-wrap max-md:text-base md:border md:p-4">
+          <DetailSection id="message-heading" title={t('transfers.detail.message')}>
+            <p className="text-base break-words whitespace-pre-wrap md:bg-muted md:p-4">
               {transfer.message}
             </p>
-          </Section>
+          </DetailSection>
         ) : null}
 
-        <Section id="files-heading" title={t('transfers.detail.files')}>
+        <DetailSection
+          id="files-heading"
+          title={t('transfers.detail.files')}
+          aside={`${t('common.units.files', { count: transfer.fileCount })} · ${formatBytes(transfer.totalBytes, locale)}`}
+        >
           {transfer.files.length === 0 ? (
             <p className="text-muted-foreground text-sm">{t('transfers.detail.noFiles')}</p>
           ) : (
             <FileTree
               files={transfer.files}
               defaultOpen={phone ? false : undefined}
-              fileRowClassName="flex items-center gap-x-4 gap-y-1 py-2 max-md:min-h-13 md:flex-wrap md:pl-3"
+              fileRowClassName="flex items-center gap-x-4 gap-y-1 py-2 min-h-13"
               renderFile={(file, folder) => (
                 <>
-                  <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere] max-md:text-base md:basis-48">
-                    {file.name}
-                    {folder ? (
-                      <span className="text-muted-foreground block text-sm">{folder}</span>
-                    ) : null}
+                  <File aria-hidden="true" className="size-5 shrink-0 max-md:hidden" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-x-4 min-[90rem]:flex-row min-[90rem]:items-center">
+                    <span className="min-w-0 flex-1 text-base [overflow-wrap:anywhere] md:text-[0.9375rem]">
+                      {file.name}
+                      {folder ? (
+                        <span className="text-muted-foreground text-sm max-md:block">
+                          {' '}
+                          {folder}
+                        </span>
+                      ) : null}
+                    </span>
+                    {/* The checksum is for a computer: a phone has no way to verify it. */}
+                    <span className="hidden lg:block">
+                      <HintText content={file.sha256}>
+                        <code className="text-muted-foreground font-mono text-xs">
+                          SHA-256 {file.sha256.slice(0, 12)}…
+                        </code>
+                      </HintText>
+                    </span>
                   </span>
-                  <span className="text-muted-foreground font-mono text-xs">
-                    {formatBytes(file.sizeBytes, locale)}
-                  </span>
-                  {/* The checksum is for a computer: a phone has no way to verify it. */}
-                  <span className="hidden items-center md:flex">
-                    <HintText content={file.sha256}>
-                      <code className="text-muted-foreground font-mono text-xs">
-                        SHA-256 {file.sha256.slice(0, 12)}…
-                      </code>
-                    </HintText>
+                  <span className="hidden lg:block">
                     <CopyButton
                       value={file.sha256}
                       variant="ghost"
@@ -369,6 +345,9 @@ export default function TransferDetailPage() {
                     >
                       <span className="sr-only">{t('common.actions.copy')}</span>
                     </CopyButton>
+                  </span>
+                  <span className="text-muted-foreground min-w-18 text-right text-sm tabular-nums">
+                    {formatBytes(file.sizeBytes, locale)}
                   </span>
                   {isDraft ? (
                     <Button
@@ -380,9 +359,7 @@ export default function TransferDetailPage() {
                     >
                       <Trash2 aria-hidden="true" />
                     </Button>
-                  ) : (
-                    <span className="w-2 max-md:hidden" />
-                  )}
+                  ) : null}
                 </>
               )}
             />
@@ -390,19 +367,17 @@ export default function TransferDetailPage() {
           {isDraft && transfer.uploads.length > 0 ? (
             <div className="space-y-2">
               <h3 className="text-sm font-medium">{t('transfers.detail.uploads')}</h3>
-              <ul className="divide-border border-border divide-y max-md:border-y md:border">
+              <ul className="divide-y border-y">
                 {transfer.uploads.map((upload) => (
                   <li
                     key={upload.id}
-                    className="flex flex-wrap justify-between gap-2 py-2.5 md:px-3 md:py-2 text-sm"
+                    className="flex flex-wrap justify-between gap-2 py-3 text-[0.9375rem]"
                   >
                     <span className="min-w-0 break-all">
                       {displayPath(upload.path, upload.fileName)}
                     </span>
                     <span className="text-muted-foreground">
-                      <span className="font-mono text-xs">
-                        {formatBytes(upload.totalSize, locale)}
-                      </span>{' '}
+                      <span className="tabular-nums">{formatBytes(upload.totalSize, locale)}</span>{' '}
                       · {t(`transfers.detail.uploadStatus.${upload.status}`)}
                     </span>
                   </li>
@@ -410,18 +385,18 @@ export default function TransferDetailPage() {
               </ul>
             </div>
           ) : null}
-        </Section>
+        </DetailSection>
 
         {transfer.mode === 'email' && !isReceived ? (
-          <Section id="recipients-heading" title={t('transfers.detail.recipients')}>
+          <DetailSection id="recipients-heading" title={t('transfers.detail.recipients')}>
             {transfer.recipients.length === 0 ? (
               <p className="text-muted-foreground text-sm">{t('transfers.detail.noRecipients')}</p>
             ) : (
-              <ul className="divide-border border-border divide-y max-md:border-y md:border">
+              <ul className="divide-y border-y">
                 {transfer.recipients.map((recipient) => (
                   <li
                     key={recipient.email}
-                    className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2.5 md:px-3 md:py-2 text-sm"
+                    className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3 text-[0.9375rem]"
                   >
                     <span className="min-w-0 break-all">{recipient.email}</span>
                     <span className="text-muted-foreground">
@@ -435,22 +410,22 @@ export default function TransferDetailPage() {
                 ))}
               </ul>
             )}
-          </Section>
+          </DetailSection>
         ) : null}
 
         {!isDraft ? (
-          <Section id="log-heading" title={t('transfers.detail.downloadLog')}>
+          <DetailSection id="log-heading" title={t('transfers.detail.downloadLog')}>
             <DownloadLog transferId={transfer.id} />
-          </Section>
+          </DetailSection>
         ) : null}
-      </div>
+      </DetailColumns>
 
       {isActive ? (
         <EditTransferDialog
           transfer={transfer}
           open={editing}
           onOpenChange={setEditing}
-          {...restoreFocus}
+          onCloseAutoFocus={restoreRowFocus}
         />
       ) : null}
 
@@ -461,7 +436,7 @@ export default function TransferDetailPage() {
         description={t('transfers.detail.revokeDescription')}
         confirmLabel={t('common.actions.revoke')}
         destructive
-        {...restoreFocus}
+        onCloseAutoFocus={restoreRowFocus}
         onConfirm={revoke}
       />
       <ConfirmDialog
@@ -475,7 +450,7 @@ export default function TransferDetailPage() {
         )}
         confirmLabel={t('common.actions.delete')}
         destructive
-        {...restoreFocus}
+        onCloseAutoFocus={restoreRowFocus}
         onConfirm={remove}
       />
       <ConfirmDialog

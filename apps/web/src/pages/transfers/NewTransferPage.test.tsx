@@ -136,6 +136,7 @@ describe('NewTransferPage form', () => {
   it('checks the minimum password length', async () => {
     const { api } = await renderPage();
     pickFiles([photo]);
+    fireEvent.click(screen.getByRole('button', { name: /^Password/ }));
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'short' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
     expect((await screen.findAllByText(/at least 8 characters/)).length).toBeGreaterThan(0);
@@ -176,6 +177,7 @@ describe('NewTransferPage upload flow', () => {
       }),
     });
     pickFiles([photo]);
+    fireEvent.click(screen.getByRole('button', { name: /^Title and message/ }));
     fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'Holiday' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
 
@@ -315,6 +317,7 @@ describe('NewTransferPage upload flow', () => {
       'POST /api/transfers/draft1/finalize': makeTransferDetail({ id: 'draft1' }),
     });
     pickFiles([photo]);
+    fireEvent.click(screen.getByRole('button', { name: /^Password/ }));
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'correct horse' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
     await screen.findByRole('heading', { name: 'Your transfer is ready' });

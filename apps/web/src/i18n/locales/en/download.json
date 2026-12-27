@@ -3,8 +3,8 @@
   "loading": "Loading transfer…",
   "sentBy": "Sent by {{name}}",
   "untitled": "Files shared with you",
-  "contents": "Contents",
   "availability": "Availability",
+  "availableUntil": "Available until",
   "messageLabel": "Message from the sender",
   "expires": "Available until {{date}} ({{relative}})",
   "expiresNever": "Always available",
@@ -16,7 +16,6 @@
   "limitSoon": "Only {{remaining}} downloads left. Each download that starts from the beginning counts, even if you do not finish it.",
   "attachmentNote": "Files are delivered as attachments and are never opened in the browser.",
   "files": {
-    "heading": "Files",
     "selectAll": "Select all files",
     "selectFile": "Select {{name}}",
     "selectedCount_one": "{{count}} file selected",
@@ -27,9 +26,6 @@
     "chooseSome": "Choose the files to download"
   },
   "zip": {
-    "all": "Download all as ZIP",
-    "selected": "Download selected as ZIP",
-    "needSelection": "Select at least one file to download a ZIP of the selection.",
     "allShort": "Download all",
     "some_one": "Download {{count}} file",
     "some_other": "Download {{count}} files"

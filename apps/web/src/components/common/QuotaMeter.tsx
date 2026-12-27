@@ -19,20 +19,22 @@ export function QuotaMeter({ usedBytes, quotaBytes, className }: QuotaMeterProps
   const nearlyFull = percent !== null && percent >= 90;
   return (
     <div className={cn('space-y-1.5', className)}>
-      <p className="text-xs font-medium">{t('common.quota.label')}</p>
+      <div className="flex flex-wrap justify-between gap-x-3 text-xs">
+        <p className="font-medium">{t('common.quota.label')}</p>
+        <p className="text-muted-foreground tabular-nums">
+          {quotaBytes
+            ? t('common.quota.usedOf', { used, quota: formatBytes(quotaBytes, i18n.language) })
+            : t('common.quota.unlimited', { used })}
+        </p>
+      </div>
       {percent !== null ? (
         <Progress
           value={percent}
           aria-label={t('common.quota.label')}
           aria-valuetext={`${percent}%`}
-          className="h-2"
+          className="h-1.5 *:data-[slot=progress-indicator]:bg-accent"
         />
       ) : null}
-      <p className="text-muted-foreground text-xs">
-        {quotaBytes
-          ? t('common.quota.usedOf', { used, quota: formatBytes(quotaBytes, i18n.language) })
-          : t('common.quota.unlimited', { used })}
-      </p>
       {nearlyFull ? <p className="text-destructive text-xs">{t('common.quota.full')}</p> : null}
     </div>
   );

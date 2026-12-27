@@ -42,7 +42,7 @@ interface RowActionsMenuProps {
   /** Accessible name of the trigger, e.g. "Actions for ada@example.com". */
   label: string;
   actions: readonly RowAction[];
-  /** `ghost` in the borderless rows and title bars of phones. */
+  /** `outline` next to other buttons (title of a page). */
   variant?: 'outline' | 'ghost';
 }
 
@@ -54,7 +54,7 @@ interface RowActionsMenuProps {
 export function RowActionsMenu({
   label,
   actions: all,
-  variant: triggerVariant = 'outline',
+  variant: triggerVariant = 'ghost',
 }: RowActionsMenuProps) {
   const actions = all.filter((action) => !action.hidden);
   const pending = useRef<(() => void) | null>(null);

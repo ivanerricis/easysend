@@ -40,6 +40,8 @@ const CARD_WIDTH = {
   default: 'max-w-xl',
   /** Setup wizard (48rem). */
   wide: 'max-w-3xl',
+  /** Download page: two columns on the page itself, without a box. */
+  page: 'max-w-[71.25rem]',
 } as const;
 
 export type PublicCardWidth = keyof typeof CARD_WIDTH;
@@ -49,7 +51,8 @@ const PublicWidthContext = createContext<((width: PublicCardWidth) => void) | nu
 
 /**
  * Centered content box of the public pages (a bordered card on the page background; no box on phones).
- * `width`: `narrow` (28rem), `default` (36rem), `wide` (48rem, setup wizard).
+ * `width`: `narrow` (28rem), `default` (36rem), `wide` (48rem, setup wizard),
+ * `page` (71.25rem, no box: the download page).
  */
 export function PublicCard({
   width = 'default',
@@ -66,7 +69,8 @@ export function PublicCard({
   return (
     <div
       className={cn(
-        'bg-card text-card-foreground w-full max-md:bg-transparent md:border md:p-8',
+        'text-card-foreground w-full',
+        width !== 'page' && 'md:bg-card md:border md:p-8',
         CARD_WIDTH[width],
         className,
       )}
