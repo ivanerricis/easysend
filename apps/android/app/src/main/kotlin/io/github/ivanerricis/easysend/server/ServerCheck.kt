@@ -6,7 +6,8 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 enum class CheckResult { OK, NO_ANSWER, NOT_EASYSEND, CERTIFICATE }
 
@@ -28,7 +29,9 @@ object ServerCheck {
     fun check(origin: String, userAgent: String): CheckResult = try {
         val request = Request.Builder().url("$origin/api/health").header("User-Agent", userAgent).build()
         client.newCall(request).execute().use { classify(it.code, it.peekBody(MAX_BODY).string()) }
-    } catch (_: SSLException) {
+    } catch (_: SSLHandshakeException) {
+        CheckResult.CERTIFICATE
+    } catch (_: SSLPeerUnverifiedException) {
         CheckResult.CERTIFICATE
     } catch (_: IOException) {
         CheckResult.NO_ANSWER

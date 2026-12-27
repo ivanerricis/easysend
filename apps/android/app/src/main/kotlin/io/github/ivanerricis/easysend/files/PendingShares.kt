@@ -16,5 +16,8 @@ class PendingShares {
     fun take(): List<UploadFile> = files.toList().also { files.clear() }
 
     @Synchronized
+    fun isEmpty(): Boolean = files.isEmpty()
+
+    @Synchronized
     fun clear() = files.clear()
 }

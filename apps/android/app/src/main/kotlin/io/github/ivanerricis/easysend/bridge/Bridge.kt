@@ -66,7 +66,9 @@ class Bridge(private val app: App, private val host: BridgeHost) {
     /** Hands the files of the Share menu to the send page, if it is waiting and nothing is going on. */
     fun flushShares() {
         val reply = listener ?: return
-        if (uploads.manager.status() != null) return
+        val status = uploads.manager.status()
+        if (status?.phase == "done") return sendState(reply)
+        if (status != null) return
         val files = app.shares.take()
         if (files.isNotEmpty()) reply.send(message("shared").put("files", app.files.add(files)))
     }
@@ -74,7 +76,11 @@ class Bridge(private val app: App, private val host: BridgeHost) {
     private fun handle(message: PageMessage, reply: JavaScriptReplyProxy) {
         when (message) {
             is PageMessage.Hello -> hello(message.user, reply)
-            PageMessage.Bye -> detach()
+            PageMessage.Bye -> {
+                detach()
+                // As in the browser: once seen, a result is gone with the page.
+                uploads.command { forgetDone() }
+            }
             is PageMessage.Pick -> pick(message, reply)
             is PageMessage.Start -> start(message)
             PageMessage.Pause -> uploads.command { pause() }
@@ -99,7 +105,6 @@ class Bridge(private val app: App, private val host: BridgeHost) {
     }
 
     private fun hello(user: String, reply: JavaScriptReplyProxy) {
-        val current = page
         // Someone else signed in after the session ended: the upload is not theirs to see.
         if (app.prefs.user != user) {
             uploads.command {
@@ -108,8 +113,15 @@ class Bridge(private val app: App, private val host: BridgeHost) {
             }
             app.prefs.user = user
         }
+        sendState(reply)
+    }
+
+    private fun sendState(reply: JavaScriptReplyProxy) {
+        val current = page
         // After the commands already queued, so that the state includes them.
         uploads.command {
+            // New files to send: the last result makes room for them.
+            if (!app.shares.isEmpty()) forgetDone()
             main.post {
                 if (current != page) return@post
                 listener = reply
@@ -125,6 +137,12 @@ class Bridge(private val app: App, private val host: BridgeHost) {
                 reply.send(message("state").put("v", 1).put("events", events).put("shared", app.files.add(shared)))
             }
         }
+    }
+
+    private fun UploadManager.forgetDone() {
+        if (status()?.phase != "done") return
+        dismiss()
+        uploads.forgetIfGone()
     }
 
     private fun detach() {

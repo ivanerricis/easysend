@@ -46,6 +46,9 @@ class UploadJobService : JobService() {
         return true
     }
 
+    /** Nothing to do: a request that dies with the old network is sent again on the new one. */
+    override fun onNetworkChanged(params: JobParameters) = Unit
+
     companion object {
         const val ID = 1
 

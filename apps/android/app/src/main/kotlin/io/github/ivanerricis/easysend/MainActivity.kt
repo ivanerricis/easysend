@@ -238,7 +238,8 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     private fun shareArrived(files: Int, unreadable: Int) {
         if (unreadable > 0) toast(resources.getQuantityString(R.plurals.unreadable_files, unreadable, unreadable))
         if (files == 0) return
-        if (app.uploads.manager.status() != null) {
+        val phase = app.uploads.manager.status()?.phase
+        if (phase != null && phase != "done") {
             toast(R.string.share_waiting)
             return
         }

@@ -8,6 +8,13 @@ val projectVersion: String =
         .find(providers.fileContents(layout.projectDirectory.file("../../../package.json")).asText.get())!!
         .groupValues[1]
 
+/** Release signing, from the environment: without all three the release APK is unsigned. */
+fun signingValue(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotEmpty() }
+
+val keystoreFile = signingValue("ANDROID_KEYSTORE_FILE")
+val keystorePassword = signingValue("ANDROID_KEYSTORE_PASSWORD")
+val signingKeyAlias = signingValue("ANDROID_KEY_ALIAS")
+
 android {
     namespace = "io.github.ivanerricis.easysend"
     compileSdk = 37
@@ -21,8 +28,21 @@ android {
         versionCode = projectVersion.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
     }
 
+    signingConfigs {
+        if (keystoreFile != null && keystorePassword != null && signingKeyAlias != null) {
+            create("release") {
+                storeFile = file(keystoreFile)
+                storePassword = keystorePassword
+                keyAlias = signingKeyAlias
+                // One password for the store and the key, as PKCS12 wants.
+                keyPassword = keystorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

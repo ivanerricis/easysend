@@ -37,30 +37,30 @@ interface AppError {
 
 ## Page to app
 
-| Message | Meaning |
-| --- | --- |
-| `{type:"hello", v:1, user:string}` | The send page is on screen. `user` is the id of who is signed in: an upload of someone else is forgotten. Answered with `state`. From now on this page gets `event` and `shared`. |
-| `{type:"bye"}` | The send page is gone: no more `event` or `shared` until the next `hello`. |
-| `{type:"pick", request:string, kind:"files"\|"folder"}` | Opens the system picker. Always answered with `picked`. |
-| `{type:"start", create:object, files:string[], chunkSize:number}` | Starts an upload. `create` is the body of `POST /api/transfers`, `files` are ids, in order. Ignored while another upload exists. |
-| `{type:"pause"}` `{type:"resume"}` | As in the web runner. |
-| `{type:"retry", files?:string[]}` | After an error: sends what is missing. `files` replace, in order, the files with `needsPick` that are not uploaded. |
-| `{type:"cancel"}` | Stops, deletes the draft from the server, forgets the upload. |
-| `{type:"dismiss"}` | The result (or an error without a draft) was seen: forget the upload. Pending shared files follow. |
-| `{type:"share", url:string, title?:string}` | Opens the system share sheet. |
-| `{type:"theme", background:string, dark:boolean}` | `background` is `#rrggbb`: colours of the system bars. |
-| `{type:"logout"}` | The session is over: stop the upload, delete everything the app keeps about it. |
-| `{type:"changeServer"}` | Opens the screen that asks for the address. |
-| `{type:"saveText", name:string, text:string}` | Writes a `text/plain` file in Downloads. `text` of at most 100 KB; a longer one is ignored. |
+| Message                                                           | Meaning                                                                                                                                                                           |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{type:"hello", v:1, user:string}`                                | The send page is on screen. `user` is the id of who is signed in: an upload of someone else is forgotten. Answered with `state`. From now on this page gets `event` and `shared`. |
+| `{type:"bye"}`                                                    | The send page is gone: no more `event` or `shared` until the next `hello`. A finished upload is forgotten.                                                                        |
+| `{type:"pick", request:string, kind:"files"\|"folder"}`           | Opens the system picker. Always answered with `picked`.                                                                                                                           |
+| `{type:"start", create:object, files:string[], chunkSize:number}` | Starts an upload. `create` is the body of `POST /api/transfers`, `files` are ids, in order. Ignored while another upload exists.                                                  |
+| `{type:"pause"}` `{type:"resume"}`                                | As in the web runner.                                                                                                                                                             |
+| `{type:"retry", files?:string[]}`                                 | After an error: sends what is missing. `files` replace, in order, the files with `needsPick` that are not uploaded.                                                               |
+| `{type:"cancel"}`                                                 | Stops, deletes the draft from the server, forgets the upload.                                                                                                                     |
+| `{type:"dismiss"}`                                                | The result (or an error without a draft) was seen: forget the upload. Pending shared files follow.                                                                                |
+| `{type:"share", url:string, title?:string}`                       | Opens the system share sheet.                                                                                                                                                     |
+| `{type:"theme", background:string, dark:boolean}`                 | `background` is `#rrggbb`: colours of the system bars.                                                                                                                            |
+| `{type:"logout"}`                                                 | The session is over: stop the upload, delete everything the app keeps about it.                                                                                                   |
+| `{type:"changeServer"}`                                           | Opens the screen that asks for the address.                                                                                                                                       |
+| `{type:"saveText", name:string, text:string}`                     | Writes a `text/plain` file in Downloads. `text` of at most 100 KB; a longer one is ignored.                                                                                       |
 
 ## App to page
 
-| Message | Meaning |
-| --- | --- |
-| `{type:"state", v:1, events:RunnerEvent[], shared:AppFile[]}` | Answer to `hello`. `events`, applied to the initial state, give the upload as it is now; empty when there is none. `shared`: files that arrived from the Share menu, handed over once. |
-| `{type:"event", event:RunnerEvent}` | Something happened. `progress` at most every 100 ms per file. |
-| `{type:"picked", request:string, files:AppFile[], unreadable:string[]}` | Answer to `pick`. Both empty when the person closed the picker. |
-| `{type:"shared", files:AppFile[]}` | Files shared while the send page is on screen and no upload exists. |
+| Message                                                                 | Meaning                                                                                                                                                                                |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{type:"state", v:1, events:RunnerEvent[], shared:AppFile[]}`           | Answer to `hello`. `events`, applied to the initial state, give the upload as it is now; empty when there is none. `shared`: files that arrived from the Share menu, handed over once. |
+| `{type:"event", event:RunnerEvent}`                                     | Something happened. `progress` at most every 100 ms per file.                                                                                                                          |
+| `{type:"picked", request:string, files:AppFile[], unreadable:string[]}` | Answer to `pick`. Both empty when the person closed the picker.                                                                                                                        |
+| `{type:"shared", files:AppFile[]}`                                      | Files shared while the send page is on screen and no upload exists.                                                                                                                    |
 
 ## Rules
 
@@ -74,4 +74,5 @@ interface AppError {
   and offers "Retry".
 - The ids of the files stay valid until `logout` or the end of the process: after `cancel` the form
   still has the files and can start again.
-- Files shared while an upload exists wait for `dismiss`, `cancel` or `done` followed by `dismiss`.
+- Files shared while an upload exists wait until it is over. If it is already done, its result makes
+  room for them: a page on screen gets a new `state`, which replaces what it shows.
