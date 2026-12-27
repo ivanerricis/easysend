@@ -61,7 +61,7 @@ export function DownloadLog({ transferId }: { transferId: string }) {
             <TableRow key={entry.id}>
               <TableCell>{formatDateTime(entry.createdAt, locale)}</TableCell>
               <TableCell className="whitespace-normal break-all">{target(entry)}</TableCell>
-              <TableCell className="text-right font-mono text-xs">
+              <TableCell className="text-right tabular-nums">
                 {formatBytes(entry.bytesSent, locale)}
               </TableCell>
               <TableCell className="max-w-64 truncate">

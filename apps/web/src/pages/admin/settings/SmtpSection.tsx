@@ -76,7 +76,7 @@ export function SmtpSection({ smtp }: { smtp: SmtpSettingsPublic | null }) {
   return (
     <form
       noValidate
-      className="max-w-xl space-y-5"
+      className="form-rows space-y-5"
       onSubmit={(event) =>
         void handleSubmit((payload) => {
           setSaveError(null);

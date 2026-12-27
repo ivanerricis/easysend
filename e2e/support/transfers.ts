@@ -28,12 +28,31 @@ export async function fillTransferForm(page: Page, options: NewTransferOptions):
       await input.press('Enter');
     }
   }
+  // The optional settings are rows that open their fields.
+  if (options.title || options.message) await openOption(page, 'Titolo e messaggio');
   if (options.title) await page.getByLabel('Titolo').fill(options.title);
   if (options.message) await page.getByLabel('Messaggio').fill(options.message);
+  if (options.password) await openOption(page, 'Password');
   if (options.password) await page.getByLabel(/^Password/).fill(options.password);
   if (options.maxDownloads) {
+    await openOption(page, 'Limite di download');
     await page.getByLabel('Limite di download').fill(String(options.maxDownloads));
   }
+}
+
+/** Opens an optional setting of the "Invia file" form. */
+export async function openOption(page: Page, label: string): Promise<void> {
+  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+}
+
+/** Chooses an entry of the ⋯ menu of a detail page. */
+export async function chooseDetailAction(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^Azioni per / })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
 /** Submits the form (link or email mode) and returns the share URL once the transfer is ready. */

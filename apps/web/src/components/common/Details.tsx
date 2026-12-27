@@ -1,3 +1,4 @@
+import { useSidePanel } from '@/hooks/use-mobile';
 import type { ReactNode } from 'react';
 
 /**
@@ -5,12 +6,20 @@ import type { ReactNode } from 'react';
  * the facts on the right. Below `xl` one column with the panel first, which is also its reading order.
  */
 export function DetailColumns({ panel, children }: { panel: ReactNode; children: ReactNode }) {
+  const side = useSidePanel();
+  const aside = (
+    <div key="panel" className="min-w-0 space-y-8 md:border md:p-6 xl:sticky xl:top-8">
+      {panel}
+    </div>
+  );
+  const main = (
+    <div key="main" className="min-w-0 space-y-8">
+      {children}
+    </div>
+  );
   return (
     <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_23.75rem] xl:items-start xl:gap-10">
-      <div className="min-w-0 space-y-8 md:border md:p-6 xl:sticky xl:top-8 xl:order-1">
-        {panel}
-      </div>
-      <div className="min-w-0 space-y-8">{children}</div>
+      {side ? [main, aside] : [aside, main]}
     </div>
   );
 }

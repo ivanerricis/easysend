@@ -246,6 +246,30 @@ export default function NewTransferPage() {
     );
   }
 
+  // On phones the chosen files come before the buttons that add more. The order is the DOM order.
+  const fileList = (
+    <div key="files" className={cn('space-y-2', !phone && !filled && 'sr-only')}>
+      <h2 id="files-heading" className="text-base font-semibold">
+        {filled ? (
+          <FilesTotal count={files.length} bytes={total} />
+        ) : (
+          t('transfers.new.filesHeading')
+        )}
+      </h2>
+      <SelectedFiles files={files} onRemove={removeFile} onRemoveFolder={removeFolder} />
+    </div>
+  );
+  const dropzone = (
+    <Dropzone
+      key="dropzone"
+      onFiles={addFiles}
+      buttonId={CHOOSE_BUTTON_ID}
+      hasFiles={filled}
+      invalid={filesError !== null}
+      describedBy="files-limits"
+    />
+  );
+
   return (
     <>
       <PageHeader
@@ -297,30 +321,7 @@ export default function NewTransferPage() {
             />
             <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_25rem] xl:items-start xl:gap-10">
               <section aria-labelledby="files-heading" className="flex min-w-0 flex-col gap-4">
-                {/* On phones the chosen files come before the buttons that add more. */}
-                <div
-                  className={cn('space-y-2', !phone && 'order-1', !phone && !filled && 'sr-only')}
-                >
-                  <h2 id="files-heading" className="text-base font-semibold">
-                    {filled ? (
-                      <FilesTotal count={files.length} bytes={total} />
-                    ) : (
-                      t('transfers.new.filesHeading')
-                    )}
-                  </h2>
-                  <SelectedFiles
-                    files={files}
-                    onRemove={removeFile}
-                    onRemoveFolder={removeFolder}
-                  />
-                </div>
-                <Dropzone
-                  onFiles={addFiles}
-                  buttonId={CHOOSE_BUTTON_ID}
-                  hasFiles={filled}
-                  invalid={filesError !== null}
-                  describedBy="files-limits"
-                />
+                {phone ? [fileList, dropzone] : [dropzone, fileList]}
                 <p
                   id="files-limits"
                   className={cn('text-muted-foreground text-sm', filled && 'sr-only')}

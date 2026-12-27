@@ -1,6 +1,13 @@
 import type { TransferSummary } from '@easysend/shared';
 import { useTranslation } from 'react-i18next';
-import { senderLabel } from './ReceivedFrom';
+
+/** Who sent a received transfer: the name, else the email, else "anonymous". */
+function senderLabel(
+  transfer: Pick<TransferSummary, 'senderName' | 'senderEmail'>,
+  anonymous: string,
+): string {
+  return transfer.senderName?.trim() || transfer.senderEmail || anonymous;
+}
 
 /** Where a transfer comes from or goes to, in a few words; `null` for a plain link. */
 export function useTransferOrigin(): (transfer: TransferSummary) => string | null {

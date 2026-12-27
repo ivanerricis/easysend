@@ -90,13 +90,11 @@ describe('AdminTransfersPage', () => {
     );
   });
 
-  it('copies the share link from the mode cell and the menu, only when there is one', async () => {
+  it('copies the share link from the row and the menu, only when there is one', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderPage('http://localhost:8080/d/abc123');
-    fireEvent.click(
-      await screen.findByRole('button', { name: /^[^:]+: copy the link of Holiday photos$/ }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy the link of Holiday photos' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://localhost:8080/d/abc123'));
     await waitFor(() => expect(toasts.notifySuccess).toHaveBeenCalledWith('Link copied'));
     const trigger = screen.getByRole('button', { name: 'Actions for Holiday photos' });

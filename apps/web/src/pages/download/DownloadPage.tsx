@@ -184,7 +184,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
   return (
     <PublicCard width="page">
       <div className="grid gap-x-18 gap-y-10 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:items-start">
-        <div className="lg:sticky lg:top-8">
+        <div className="min-w-0 lg:sticky lg:top-8">
           <p className="text-muted-foreground mb-1 text-[0.9375rem]">
             {t('download.sentBy', { name: sender })}
           </p>
@@ -199,7 +199,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
             <Button asChild className="h-14 w-full text-base font-semibold" onClick={started}>
               <a href={downloadZipUrl(token)} download>
                 <Download aria-hidden="true" />
-                {t('download.zip.allShort')}
+                {t('download.zip.allShort')}{' '}
                 <span className="text-sm font-normal tabular-nums">
                   {formatBytes(info.totalBytes, locale)}
                 </span>
@@ -209,7 +209,7 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
               <Button asChild variant="outline" className="h-12 w-full" onClick={started}>
                 <a href={downloadZipUrl(token, selection)} download>
                   <Download aria-hidden="true" />
-                  {t('download.zip.some', { count: selectedCount })}
+                  {t('download.zip.some', { count: selectedCount })}{' '}
                   <span className="font-normal tabular-nums">
                     {formatBytes(
                       files.reduce(
@@ -231,7 +231,16 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
             : null}
 
           <Facts>
-            <Fact label={t('download.availability')}>{availability}</Fact>
+            {info.expiresAt === null ? (
+              <Fact label={t('download.availability')}>{availability}</Fact>
+            ) : (
+              <Fact label={t('download.availableUntil')}>
+                {formatDateTime(info.expiresAt, locale)}{' '}
+                <span className="text-muted-foreground">
+                  ({formatRelative(info.expiresAt, locale)})
+                </span>
+              </Fact>
+            )}
             <Fact label={t('download.counter')}>
               {info.maxDownloads === null
                 ? t('download.counterOnly', { count: info.downloadCount })

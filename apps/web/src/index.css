@@ -282,3 +282,50 @@ body[data-scroll-locked] {
     }
   }
 }
+
+/*
+ * Settings forms from `lg` up: one line per field, label and help on the left, control and error on
+ * the right. Below `lg` the fields keep their usual stack.
+ */
+@media (min-width: 64rem) {
+  .form-rows {
+    --form-label: 19rem;
+  }
+  .form-rows .form-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form-rows [data-slot='field'],
+  .form-rows fieldset {
+    display: grid;
+    grid-template-columns: var(--form-label) minmax(0, 1fr);
+    align-content: start;
+    gap: 0.25rem 2.5rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1.25rem;
+  }
+  .form-rows [data-slot='field'] > * {
+    grid-column: 2;
+    align-self: start;
+  }
+  /* A floated legend is a normal box, so it can take the first column. */
+  .form-rows fieldset > legend {
+    float: left;
+  }
+  .form-rows [data-slot='field'] > :first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .form-rows [data-slot='field'] > :first-child:not([data-slot='field-label']) {
+    grid-column: 1 / -1;
+  }
+  .form-rows [data-slot='field'] > [data-slot='field-label'] + * {
+    grid-row: 1 / span 2;
+  }
+  .form-rows [data-slot='field'] > [data-slot='field-description'] {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .form-rows [data-slot='field'] > [data-slot='field-error'] {
+    grid-row: 3;
+  }
+}

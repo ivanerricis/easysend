@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeTransferSummary } from '@/features/upload/fixtures';
 import { chooseOption, getSelect } from '@/test/select';
 import { apiError, makeUser, renderApp } from '@/test/render';
+import { chooseAction } from '@/test/menu';
 
 const SHARE = 'http://localhost:8080/r/tok123';
 
@@ -282,7 +283,7 @@ describe('RequestDetailPage', () => {
       'href',
       '/transfers/t9',
     );
-    expect(screen.getByText('Received from Ada')).toBeVisible();
+    expect(screen.getByText(/Received from Ada/)).toBeVisible();
   });
 
   it('deletes and goes back to the list', async () => {
@@ -295,7 +296,7 @@ describe('RequestDetailPage', () => {
         'DELETE /api/requests/r1': { status: 204 },
       },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    await chooseAction('Delete');
     const dialog = await screen.findByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(api.callsTo('DELETE /api/requests/r1')).toHaveLength(1));

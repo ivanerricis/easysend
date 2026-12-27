@@ -9,7 +9,7 @@ import { checkA11y } from '../support/a11y.ts';
 import { filesDir, sha256Of } from '../support/files.ts';
 import { expect, test } from '../support/fixtures.ts';
 import { requireValue, updateState } from '../support/state.ts';
-import { downloadVia, escapeRegExp, submitTransfer } from '../support/transfers.ts';
+import { downloadVia, escapeRegExp, openOption, submitTransfer } from '../support/transfers.ts';
 import { hashFile, sessionFile } from '../support/ui.ts';
 import { readZip } from '../support/zip.ts';
 
@@ -69,6 +69,7 @@ test('a picked folder is grouped, system files are skipped, and it uploads', asy
   await expect(page.getByRole('button', { name: `Rimuovi cartella ${FOLDER}` })).toBeVisible();
   await list.getByRole('button', { name: new RegExp(`^${FOLDER} `) }).click();
   await expect(list.getByText('img/deep/c.txt')).toBeVisible();
+  await openOption(page, 'Titolo e messaggio');
   await page.getByLabel('Titolo').fill('Cartella E2E');
   await checkA11y(page, 'new-transfer-folder');
 
@@ -105,7 +106,8 @@ test('the public page shows the tree; one file and the zip are byte-identical', 
   await page.goto(requireValue('shareFolder'));
   await expect(page.getByRole('heading', { name: 'Cartella E2E' })).toBeVisible();
   const rows = page.getByTestId('folder-row');
-  await expect(rows).toHaveCount(3);
+  // Only the first level folds; deeper folders are a path in the row of the file.
+  await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(FOLDER);
   await expect(rows.first()).toHaveAttribute('aria-expanded', 'true');
   await rows.first().click();
@@ -125,7 +127,7 @@ test('the public page shows the tree; one file and the zip are byte-identical', 
 
   const zipPath = await downloadVia(
     page,
-    () => page.getByRole('link', { name: 'Scarica tutto in ZIP' }).click(),
+    () => page.getByRole('link', { name: /^Scarica tutto/ }).click(),
     'folder.zip',
   );
   const entries = await readZip(zipPath);
@@ -142,7 +144,6 @@ test('the public page shows the tree; one file and the zip are byte-identical', 
 test('the tree and the selection fit a 320 px screen', async ({ newSession }) => {
   const page = await newSession({ viewport: { width: 320, height: 800 } });
   await page.goto(requireValue('shareFolder'));
-  // Only the first level folds on phones: deeper folders are a path in the row of the file.
   await expect(page.getByTestId('folder-row')).toHaveCount(1);
   await expect(page.getByText('img/deep · 2,2 KiB')).toBeVisible();
   const overflow = () =>

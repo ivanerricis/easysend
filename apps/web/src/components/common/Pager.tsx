@@ -32,7 +32,7 @@ export function Pager({
       <p className="text-muted-foreground text-sm" aria-live="polite">
         {showTotal ? (
           <>
-            <span className="font-mono">{t('common.pagination.total', { count: total })}</span>
+            <span className="tabular-nums">{t('common.pagination.total', { count: total })}</span>
             {' · '}
           </>
         ) : null}

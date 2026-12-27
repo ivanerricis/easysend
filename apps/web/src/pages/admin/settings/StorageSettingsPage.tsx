@@ -42,7 +42,7 @@ function StorageSettings({ settings }: { settings: StorageSettingsResponse }) {
   return (
     <div className="space-y-8">
       {settings.envDiffers ? (
-        <Alert className="max-w-xl">
+        <Alert className="max-w-3xl">
           <TriangleAlert aria-hidden="true" />
           <AlertTitle>{t('admin.settings.storage.envDiffers.title')}</AlertTitle>
           <AlertDescription>{t('admin.settings.storage.envDiffers.body')}</AlertDescription>
@@ -54,6 +54,7 @@ function StorageSettings({ settings }: { settings: StorageSettingsResponse }) {
         idPrefix="storage"
         test={testStorage}
         save={saveStorage}
+        className="form-rows"
         actionsClassName="flex flex-wrap gap-3"
         onSaved={async (response) => {
           queryClient.setQueryData(queryKeys.admin.storageSettings, response);
@@ -72,16 +73,13 @@ function StorageSettings({ settings }: { settings: StorageSettingsResponse }) {
 function UsageSection({ settings }: { settings: StorageSettingsResponse }) {
   const { t, i18n } = useTranslation();
   return (
-    <section aria-labelledby="storage-usage" className="max-w-xl space-y-3">
+    <section aria-labelledby="storage-usage" className="max-w-3xl space-y-3">
       <h2 id="storage-usage" className="text-lg font-semibold">
         {t('admin.settings.storage.usage.title')}
       </h2>
       <dl className="grid gap-3 sm:grid-cols-2">
         {(['local', 's3'] as const).map((driver) => (
-          <div
-            key={driver}
-            className="md:ring-foreground/10 space-y-1 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
-          >
+          <div key={driver} className="space-y-1 border-t pt-4">
             <dt className="text-sm font-medium">
               {t(`admin.settings.storage.usage.${driver}`)}
               {settings.driver === driver ? (
@@ -90,7 +88,7 @@ function UsageSection({ settings }: { settings: StorageSettingsResponse }) {
                 </span>
               ) : null}
             </dt>
-            <dd className="font-mono text-sm">
+            <dd className="tabular-nums">
               {t('admin.settings.storage.usage.files', { count: settings.usage[driver].files })}
               {', '}
               {formatBytes(settings.usage[driver].bytes, i18n.language)}

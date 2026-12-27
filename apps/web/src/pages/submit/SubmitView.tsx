@@ -325,9 +325,7 @@ export function SubmitView({ token, info }: SubmitViewProps) {
 
           <dl className="mb-6 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
             <dt className="text-muted-foreground">{t('submit.remaining')}</dt>
-            <dd className="md:font-mono">
-              {remaining === null ? t('submit.unlimited') : formatBytes(remaining, locale)}
-            </dd>
+            <dd>{remaining === null ? t('submit.unlimited') : formatBytes(remaining, locale)}</dd>
             <dt className="text-muted-foreground">{t('download.availability')}</dt>
             <dd>
               {info.expiresAt === null

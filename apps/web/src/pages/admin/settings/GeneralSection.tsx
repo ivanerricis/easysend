@@ -87,7 +87,7 @@ export function GeneralSection({ settings }: { settings: GeneralSettings }) {
   return (
     <form
       noValidate
-      className="max-w-xl space-y-4"
+      className="form-rows space-y-5"
       onSubmit={(event) =>
         void handleSubmit((values) => {
           setFormError(null);

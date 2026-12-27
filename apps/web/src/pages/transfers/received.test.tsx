@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { makeTransferDetail, makeTransferSummary } from '@/features/upload/fixtures';
 import { chooseOption, getSelect } from '@/test/select';
 import { makeUser, renderApp } from '@/test/render';
+import { openActions } from '@/test/menu';
 
 const page = (items = [makeTransferSummary()]) => ({
   items,
@@ -86,8 +87,9 @@ describe('received transfer detail', () => {
       'href',
       '/requests/r1',
     );
-    expect(screen.queryByRole('button', { name: 'Resend email' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Recipients' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+    const menu = await openActions();
+    expect(within(menu).getByRole('menuitem', { name: 'Revoke' })).toBeVisible();
+    expect(within(menu).queryByRole('menuitem', { name: 'Resend email' })).toBeNull();
   });
 });

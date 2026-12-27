@@ -5,6 +5,7 @@
   "untitled": "Files shared with you",
   "contents": "Contents",
   "availability": "Availability",
+  "availableUntil": "Available until",
   "messageLabel": "Message from the sender",
   "expires": "Available until {{date}} ({{relative}})",
   "expiresNever": "Always available",
@@ -27,9 +28,6 @@
     "chooseSome": "Choose the files to download"
   },
   "zip": {
-    "all": "Download all as ZIP",
-    "selected": "Download selected as ZIP",
-    "needSelection": "Select at least one file to download a ZIP of the selection.",
     "allShort": "Download all",
     "some_one": "Download {{count}} file",
     "some_other": "Download {{count}} files"

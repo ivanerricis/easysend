@@ -78,23 +78,25 @@ export function PasswordSection() {
     <Section title={t('profile.password.title')} description={t('profile.password.description')}>
       <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-4">
         <FormErrorSummary errors={errors} submitCount={submitCount} idPrefix="password" />
-        <FormField
-          control={control}
-          name="currentPassword"
-          idPrefix="password"
-          label={t('profile.password.current')}
-        >
-          {({ field, controlProps }) => (
-            <PasswordInput autoComplete="current-password" {...field} {...controlProps} />
-          )}
-        </FormField>
-        <NewPasswordFields
-          control={control}
-          idPrefix="password"
-          label={t('profile.password.new')}
-          description={t('profile.password.newHelp', { min: PASSWORD_MIN_LENGTH })}
-          confirmLabel={t('profile.password.confirm')}
-        />
+        <div className="grid items-start gap-4 xl:grid-cols-3">
+          <FormField
+            control={control}
+            name="currentPassword"
+            idPrefix="password"
+            label={t('profile.password.current')}
+          >
+            {({ field, controlProps }) => (
+              <PasswordInput autoComplete="current-password" {...field} {...controlProps} />
+            )}
+          </FormField>
+          <NewPasswordFields
+            control={control}
+            idPrefix="password"
+            label={t('profile.password.new')}
+            description={t('profile.password.newHelp', { min: PASSWORD_MIN_LENGTH })}
+            confirmLabel={t('profile.password.confirm')}
+          />
+        </div>
         {formError ? (
           <p role="alert" className="text-destructive text-sm">
             {formError}

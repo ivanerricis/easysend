@@ -148,7 +148,7 @@ test('a new transfer is stored encrypted in the bucket and downloads correctly',
   expect(await downloadFileHash(visitor, small.name, 's3-single-small.txt')).toBe(small.sha256);
   const zipPath = await downloadVia(
     visitor,
-    () => visitor.getByRole('link', { name: 'Scarica tutto in ZIP' }).click(),
+    () => visitor.getByRole('link', { name: /^Scarica tutto/ }).click(),
     's3-all.zip',
   );
   const entries = await readZip(zipPath);
@@ -192,7 +192,7 @@ test('switching to the local disk and migrating moves the files back', async ({
   expect(await downloadFileHash(visitor, small.name, 'local-single-small.txt')).toBe(small.sha256);
   const zipPath = await downloadVia(
     visitor,
-    () => visitor.getByRole('link', { name: 'Scarica tutto in ZIP' }).click(),
+    () => visitor.getByRole('link', { name: /^Scarica tutto/ }).click(),
     'local-all.zip',
   );
   expect((await readZip(zipPath)).map((entry) => entry.sha256).sort()).toEqual(

@@ -248,7 +248,7 @@ function UpdateNotice() {
           {/* No aria-label: the name comes from the visible text, so it always contains it (WCAG 2.5.3). */}
           <Link to="/admin/settings/updates">
             <ArrowUpCircle aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate">
+            <span className="min-w-0 flex-1 text-sm leading-tight whitespace-normal!">
               {text}
               <span className="sr-only">: </span>
             </span>

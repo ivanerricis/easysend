@@ -51,12 +51,12 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
         </div>
       ) : null}
 
-      <dl className="border-border grid gap-x-6 gap-y-3 text-sm max-md:grid-cols-2 max-md:border-y max-md:py-4 md:grid-cols-2 md:border md:p-4">
+      <dl className="border-border grid gap-x-6 gap-y-3 text-sm max-md:grid-cols-2 border-y py-4 md:grid-cols-2">
         <div>
           <dt className="text-muted-foreground">{t('transfers.success.files')}</dt>
           <dd>
             {t('common.units.files', { count: transfer.fileCount })} ·{' '}
-            <span className="md:font-mono">{formatBytes(transfer.totalBytes, locale)}</span>
+            <span className="tabular-nums">{formatBytes(transfer.totalBytes, locale)}</span>
           </dd>
         </div>
         <div>
@@ -91,7 +91,7 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
         {transfer.maxDownloads !== null ? (
           <div>
             <dt className="text-muted-foreground">{t('transfers.detail.maxDownloads')}</dt>
-            <dd className="md:font-mono">{transfer.maxDownloads}</dd>
+            <dd className="tabular-nums">{transfer.maxDownloads}</dd>
           </div>
         ) : null}
       </dl>

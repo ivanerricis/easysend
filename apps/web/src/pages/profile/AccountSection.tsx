@@ -69,7 +69,7 @@ function AccountForm({ user }: { user: User }) {
 
   return (
     <Section title={t('profile.account.title')}>
-      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+      <dl className="grid gap-x-6 gap-y-2 text-[0.9375rem] sm:grid-cols-[auto_1fr]">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-muted-foreground">{label}</dt>
@@ -77,7 +77,7 @@ function AccountForm({ user }: { user: User }) {
           </div>
         ))}
       </dl>
-      <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-4">
+      <form onSubmit={(event) => void onSubmit(event)} noValidate className="max-w-xl space-y-4">
         <TextField
           control={control}
           name="displayName"

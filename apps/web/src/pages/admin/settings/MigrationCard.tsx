@@ -90,10 +90,7 @@ export function MigrationCard({ settings }: { settings: StorageSettingsResponse 
   const filesText = (count: number) => t('admin.settings.storage.usage.files', { count });
 
   return (
-    <section
-      aria-labelledby="storage-migration"
-      className="md:ring-foreground/10 max-w-xl space-y-4 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
-    >
+    <section aria-labelledby="storage-migration" className="max-w-3xl space-y-4 border-t pt-6">
       <h2
         id="storage-migration"
         ref={titleRef}

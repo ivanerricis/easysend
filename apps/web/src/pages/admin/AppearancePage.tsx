@@ -107,7 +107,7 @@ function AppearanceForm({ initial }: { initial: Appearance }) {
     <div className="space-y-10">
       <form
         noValidate
-        className="max-w-2xl space-y-5"
+        className="form-rows space-y-5"
         onSubmit={(event) =>
           void handleSubmit((body) => {
             setFormError(null);
@@ -144,7 +144,7 @@ function AppearanceForm({ initial }: { initial: Appearance }) {
           label={t('admin.appearance.fields.footer')}
           description={t('admin.appearance.fields.footerHelp')}
         />
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="form-pair grid gap-5 sm:grid-cols-2">
           <ColorField
             control={control}
             name="primaryColor"
@@ -193,7 +193,7 @@ function AppearanceForm({ initial }: { initial: Appearance }) {
             </div>
           )}
         </FormField>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="form-pair grid gap-5 sm:grid-cols-2">
           <SelectField
             control={control}
             name="font"

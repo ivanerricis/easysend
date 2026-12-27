@@ -133,7 +133,9 @@ describe('DownloadPage', () => {
     expect(folders[0]).toHaveTextContent('photos');
     expect(folders[0]).toHaveTextContent('2 files');
     expect(folders[0]).toHaveAttribute('aria-expanded', 'true');
-    expect(folders[1]).toHaveTextContent('2030');
+    // Only the first level folds: deeper folders are a path next to the name of the file.
+    expect(folders).toHaveLength(1);
+    expect(screen.getByText('2030')).toBeVisible();
     const nested = screen.getByRole('link', { name: /Download photos\/2030\/b\.jpg/ });
     expect(nested).toHaveAttribute('href', `/api/downloads/${TOKEN}/files/f3`);
     fireEvent.click(folders[0]!);
@@ -159,19 +161,18 @@ describe('DownloadPage', () => {
     const one = screen.getByRole('link', { name: /Download one\.jpg/ });
     expect(one).toHaveAttribute('href', `/api/downloads/${TOKEN}/files/f1`);
     expect(one).toHaveAttribute('download');
-    expect(screen.getByRole('link', { name: 'Download all as ZIP' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Download all/ })).toHaveAttribute(
       'href',
       `/api/downloads/${TOKEN}/zip`,
     );
-    const selectedButton = screen.getByRole('button', { name: 'Download selected as ZIP' });
-    expect(selectedButton).toBeDisabled();
+    expect(screen.queryByRole('link', { name: /^Download \d+ files?/ })).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select two.pdf' }));
-    expect(screen.getByRole('link', { name: 'Download selected as ZIP' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Download 1 file / })).toHaveAttribute(
       'href',
       `/api/downloads/${TOKEN}/zip?selection=Ag`,
     );
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all files' }));
-    expect(screen.getByRole('link', { name: 'Download selected as ZIP' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Download 2 files / })).toHaveAttribute(
       'href',
       `/api/downloads/${TOKEN}/zip`,
     );
