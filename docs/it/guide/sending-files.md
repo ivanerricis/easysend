@@ -11,6 +11,8 @@ Con EasySend installata sul telefono puoi partire da qualsiasi app (galleria, fi
 - **File molto grandi.** I file condivisi vengono prima copiati sul telefono e la copia si elimina a invio finito. Con file di vari GB richiede tempo, durante il quale lo schermo resta vuoto, e spazio libero; se non basta, EasySend lo segnala. In questi casi conviene **Scegli i file** in **Invia file**, che non fa copie.
 - **iPhone.** iOS non permette alle app web di comparire nel menu Condividi.
 
+Esiste anche un'[app Android](./android-app) nativa, che continua a caricare in background.
+
 ## Cartelle
 
 Puoi inviare intere cartelle, non solo singoli file.

@@ -31,6 +31,7 @@ Qui ci sono le regole fisse e le decisioni trasversali; quelle di ogni area sono
 - `apps/web`: React + Vite + shadcn/ui (Tailwind), i18n it/en, tema chiaro/scuro con variabili CSS, servito da Nginx.
 - `apps/api`: Express, Zod, Nodemailer, upload tus (`@tus/server` + `@tus/file-store`), mai Multer. Bundle tsdown con tutte le dipendenze JS: solo le native (`better-sqlite3`, `sharp`, `@node-rs/argon2`) sono `dependencies`, il resto `devDependencies`.
 - `packages/shared`: schemi Zod, tipi e costanti per web e API, consumato come sorgente (nessun build). Nessuna duplicazione dei tipi.
+- `apps/android`: app Android (Kotlin, Gradle, fuori dal workspace pnpm), WebView sul server dell'utente con upload nativo in background (`apps/android/PROTOCOL.md`).
 - SQLite WAL con drizzle-orm (better-sqlite3), nessun container DB.
 - Docker Compose (web, api, cloudflared), immagini Alpine multi-stage su GHCR. Test: Vitest, Supertest, Playwright. CI/CD GitHub Actions.
 - Script multipiattaforma in `scripts/*.mjs`. Il progetto resta in `C:\` su Windows, non in WSL2 (nota nel README, SPEC 11-bis).
@@ -38,6 +39,7 @@ Qui ci sono le regole fisse e le decisioni trasversali; quelle di ogni area sono
 ## Struttura
 ```
 apps/web/ apps/api/ packages/shared/   frontend, backend, schemi condivisi
+apps/android/      app Android (moduli Gradle :engine e :app)
 docker/            nginx.conf, cloudflared, compose di test
 e2e/               test Playwright
 docs/              SPEC.md, FASI.md, api.md (interni) e sito VitePress
@@ -78,6 +80,7 @@ Prerequisiti: `fnm use` (Node 26), pnpm 12.14.0, Docker Desktop per `local:*`.
 | `node scripts/measure-transfer.mjs [--size-gb 5] [--storage s3 --s3-endpoint ...]` | Upload, download e zip con RAM dell'api campionata; con `--storage s3` il file va su un bucket (esempio con MinIO nell'intestazione dello script) |
 | `pnpm screenshots [-- --keep]` | Stack isolato (:18080), screenshot in `docs/screenshots/`, fallisce su axe o CSP |
 | `pnpm docs:dev` / `docs:build` | Sito VitePress (la build fallisce sui link rotti) |
+| `cd apps/android && ./gradlew :engine:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` | Test, lint e APK di debug dell'app Android (JDK 21, `JAVA_HOME`, `ANDROID_HOME`) |
 | `bash scripts/tests/run.sh` | Test degli script bash di deploy e aggiornamento |
 | `scripts/deploy.sh [ver] [--force] [--no-script-update] [--skip-backup]`, `rollback.sh [--keep-db]`, `backup.sh [dir]`, `uninstall.sh [--purge]`, `update-service.sh install\|uninstall\|status` | Sull'LXC: deploy con backup e rollback automatico, ritorno alla versione precedente, archivio di backup, disinstallazione, unità systemd dell'aggiornamento con un clic |
 | `node dist/cli/backup-db.js`, `restore-db.js <nome>` | Nel container api: backup online e ripristino del DB |

@@ -1,0 +1,52 @@
+# App Android
+
+Una piccola app per Android mostra le pagine del tuo server EasySend e si occupa lei dell'upload, che così continua mentre usi altre app o a schermo spento.
+
+Servono:
+
+- **Android 10 o successivo.**
+- Un server raggiungibile in **HTTPS** con un certificato valido. L'app non si collega in HTTP semplice.
+- **EasySend 0.9.0 o successivo** sul server, per l'upload in background e il menu Condividi. Vedi [Server meno recenti](#server-meno-recenti).
+
+## Installazione
+
+1. Sul telefono apri la [pagina della release](https://github.com/ivanerricis/easysend/releases/latest) e scarica `easysend-X.Y.Z.apk`.
+2. Apri il file scaricato. La prima volta Android chiede di consentire al browser di installare app: consentilo, poi conferma l'installazione.
+
+Il file `easysend-X.Y.Z.apk.sha256`, accanto all'APK, ne contiene il checksum, se vuoi verificare il download.
+
+## Primo avvio
+
+Scrivi l'indirizzo del tuo server, lo stesso che usi nel browser (per esempio `send.example.com`), tocca **Collega** e accedi come al solito.
+
+## Inviare file
+
+In **Invia file** scegli i file o una cartella e crea il link. L'upload procede in background con una notifica che ne mostra l'avanzamento; da Android 13 l'app chiede di mostrare le notifiche al primo upload, e carica anche se rifiuti. Senza rete aspetta e poi riprende. Se Android chiude l'app o il telefono si riavvia, riaprila: l'upload riprende e può chiederti di scegliere di nuovo alcuni file.
+
+## Menu Condividi
+
+Da qualsiasi app (galleria, file, registratore) seleziona i file, tocca **Condividi** e scegli **EasySend**: si apre **Invia file** con i file già in elenco. Se non hai effettuato l'accesso, fallo prima.
+
+Potresti avere anche EasySend [installata da Chrome](./sending-files#dal-menu-condividi-di-android). Quella è l'app web, un'altra cosa: durante l'upload la sua pagina deve restare aperta, e nel menu Condividi compaiono due voci di nome EasySend. Tienine una sola.
+
+## Cambiare server
+
+In uno di questi modi:
+
+- **Altro → Cambia server**;
+- **Cambia server** nella pagina di accesso;
+- una pressione prolungata sull'icona dell'app, poi **Cambia server**.
+
+Se c'è un upload in corso l'app chiede conferma, perché viene interrotto e dimenticato. Sul nuovo server devi accedere di nuovo.
+
+## Aggiornamenti
+
+L'app non si aggiorna da sola. Scarica il nuovo APK dalla pagina della release e installalo sopra il vecchio: indirizzo e sessione restano.
+
+## Server meno recenti
+
+Con un server precedente alla 0.9.0 l'app si comporta come un browser: puoi caricare file, ma la pagina deve restare aperta. EasySend compare comunque nel menu Condividi, ma i file non arrivano: sceglili in **Invia file**. Mancano anche i pulsanti **Cambia server** dentro le pagine: usa la pressione prolungata sull'icona.
+
+## Cosa non c'è
+
+Niente Play Store, niente app per iOS e nessun aggiornamento automatico.

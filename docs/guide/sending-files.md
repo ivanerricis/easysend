@@ -11,6 +11,8 @@ With EasySend installed on the phone you can start from any app (gallery, files,
 - **Very large files.** Shared files are copied on the phone first, and the copy is deleted once they are sent. With files of several GB this takes time, while the screen stays blank, and free space; if there is not enough, EasySend tells you. In these cases **Choose files** in **Send files** is better: it makes no copy.
 - **iPhone.** iOS does not let web apps appear in the Share menu.
 
+There is also a native [Android app](./android-app), which goes on uploading in the background.
+
 ## Folders
 
 You can send whole folders, not only single files.
