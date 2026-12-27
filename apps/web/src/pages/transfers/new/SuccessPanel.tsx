@@ -25,7 +25,7 @@ export function SuccessPanel({ transfer, onNew }: SuccessPanelProps) {
   const notified = transfer.recipients.filter((r) => r.notifiedAt !== null);
   const pending = transfer.recipients.length - notified.length;
   return (
-    <section aria-labelledby="success-heading" className="space-y-5">
+    <section aria-labelledby="success-heading" className="max-w-2xl space-y-5">
       <div className="flex items-center gap-2">
         <CheckCircle2 aria-hidden="true" className="text-primary size-6 shrink-0" />
         <h2

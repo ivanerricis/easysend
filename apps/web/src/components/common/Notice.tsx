@@ -4,9 +4,9 @@ import { cn } from '@/lib/utils';
 
 const TONES = {
   error: { icon: AlertCircle, className: 'border-destructive text-destructive', role: 'alert' },
-  warning: { icon: AlertTriangle, className: 'border-foreground bg-muted', role: 'status' },
-  info: { icon: Info, className: 'border-border bg-muted', role: 'status' },
-  success: { icon: CheckCircle2, className: 'border-primary bg-muted', role: 'status' },
+  warning: { icon: AlertTriangle, className: 'border-foreground bg-card', role: 'status' },
+  info: { icon: Info, className: 'border-border bg-card', role: 'status' },
+  success: { icon: CheckCircle2, className: 'border-primary bg-card', role: 'status' },
 } as const;
 
 interface NoticeProps {
