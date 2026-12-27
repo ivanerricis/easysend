@@ -73,7 +73,7 @@ class Bridge(private val app: App, private val host: BridgeHost) {
 
     private fun handle(message: PageMessage, reply: JavaScriptReplyProxy) {
         when (message) {
-            PageMessage.Hello -> hello(reply)
+            is PageMessage.Hello -> hello(message.user, reply)
             PageMessage.Bye -> detach()
             is PageMessage.Pick -> pick(message, reply)
             is PageMessage.Start -> start(message)
@@ -98,20 +98,29 @@ class Bridge(private val app: App, private val host: BridgeHost) {
         }
     }
 
-    private fun hello(reply: JavaScriptReplyProxy) {
+    private fun hello(user: String, reply: JavaScriptReplyProxy) {
         val current = page
+        // Someone else signed in after the session ended: the upload is not theirs to see.
+        if (app.prefs.user != user) {
+            uploads.command {
+                clear()
+                uploads.forgetIfGone()
+            }
+            app.prefs.user = user
+        }
         // After the commands already queued, so that the state includes them.
         uploads.command {
             main.post {
                 if (current != page) return@post
                 listener = reply
+                // Before `setSink`: `events` drops the sink and keeps what happens until the next one.
+                val events = uploads.manager.events()
                 // Events are posted: those emitted from now on arrive after `state`.
                 uploads.manager.setSink { event ->
                     main.post {
                         if (current == page) listener?.send(message("event").put("event", event))
                     }
                 }
-                val events = uploads.manager.events()
                 val shared = if (uploads.manager.status() == null) app.shares.take() else emptyList()
                 reply.send(message("state").put("v", 1).put("events", events).put("shared", app.files.add(shared)))
             }

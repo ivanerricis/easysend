@@ -8,7 +8,7 @@ import org.junit.Test
 class PageMessageTest {
     @Test
     fun readsTheMessages() {
-        assertEquals(PageMessage.Hello, PageMessage.parse("""{"type":"hello","v":1}"""))
+        assertEquals(PageMessage.Hello("u1"), PageMessage.parse("""{"type":"hello","v":1,"user":"u1"}"""))
         assertEquals(PageMessage.Pick("7", folder = true), PageMessage.parse("""{"type":"pick","request":"7","kind":"folder"}"""))
         assertEquals(PageMessage.Retry(emptyList()), PageMessage.parse("""{"type":"retry"}"""))
         assertEquals(PageMessage.Retry(listOf("a")), PageMessage.parse("""{"type":"retry","files":["a"]}"""))
@@ -39,7 +39,8 @@ class PageMessageTest {
             "[]",
             "\"hello\"",
             """{"type":"unknown"}""",
-            """{"type":"hello","v":2}""",
+            """{"type":"hello","v":2,"user":"u1"}""",
+            """{"type":"hello","v":1}""",
             """{"type":"pick","request":1,"kind":"files"}""",
             """{"type":"start","create":{},"files":[],"chunkSize":1}""",
             """{"type":"start","create":{},"files":[1],"chunkSize":1}""",

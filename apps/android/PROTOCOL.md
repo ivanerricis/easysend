@@ -39,7 +39,7 @@ interface AppError {
 
 | Message | Meaning |
 | --- | --- |
-| `{type:"hello", v:1}` | The send page is on screen. Answered with `state`. From now on this page gets `event` and `shared`. |
+| `{type:"hello", v:1, user:string}` | The send page is on screen. `user` is the id of who is signed in: an upload of someone else is forgotten. Answered with `state`. From now on this page gets `event` and `shared`. |
 | `{type:"bye"}` | The send page is gone: no more `event` or `shared` until the next `hello`. |
 | `{type:"pick", request:string, kind:"files"\|"folder"}` | Opens the system picker. Always answered with `picked`. |
 | `{type:"start", create:object, files:string[], chunkSize:number}` | Starts an upload. `create` is the body of `POST /api/transfers`, `files` are ids, in order. Ignored while another upload exists. |
@@ -72,4 +72,6 @@ interface AppError {
 - Without a network the app waits and tries again: it is not an error, and the phase does not change.
 - `UNAUTHENTICATED` stops the upload with an error. After the login the page finds it with `hello`
   and offers "Retry".
+- The ids of the files stay valid until `logout` or the end of the process: after `cancel` the form
+  still has the files and can start again.
 - Files shared while an upload exists wait for `dismiss`, `cancel` or `done` followed by `dismiss`.

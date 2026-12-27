@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 /** A message from the page, see PROTOCOL.md. */
 sealed interface PageMessage {
-    data object Hello : PageMessage
+    data class Hello(val user: String) : PageMessage
     data object Bye : PageMessage
     data class Pick(val request: String, val folder: Boolean) : PageMessage
     data class Start(val create: JSONObject, val files: List<String>, val chunkSize: Long) : PageMessage
@@ -38,7 +38,7 @@ sealed interface PageMessage {
                 return null
             }
             return when (json.opt("type")) {
-                "hello" -> Hello.takeIf { (json.opt("v") as? Number)?.toInt() == 1 }
+                "hello" -> hello(json)
                 "bye" -> Bye
                 "pick" -> pick(json)
                 "start" -> start(json)
@@ -54,6 +54,11 @@ sealed interface PageMessage {
                 "saveText" -> saveText(json)
                 else -> null
             }
+        }
+
+        private fun hello(json: JSONObject): Hello? {
+            if ((json.opt("v") as? Number)?.toInt() != 1) return null
+            return (json.opt("user") as? String)?.let(::Hello)
         }
 
         private fun pick(json: JSONObject): Pick? {

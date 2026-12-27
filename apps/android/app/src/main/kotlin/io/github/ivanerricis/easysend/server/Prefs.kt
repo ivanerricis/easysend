@@ -12,6 +12,11 @@ class Prefs(context: Context) {
         get() = preferences.getString("origin", null)
         set(value) = preferences.edit { putString("origin", value) }
 
+    /** Id of the account that last opened the send page: the upload is its own. */
+    var user: String?
+        get() = preferences.getString("user", null)
+        set(value) = preferences.edit { putString("user", value) }
+
     var notificationsAsked: Boolean
         get() = preferences.getBoolean("notificationsAsked", false)
         set(value) = preferences.edit { putBoolean("notificationsAsked", value) }
