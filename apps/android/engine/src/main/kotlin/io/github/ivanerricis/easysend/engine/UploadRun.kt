@@ -318,11 +318,12 @@ internal class UploadRun(
         }
 
         private fun fail(error: Throwable, index: Int) {
-            if (error is FileUnavailableException) markMissing(index)
             synchronized(this) {
                 if (failure == null && !token.isStopped) failure = error to index
             }
+            // The other lanes stop before the files are looked at, which takes a while.
             token.fail()
+            if (error is FileUnavailableException) markMissing(index)
         }
     }
 
@@ -383,7 +384,14 @@ internal class UploadRun(
         var networkWait = timing.networkFirstWait
         var recreated = 0
         var lookFirst = false
-        var furthest = hub.locked { state.sent }
+        var furthest = 0L
+        // An offset further than before: the line works, however slowly.
+        fun advanced(offset: Long) {
+            if (offset <= furthest) return
+            furthest = offset
+            failures = 0
+            networkWait = timing.networkFirstWait
+        }
         while (true) {
             token.check()
             try {
@@ -392,10 +400,12 @@ internal class UploadRun(
                 if (url == null) {
                     // Do not register on the server a file that cannot be read.
                     if (file.size == 0L) reader.expectEnd(0) else reader.open(0)
-                    url = createUpload(transferId, index, file, lookFirst) ?: return
+                    val created = createUpload(transferId, index, file, lookFirst) ?: return
+                    url = created.url
                     lookFirst = false
                     // A new upload is empty, and an empty file is complete with its creation.
-                    if (file.size > 0) offset = tus.offset(url, file.size) ?: -1
+                    if (created.adopted && file.size > 0) offset = tus.offset(url, file.size) ?: -1
+                    if (!created.adopted && file.size == 0L) return
                 } else {
                     offset = tus.offset(url, file.size) ?: -1
                 }
@@ -408,6 +418,7 @@ internal class UploadRun(
                     hub.locked { hub.record(session, urlEntry(index, null)) }
                     continue
                 }
+                advanced(offset)
                 hub.locked { if (!token.isStopped) hub.progress(session, index, offset) }
                 if (offset == file.size) {
                     if (file.size > 0) tus.finish(url, file.size)
@@ -422,11 +433,7 @@ internal class UploadRun(
                             if (!token.isStopped) hub.progress(session, index, offset)
                         }
                     }
-                    if (offset > furthest) {
-                        furthest = offset
-                        failures = 0
-                        networkWait = timing.networkFirstWait
-                    }
+                    advanced(offset)
                     token.check()
                 }
                 return
@@ -454,13 +461,15 @@ internal class UploadRun(
     private fun urlEntry(index: Int, url: String?): JSONObject =
         JSONObject().put("t", "url").put("i", index).put("url", url ?: JSONObject.NULL)
 
-    /** The URL of the upload of a file, new or found on the server; null when it has it all. */
+    private class Created(val url: String, val adopted: Boolean)
+
+    /** The upload of a file, new or found on the server; null when the server has it all. */
     private fun createUpload(
         transferId: String,
         index: Int,
         file: UploadFile,
         lookFirst: Boolean,
-    ): String? {
+    ): Created? {
         val state = session.files[index]
         val key = "${file.size}/${looseKey(file.path, file.name)}"
         return creating.getOrPut(key) { ReentrantLock() }.withLock {
@@ -468,12 +477,12 @@ internal class UploadRun(
                 val detail = readTransfer(transferId)
                 hub.locked { adopt(detail, index) }
                 if (hub.locked { state.uploaded }) return null
-                hub.locked { state.url }?.let { return it }
+                hub.locked { state.url }?.let { return Created(it, adopted = true) }
             }
             val url = tus.create(transferId, file)
             hub.locked { hub.record(session, urlEntry(index, url), sync = true) }
             token.check()
-            url
+            Created(url, adopted = false)
         }
     }
 
@@ -512,16 +521,16 @@ internal class UploadRun(
         hub.locked { if (!token.isStopped) hub.setPhase(session, "processing") }
         token.check()
         val interval = pollInterval()
-        val finished = HashSet<String>()
         while (true) {
             val uploads = readDraft(transferId).remotes("uploads", "fileName", "totalSize")
-            val claimed = hub.locked { claimedIds() }
+            // Without the uploads of replaced files: nobody is going to fill those.
+            val claimed = hub.locked { session.files.mapNotNullTo(HashSet()) { it.url?.substringAfterLast('/') } }
             for (upload in uploads.filter { it.status == "in_progress" }) {
                 val url = api.url("/api/uploads/${upload.id}").toString()
                 if (upload.id !in claimed) {
                     // No file will ever fill it, and it would block `finalize`.
                     online { tus.delete(url) }
-                } else if (finished.add(upload.id)) {
+                } else {
                     online { tus.finish(url, upload.size) }
                 }
             }

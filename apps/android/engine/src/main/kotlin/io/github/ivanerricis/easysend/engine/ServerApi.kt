@@ -10,6 +10,8 @@ import okhttp3.RequestBody
 import okio.BufferedSink
 import org.json.JSONObject
 import java.io.IOException
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /** An answer of the server that is an error, with the fields of `AppError`. */
 internal class ApiException(
@@ -96,8 +98,16 @@ internal class ServerApi(
     private val client = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
     private val base by lazy { origin.toHttpUrl() }
 
+    /** One request for the token at a time, shared by the lanes. Guards [csrf]. */
+    private val csrfLock = ReentrantLock()
+
     @Volatile
     private var csrf: String? = null
+
+    /** Unless another lane already has a newer one. */
+    private fun drop(rejected: String?) = csrfLock.withLock {
+        if (csrf == rejected) csrf = null
+    }
 
     fun url(path: String): HttpUrl = base.resolve(path)!!
 
@@ -129,11 +139,11 @@ internal class ServerApi(
             if (csrfToken != null) request.header("X-CSRF-Token", csrfToken)
             request.method(method, body?.invoke())
             val answer = execute(token, request.build(), keep)
-            if (answer.status == 401) csrf = null
+            if (answer.status == 401) drop(csrfToken)
             if (answer.status == 403 && csrfToken != null && !refreshed &&
                 (method == "HEAD" || answer.error().code == "CSRF_INVALID")
             ) {
-                csrf = null
+                drop(csrfToken)
                 refreshed = true
                 continue
             }
@@ -149,14 +159,14 @@ internal class ServerApi(
         }
     }
 
-    private fun csrfToken(token: RunToken): String {
+    private fun csrfToken(token: RunToken): String = csrfLock.withLock {
         csrf?.let { return it }
         val answer = send(token, "GET", url("/api/auth/csrf"))
         if (!answer.ok) throw answer.error()
         val value = answer.json().optString("csrfToken")
         if (value.isEmpty()) throw ApiException(answer.status, "INTERNAL_ERROR", "Missing CSRF token")
         csrf = value
-        return value
+        value
     }
 
     private fun execute(token: RunToken, request: Request, keep: Keep): Answer {

@@ -27,7 +27,7 @@ data class UploadStatus(
  * [client] has the cookies of the server and its own timeouts.
  *
  * [events] and [setSink] belong together: call them from the same place, one after the other.
- * What happens between the two calls is kept and handed to the new sink.
+ * [events] removes the sink; what happens until [setSink] is kept and handed to the new one.
  */
 class UploadManager internal constructor(
     directory: File,

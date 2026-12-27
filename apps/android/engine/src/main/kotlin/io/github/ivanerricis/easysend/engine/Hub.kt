@@ -152,7 +152,9 @@ internal class Hub(directory: File, private val timing: Timing) {
     fun events(): JSONArray {
         val events = JSONArray()
         current?.replay()?.forEach { events.put(it) }
-        if (sink == null) buffer = ArrayList()
+        // Also with a sink already set (the page was loaded again): the new one gets what follows.
+        sink = null
+        buffer = ArrayList()
         return events
     }
 

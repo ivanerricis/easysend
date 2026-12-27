@@ -146,6 +146,66 @@ class UploadManagerTest {
     }
 
     @Test
+    fun `a page loaded again gets what follows its events`() {
+        val manager = harness.manager()
+        manager.create(harness.request(phone.add("a.bin", 10)))
+        manager.events()
+        harness.events.clear()
+        assertEquals(RunOutcome.DONE, manager.run())
+        assertTrue(harness.events.isEmpty())
+        val reloaded = mutableListOf<String>()
+        manager.setSink { reloaded.add(describe(it)) }
+        assertTrue("fileStatus:0:uploaded" in reloaded)
+        assertEquals("done", reloaded.last())
+    }
+
+    @Test
+    fun `lanes share one request for the CSRF token`() {
+        val manager = harness.manager()
+        val files = (1..4).map { phone.add("f$it", 2500) }.toTypedArray()
+        manager.create(harness.request(*files))
+        val patches = AtomicInteger()
+        server.hooks.add { if (it.isTus("PATCH") && patches.incrementAndGet() <= 3) server.drop() else null }
+        val run = background {
+            manager.run()
+        }
+        waitFor("three lanes sending") { patches.get() >= 3 }
+        manager.interrupt()
+        run.await()
+        var issued = 0
+        server.hooks.add {
+            if (it.path != "/api/auth/csrf") {
+                null
+            } else {
+                synchronized(server) { server.csrf = "rotated-${++issued}" }
+                Thread.sleep(100)
+                server.serve(it)
+            }
+        }
+        assertEquals(RunOutcome.DONE, harness.manager().run())
+        assertEquals(1, issued)
+        harness.assertStored(*files)
+    }
+
+    @Test
+    fun `an old upload that cannot be deleted does not stop the end`() {
+        val manager = harness.manager()
+        val a = phone.add("a.bin", 2500)
+        manager.create(harness.request(a))
+        once({ it.isTus("PATCH") && it.headers["Upload-Offset"] == "1000" }) {
+            phone.content.remove(a.uri)
+            server.error(409, "CONFLICT")
+        }
+        assertEquals(RunOutcome.ERROR, manager.run())
+        once({ it.isTus("DELETE") }) { server.error(500, "INTERNAL_ERROR") }
+        val other = phone.add("other.bin", 1200)
+        assertTrue(manager.retry(listOf(other)))
+        assertEquals(RunOutcome.DONE, manager.run())
+        assertEquals(2, server.requests("DELETE /api/uploads").size)
+        harness.assertStored(other)
+    }
+
+    @Test
     fun `adopts the upload whose creation answer was lost`() {
         val manager = harness.manager()
         val a = phone.add("a:b.bin", 1500)
@@ -260,7 +320,7 @@ class UploadManagerTest {
         manager.create(harness.request(a))
         once({ it.isTus("PATCH") }) { server.error(409, "CONFLICT") }
         assertEquals(RunOutcome.DONE, manager.run())
-        assertEquals(2, server.requests("HEAD").size)
+        assertEquals(1, server.requests("HEAD").size)
         harness.assertStored(a)
     }
 
