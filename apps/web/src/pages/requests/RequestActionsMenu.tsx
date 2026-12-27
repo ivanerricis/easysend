@@ -16,7 +16,13 @@ import { useRequestActions } from './useRequestActions';
  * Per-row actions menu of the request list: open, copy link, edit, revoke and delete, limited to
  * what the row's status allows. It owns the dialogs it opens.
  */
-export function RequestActionsMenu({ request }: { request: UploadRequestSummary }) {
+export function RequestActionsMenu({
+  request,
+  variant,
+}: {
+  request: UploadRequestSummary;
+  variant?: 'outline' | 'ghost';
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isActive = request.status === 'active';
@@ -42,6 +48,7 @@ export function RequestActionsMenu({ request }: { request: UploadRequestSummary 
   return (
     <>
       <RowActionsMenu
+        variant={variant}
         label={t('requests.actions.menu', { title: request.title })}
         actions={[
           {

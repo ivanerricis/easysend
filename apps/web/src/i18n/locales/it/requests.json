@@ -21,7 +21,9 @@
       "size": "Ricevuti",
       "expires": "Scade",
       "actions": "Azioni"
-    }
+    },
+    "received_one": "{{value}} invio",
+    "received_other": "{{value}} invii"
   },
   "submissions": "Invii",
   "received": "Ricevuti",

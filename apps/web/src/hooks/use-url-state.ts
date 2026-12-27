@@ -17,7 +17,8 @@ export function useUrlState() {
           if (!('page' in patch)) next.delete('page');
           return next;
         },
-        { replace: true },
+        // Only another page of the list starts from the top again.
+        { replace: true, preventScrollReset: !('page' in patch) },
       );
     },
     [setParams],

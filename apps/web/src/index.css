@@ -200,6 +200,30 @@
 html {
   scrollbar-gutter: stable;
 }
+
+/* Height of the bars fixed to the bottom of a phone (navigation, main action of the page): the
+   content ends above them, focused controls scroll clear of them (WCAG 2.4.11), toasts sit on top. */
+@media (width < 48rem) {
+  html {
+    --bottom-nav: 0px;
+    --action-bar: 0px;
+    --bottom-bars: calc(var(--bottom-nav) + var(--action-bar));
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(var(--bottom-bars) + 1rem);
+  }
+  html:has([data-bottom-nav]) {
+    --bottom-nav: calc(4rem + 1px + env(safe-area-inset-bottom));
+  }
+  html:has([data-action-bar]) {
+    --action-bar: 4.75rem;
+  }
+  html:has([data-action-bar='tall']) {
+    --action-bar: 6.5rem;
+  }
+  [data-sonner-toaster][data-y-position='bottom'] {
+    --mobile-offset-bottom: calc(var(--bottom-bars) + 1rem) !important;
+  }
+}
 body[data-scroll-locked] {
   overflow: hidden !important;
   overscroll-behavior: contain;

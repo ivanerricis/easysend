@@ -1,18 +1,20 @@
-import { PAGE_SIZE_DEFAULT, type UploadRequestDetail, SEARCH_MAX_LENGTH } from '@easysend/shared';
+import { PAGE_SIZE_DEFAULT, type UploadRequestDetail } from '@easysend/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Lock, Plus, Search } from 'lucide-react';
+import { Lock, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { queryKeys } from '@/app/query';
 import { HintText } from '@/components/common/HintTooltip';
+import { ListFilters } from '@/components/common/ListFilters';
+import { ListRow } from '@/components/common/ListRow';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Pager } from '@/components/common/Pager';
-import { SelectInput } from '@/components/common/SelectInput';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { StatusText } from '@/components/common/StatusText';
+import { usePhoneShell } from '@/components/layout/shell-context';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Table,
   TableBody,
@@ -25,6 +27,8 @@ import { useLastPageFallback, useUrlSearch, useUrlState } from '@/hooks/use-url-
 import { listUploadRequests } from '@/lib/api/requests';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { CopyLinkIcon } from '@/pages/transfers/actions/CopyLinkIcon';
+import { ExpiryText } from '@/pages/transfers/ExpiryText';
 import { CreatedLinkCard } from './CreatedLinkCard';
 import { RequestActionsMenu } from './RequestActionsMenu';
 import { RequestFormDialog } from './RequestFormDialog';
@@ -68,6 +72,7 @@ export default function RequestsPage() {
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<UploadRequestDetail | null>(null);
   const locale = i18n.language;
+  const phone = usePhoneShell();
 
   const query = { page, pageSize: PAGE_SIZE_DEFAULT, status, q: q || undefined };
   const list = useQuery({
@@ -93,49 +98,37 @@ export default function RequestsPage() {
         title={t('requests.title')}
         description={t('requests.list.description')}
         actions={newButton}
+        hideDescriptionOnPhone={list.data?.total !== 0}
       />
 
       {created ? <CreatedLinkCard request={created} onDismiss={() => setCreated(null)} /> : null}
 
-      <form
-        role="search"
-        aria-label={t('requests.list.filters')}
-        onSubmit={(event) => event.preventDefault()}
-        className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem]"
-      >
-        <div className="relative sm:col-span-2 lg:col-span-1">
-          <label htmlFor="requests-search" className="sr-only">
-            {t('requests.list.search')}
-          </label>
-          <Search
-            aria-hidden="true"
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-          />
-          <Input
-            id="requests-search"
-            type="search"
-            value={search}
-            maxLength={SEARCH_MAX_LENGTH}
-            placeholder={t('requests.list.searchPlaceholder')}
-            onChange={(event) => setSearch(event.target.value)}
-            className="pl-9"
-          />
-        </div>
-        <div className="sm:col-span-2 lg:col-span-1">
-          <label htmlFor="requests-status" className="sr-only">
-            {t('requests.list.status')}
-          </label>
-          <SelectInput
-            id="requests-status"
-            value={status ?? ''}
-            onValueChange={(value) => update({ status: value })}
-            options={[
+      <ListFilters
+        label={t('requests.list.filters')}
+        className="sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem]"
+        search={{
+          id: 'requests-search',
+          label: t('requests.list.search'),
+          placeholder: t('requests.list.searchPlaceholder'),
+          value: search,
+          onChange: setSearch,
+          className: 'sm:col-span-2 lg:col-span-1',
+        }}
+        onClear={() => update({ status: undefined })}
+        filters={[
+          {
+            id: 'requests-status',
+            label: t('requests.list.status'),
+            value: status ?? '',
+            onChange: (value) => update({ status: value }),
+            className: 'sm:col-span-2 lg:col-span-1',
+            options: [
               { value: '', label: t('requests.list.allStatuses') },
               ...STATUS_FILTERS.map((value) => ({ value, label: t(`common.status.${value}`) })),
-            ]}
-          />
-        </div>
-      </form>
+            ],
+          },
+        ]}
+      />
 
       {list.isPending || changingPage ? (
         <LoadingState variant="skeleton" lines={5} />
@@ -166,91 +159,90 @@ export default function RequestsPage() {
         />
       ) : (
         <div className={cn(list.isPlaceholderData && 'opacity-60')} aria-busy={list.isFetching}>
-          <p className="text-muted-foreground mb-2 text-sm" role="status">
+          <p className="text-muted-foreground mb-2 text-sm max-md:mt-3 max-md:mb-0" role="status">
             {t('common.pagination.total', { count: list.data.total })}
           </p>
 
-          <Table className="hidden md:table">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('requests.list.columns.request')}</TableHead>
-                <TableHead>{t('requests.list.columns.status')}</TableHead>
-                <TableHead className="text-right">
-                  {t('requests.list.columns.submissions')}
-                </TableHead>
-                <TableHead className="text-right">{t('requests.list.columns.size')}</TableHead>
-                <TableHead>{t('requests.list.columns.expires')}</TableHead>
-                <TableHead>
-                  <span className="sr-only">{t('requests.list.columns.actions')}</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          {phone ? (
+            <ul>
               {list.data.items.map((request) => (
-                <TableRow key={request.id}>
-                  <TableCell className="max-w-64 whitespace-normal">
-                    <Link
-                      to={`/requests/${request.id}`}
-                      className="font-medium break-words underline-offset-4 hover:underline"
-                    >
-                      <Title title={request.title} hasPassword={request.hasPassword} />
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={request.status} />
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-xs">
-                    {submissionsText(request)}
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-xs">
-                    {receivedText(request, locale)}
-                  </TableCell>
-                  <TableCell>
-                    <Expires expiresAt={request.expiresAt} />
-                  </TableCell>
-                  <TableCell>
-                    <RequestActionsMenu request={request} />
-                  </TableCell>
-                </TableRow>
+                <ListRow
+                  key={request.id}
+                  to={`/requests/${request.id}`}
+                  title={<Title title={request.title} hasPassword={request.hasPassword} />}
+                  muted={request.status !== 'active'}
+                  detail={
+                    <>
+                      {t('requests.list.received', {
+                        count: request.submissionCount,
+                        value: submissionsText(request),
+                      })}{' '}
+                      · {receivedText(request, locale)}
+                    </>
+                  }
+                  status={
+                    <StatusText status={request.status}>
+                      <ExpiryText status={request.status} expiresAt={request.expiresAt} />
+                    </StatusText>
+                  }
+                  actions={
+                    <>
+                      {request.status === 'active' && request.shareUrl ? (
+                        <CopyLinkIcon url={request.shareUrl} title={request.title} />
+                      ) : null}
+                      <RequestActionsMenu request={request} variant="ghost" />
+                    </>
+                  }
+                />
               ))}
-            </TableBody>
-          </Table>
-
-          <ul className="space-y-3 md:hidden">
-            {list.data.items.map((request) => (
-              <li key={request.id} className="flex items-start gap-2">
-                {/* The link covers the card with ::after; what can be focused sits above it, not inside. */}
-                <div className="border-border hover:bg-muted/50 relative min-w-0 flex-1 space-y-2 border p-4">
-                  <span className="flex items-start justify-between gap-3">
-                    <Link
-                      to={`/requests/${request.id}`}
-                      className="min-w-0 font-medium break-words after:absolute after:inset-0"
-                    >
-                      <Title title={request.title} hasPassword={request.hasPassword} />
-                    </Link>
-                    <StatusBadge status={request.status} />
-                  </span>
-                  <span className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                    <span>
-                      {t('requests.list.columns.submissions')}:{' '}
-                      <span className="font-mono">{submissionsText(request)}</span>
-                    </span>
-                    <span>
-                      {t('requests.list.columns.size')}:{' '}
-                      <span className="font-mono">{receivedText(request, locale)}</span>
-                    </span>
-                    <span>
-                      {t('requests.list.columns.expires')}:{' '}
-                      <span className="relative z-10">
-                        <Expires expiresAt={request.expiresAt} />
-                      </span>
-                    </span>
-                  </span>
-                </div>
-                <RequestActionsMenu request={request} />
-              </li>
-            ))}
-          </ul>
+            </ul>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('requests.list.columns.request')}</TableHead>
+                  <TableHead>{t('requests.list.columns.status')}</TableHead>
+                  <TableHead className="text-right">
+                    {t('requests.list.columns.submissions')}
+                  </TableHead>
+                  <TableHead className="text-right">{t('requests.list.columns.size')}</TableHead>
+                  <TableHead>{t('requests.list.columns.expires')}</TableHead>
+                  <TableHead>
+                    <span className="sr-only">{t('requests.list.columns.actions')}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {list.data.items.map((request) => (
+                  <TableRow key={request.id}>
+                    <TableCell className="max-w-64 whitespace-normal">
+                      <Link
+                        to={`/requests/${request.id}`}
+                        className="font-medium break-words underline-offset-4 hover:underline"
+                      >
+                        <Title title={request.title} hasPassword={request.hasPassword} />
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={request.status} />
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-xs">
+                      {submissionsText(request)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-xs">
+                      {receivedText(request, locale)}
+                    </TableCell>
+                    <TableCell>
+                      <Expires expiresAt={request.expiresAt} />
+                    </TableCell>
+                    <TableCell>
+                      <RequestActionsMenu request={request} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
 
           {pages > 1 ? (
             <Pager

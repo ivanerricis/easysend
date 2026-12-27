@@ -2,19 +2,11 @@ import {
   ChevronRight,
   ChevronsUpDown,
   ArrowUpCircle,
-  HardDrive,
-  Inbox,
   LogOut,
-  Palette,
-  Send,
   Settings,
-  Share2,
   User as UserIcon,
-  Users,
-  Library,
-  type LucideIcon,
 } from 'lucide-react';
-import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
@@ -23,7 +15,18 @@ import { MyQuotaMeter } from '@/components/common/QuotaMeter';
 import { LoadingState } from '@/components/common/States';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Badge } from '@/components/ui/badge';
+import { BottomNav } from '@/components/layout/BottomNav';
+import {
+  ADMIN_NAV,
+  MAIN_NAV,
+  SETTINGS_NAV,
+  SETTINGS_PATH,
+  isActivePath,
+  type NavItem,
+} from '@/components/layout/nav';
 import { SkipLink } from '@/components/layout/PublicLayout';
+import { PhoneShellContext } from '@/components/layout/shell-context';
+import { useLogout } from '@/components/layout/useLogout';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,43 +55,11 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useUpdateStatus } from '@/hooks/use-update-status';
-import { notifyError } from '@/lib/toast';
 import { LocaleRadioGroup } from '@/components/LocaleRadioGroup';
 import { ThemeRadioGroup } from '@/components/ThemeRadioGroup';
 import { useTheme } from '@/theme/theme-context';
-
-interface NavItem {
-  to: string;
-  labelKey: string;
-  icon: LucideIcon;
-}
-
-const MAIN_NAV: NavItem[] = [
-  { to: '/', labelKey: 'common.nav.send', icon: Send },
-  { to: '/transfers', labelKey: 'common.nav.transfers', icon: Share2 },
-  { to: '/requests', labelKey: 'common.nav.requests', icon: Inbox },
-];
-
-const ADMIN_NAV: NavItem[] = [
-  { to: '/admin/users', labelKey: 'common.nav.users', icon: Users },
-  { to: '/admin/transfers', labelKey: 'common.nav.allTransfers', icon: Library },
-  { to: '/admin/storage', labelKey: 'common.nav.storage', icon: HardDrive },
-  { to: '/admin/appearance', labelKey: 'common.nav.appearance', icon: Palette },
-];
-
-const SETTINGS_PATH = '/admin/settings';
-const SETTINGS_NAV: Omit<NavItem, 'icon'>[] = [
-  { to: `${SETTINGS_PATH}/general`, labelKey: 'admin.settings.nav.general' },
-  { to: `${SETTINGS_PATH}/email`, labelKey: 'admin.settings.nav.email' },
-  { to: `${SETTINGS_PATH}/cloudflare`, labelKey: 'admin.settings.nav.cloudflare' },
-  { to: `${SETTINGS_PATH}/updates`, labelKey: 'admin.settings.nav.updates' },
-  { to: `${SETTINGS_PATH}/storage`, labelKey: 'admin.settings.nav.storage' },
-];
-
-function isActivePath(current: string, to: string): boolean {
-  return to === '/' ? current === '/' : current === to || current.startsWith(`${to}/`);
-}
 
 function NavGroup({
   label,
@@ -127,13 +98,12 @@ function NavGroup({
 
 /**
  * "Settings" entry of the admin menu with its four sub-pages: a collapsible submenu in the
- * expanded sidebar and the mobile sheet, a dropdown menu next to the icon when the desktop
- * sidebar is collapsed to icons.
+ * expanded sidebar, a dropdown menu next to the icon when the sidebar is collapsed to icons.
  */
 function SettingsNav() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const { state, isMobile } = useSidebar();
+  const { state } = useSidebar();
   const active = isActivePath(pathname, SETTINGS_PATH);
   const [open, setOpen] = useState(active);
   const text = t('common.nav.settings');
@@ -145,7 +115,7 @@ function SettingsNav() {
     if (active) setOpen(true);
   }
 
-  if (state === 'collapsed' && !isMobile) {
+  if (state === 'collapsed') {
     return (
       <SidebarMenuItem>
         <DropdownMenu>
@@ -209,20 +179,11 @@ function SettingsNav() {
 
 function UserMenu() {
   const { t } = useTranslation();
-  const { user, logout } = useSession();
-  const { isMobile } = useSidebar();
+  const { user } = useSession();
+  const onLogout = useLogout();
   if (!user) return null;
 
   const name = user.displayName ?? user.email;
-
-  const onLogout = async () => {
-    try {
-      // `RequireAuth` goes to the login: a second redirect from here made the page bounce.
-      await logout();
-    } catch {
-      notifyError(t('common.userMenu.logoutFailed'));
-    }
-  };
 
   return (
     <DropdownMenu>
@@ -243,7 +204,7 @@ function UserMenu() {
           />
         </SidebarMenuButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side={isMobile ? 'top' : 'right'} align="end" className="min-w-56">
+      <DropdownMenuContent side="right" align="end" className="min-w-56">
         <DropdownMenuLabel className="truncate">{user.email}</DropdownMenuLabel>
         <DropdownMenuItem asChild>
           <Link to="/profile">
@@ -251,32 +212,18 @@ function UserMenu() {
             {t('common.userMenu.profile')}
           </Link>
         </DropdownMenuItem>
-        {isMobile ? (
-          // A submenu opens to the side and falls off a narrow screen: list the choices inline.
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>{t('common.userMenu.theme')}</DropdownMenuLabel>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>{t('common.userMenu.theme')}</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
             <ThemeRadioGroup />
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>{t('common.userMenu.language')}</DropdownMenuLabel>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>{t('common.userMenu.language')}</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
             <LocaleRadioGroup />
-          </>
-        ) : (
-          <>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>{t('common.userMenu.theme')}</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <ThemeRadioGroup />
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>{t('common.userMenu.language')}</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <LocaleRadioGroup />
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          </>
-        )}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void onLogout()}>
           <LogOut aria-hidden="true" />
@@ -320,13 +267,6 @@ function AppSidebar() {
   const { isAdmin } = useSession();
   const { instanceName, logoUrl, faviconUrl } = useAppearance();
   const { resolvedTheme } = useTheme();
-  const { pathname } = useLocation();
-  const { setOpenMobile } = useSidebar();
-
-  // The mobile sheet closes after navigating.
-  useEffect(() => {
-    setOpenMobile(false);
-  }, [pathname, setOpenMobile]);
 
   return (
     <Sidebar collapsible="icon">
@@ -373,39 +313,45 @@ function AppSidebar() {
 }
 
 /**
- * Layout of the logged-in area: collapsible sidebar (a sheet on mobile), a top bar with the
- * sidebar trigger and `main#main` holding the routed page. Admin entries appear only for admins.
+ * Layout of the logged-in area. From `md` up: collapsible sidebar and a top bar with its trigger.
+ * On phones: the page title is the top bar (`PageHeader`) and the navigation is a bottom bar, with
+ * the rest under "More". `main#main` holds the routed page; admin entries appear only for admins.
  */
 export function AppLayout({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
-  const { instanceName, appearance } = useAppearance();
+  const { appearance } = useAppearance();
+  const phone = useIsMobile();
 
   return (
-    <SidebarProvider>
-      <SkipLink />
-      <AppSidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-background sticky top-0 z-10 flex h-14 items-center gap-3 border-b px-3 sm:px-4">
-          <SidebarTrigger />
-          <span className="truncate text-sm font-medium md:hidden">{instanceName}</span>
-        </header>
-        <main
-          id="main"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8"
-        >
-          {children ?? (
-            <Suspense fallback={<LoadingState label={t('common.states.loadingPage')} />}>
-              <Outlet />
-            </Suspense>
+    <PhoneShellContext.Provider value={phone}>
+      <SidebarProvider>
+        <SkipLink />
+        {phone ? null : <AppSidebar />}
+        <div className="flex min-w-0 flex-1 flex-col max-md:pb-(--bottom-bars)">
+          {phone ? null : (
+            <header className="bg-background sticky top-0 z-10 flex h-14 items-center gap-3 border-b px-3 sm:px-4">
+              <SidebarTrigger />
+            </header>
           )}
-        </main>
-        {appearance.footer ? (
-          <footer className="border-t">
-            <p className="text-muted-foreground px-4 py-4 text-sm sm:px-6">{appearance.footer}</p>
-          </footer>
-        ) : null}
-      </div>
-    </SidebarProvider>
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-5xl flex-1 px-4 pb-6 outline-none sm:px-6 md:py-8"
+          >
+            {children ?? (
+              <Suspense fallback={<LoadingState label={t('common.states.loadingPage')} />}>
+                <Outlet />
+              </Suspense>
+            )}
+          </main>
+          {appearance.footer ? (
+            <footer className="border-t">
+              <p className="text-muted-foreground px-4 py-4 text-sm sm:px-6">{appearance.footer}</p>
+            </footer>
+          ) : null}
+        </div>
+        {phone ? <BottomNav /> : null}
+      </SidebarProvider>
+    </PhoneShellContext.Provider>
   );
 }

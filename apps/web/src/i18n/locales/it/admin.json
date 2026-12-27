@@ -31,7 +31,8 @@
       "searchPlaceholder": "Email o nome",
       "role": "Ruolo",
       "allRoles": "Tutti i ruoli",
-      "clear": "Azzera i filtri"
+      "clear": "Azzera i filtri",
+      "region": "Filtra gli utenti"
     },
     "columns": {
       "user": "Utente",
@@ -125,7 +126,8 @@
       "allOrigins": "Inviati e ricevuti",
       "owner": "Proprietario",
       "allOwners": "Tutti gli utenti",
-      "clear": "Azzera i filtri"
+      "clear": "Azzera i filtri",
+      "region": "Filtra i trasferimenti"
     },
     "columns": {
       "transfer": "Trasferimento",

@@ -18,7 +18,9 @@
     "storage": "Spazio",
     "settings": "Impostazioni",
     "appearance": "Aspetto",
-    "profile": "Profilo"
+    "profile": "Profilo",
+    "more": "Altro",
+    "backTo": "Torna a {{page}}"
   },
   "userMenu": {
     "label": "Menu utente",
@@ -145,5 +147,12 @@
   },
   "updateNotice": {
     "label": "Aggiornamento disponibile"
+  },
+  "filters": {
+    "title": "Filtri",
+    "active_one": "attivo",
+    "active_other": "attivi",
+    "clear": "Togli i filtri",
+    "show": "Mostra i risultati"
   }
 }

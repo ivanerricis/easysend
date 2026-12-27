@@ -180,7 +180,10 @@
       "created": "Created",
       "expires": "Expires",
       "actions": "Actions"
-    }
+    },
+    "expires": "expires",
+    "noExpiry": "no expiry",
+    "downloadsOf": "{{count}} of {{max}} downloads"
   },
   "origin": {
     "sent": "Sent",
@@ -276,6 +279,7 @@
     "menu": "Actions for {{title}}",
     "linkCopied": "Link copied",
     "copyLinkOf": "{{label}}: copy the link of {{title}}",
-    "open": "Open details"
+    "open": "Open details",
+    "copyLinkIcon": "Copy the link of {{title}}"
   }
 }

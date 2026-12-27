@@ -1,5 +1,11 @@
 import { lazy } from 'react';
-import { Navigate, Outlet, createBrowserRouter, type RouteObject } from 'react-router';
+import {
+  Navigate,
+  Outlet,
+  ScrollRestoration,
+  createBrowserRouter,
+  type RouteObject,
+} from 'react-router';
 import { ApiHooksBridge, RequireAdmin, RequireAuth, SetupGate } from '@/app/guards';
 import { useSession } from '@/app/providers/SessionProvider';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -15,6 +21,7 @@ const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage'));
 const WelcomePage = lazy(() => import('@/pages/auth/WelcomePage'));
 const DownloadPage = lazy(() => import('@/pages/download/DownloadPage'));
 const SubmitPage = lazy(() => import('@/pages/submit/SubmitPage'));
+const MorePage = lazy(() => import('@/pages/MorePage'));
 const NewTransferPage = lazy(() => import('@/pages/transfers/NewTransferPage'));
 const TransfersPage = lazy(() => import('@/pages/transfers/TransfersPage'));
 const TransferDetailPage = lazy(() => import('@/pages/transfers/TransferDetailPage'));
@@ -40,6 +47,8 @@ function RootRoute() {
         <Outlet />
       </SetupGate>
       <Toaster />
+      {/* A new page starts at the top, Back returns to where it was. */}
+      <ScrollRestoration />
     </>
   );
 }
@@ -87,6 +96,7 @@ export const appRoutes: RouteObject[] = [
               { path: 'transfers/:id', element: <TransferDetailPage /> },
               { path: 'requests', element: <RequestsPage /> },
               { path: 'requests/:id', element: <RequestDetailPage /> },
+              { path: 'more', element: <MorePage /> },
               { path: 'profile', element: <ProfilePage /> },
               {
                 element: <RequireAdmin />,

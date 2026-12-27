@@ -42,6 +42,8 @@ interface RowActionsMenuProps {
   /** Accessible name of the trigger, e.g. "Actions for ada@example.com". */
   label: string;
   actions: readonly RowAction[];
+  /** `ghost` in the borderless rows and title bars of phones. */
+  variant?: 'outline' | 'ghost';
 }
 
 /**
@@ -49,7 +51,11 @@ interface RowActionsMenuProps {
  * once the menu is closed: opening a dialog while Radix still restores the focus to the trigger
  * would leave the focus outside the dialog.
  */
-export function RowActionsMenu({ label, actions: all }: RowActionsMenuProps) {
+export function RowActionsMenu({
+  label,
+  actions: all,
+  variant: triggerVariant = 'outline',
+}: RowActionsMenuProps) {
   const actions = all.filter((action) => !action.hidden);
   const pending = useRef<(() => void) | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -87,7 +93,13 @@ export function RowActionsMenu({ label, actions: all }: RowActionsMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button ref={triggerRef} type="button" variant="outline" size="icon" aria-label={label}>
+        <Button
+          ref={triggerRef}
+          type="button"
+          variant={triggerVariant}
+          size="icon"
+          aria-label={label}
+        >
           <MoreHorizontal aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
