@@ -35,7 +35,8 @@
     "light": "Chiaro",
     "dark": "Scuro",
     "system": "Sistema",
-    "instance": "Predefinito dell'istanza"
+    "instance": "Predefinito dell'istanza",
+    "instanceShort": "Predefinito"
   },
   "language": {
     "label": "Lingua"

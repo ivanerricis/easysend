@@ -35,21 +35,17 @@ export function LinkPanel({ id, url, copyLabel, title, ...aria }: LinkPanelProps
   };
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row max-md:flex-col">
+    <div className="flex flex-col gap-2">
       <Input
         id={id}
         readOnly
         value={url}
-        className="max-md:bg-muted font-mono max-md:h-12 max-md:border-transparent"
+        className="bg-muted h-12 border-transparent font-mono"
         onFocus={(event) => event.currentTarget.select()}
         {...aria}
       />
       <div className="flex gap-2">
-        <CopyButton
-          value={url}
-          variant={phone ? 'default' : 'outline'}
-          className="max-md:h-12 max-md:flex-1 max-sm:flex-1"
-        >
+        <CopyButton value={url} variant="default" className="h-12 flex-1">
           {copyLabel}
         </CopyButton>
         {canShare ? (

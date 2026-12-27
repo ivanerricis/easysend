@@ -13,13 +13,11 @@
     "never": "No expiry"
   },
   "new": {
-    "description": "Choose the files, set the options and get a link to share. Files are encrypted on the server.",
+    "description": "Files are encrypted on the server.",
     "filesHeading": "Files",
-    "detailsHeading": "Details",
-    "protectionHeading": "Protection",
-    "summaryEmpty": "No files selected",
     "quotaLabel": "Space used",
     "dropHint": "Drag files or folders here, or choose them from your device",
+    "dropMore": "Drag more files or folders here",
     "dropActive": "Drop the files or folders to add them",
     "chooseFiles": "Choose files",
     "chooseFolder": "Choose folder",
@@ -37,9 +35,7 @@
     "fileRemoved": "{{name}} removed.",
     "mode": "How do you want to send?",
     "mode_link": "Share a link",
-    "mode_link_hint": "You get a link to send wherever you like.",
     "mode_email": "Send by email",
-    "mode_email_hint": "We email the link to the recipients and tell you at the first download.",
     "recipients": "Recipients",
     "recipientsPlaceholder": "name@example.com",
     "recipientsHint": "Press Enter or Add after each address. You can paste several, separated by commas or new lines.",
@@ -196,7 +192,8 @@
     },
     "expires": "expires",
     "noExpiry": "no expiry",
-    "downloadsOf": "{{count}} of {{max}} downloads"
+    "downloadsOf": "{{count}} of {{max}} downloads",
+    "withPassword": "with password"
   },
   "origin": {
     "sent": "Sent",

@@ -13,9 +13,9 @@ export default function ProfilePage() {
   const me = useMe();
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <>
       <PageHeader title={t('profile.title')} description={t('profile.description')} />
-      <div className="space-y-6">
+      <div className="space-y-7">
         <AccountSection />
         <PreferencesSection />
         {me.data ? (
@@ -29,6 +29,6 @@ export default function ProfilePage() {
         <PasswordSection />
         <TwoFactorSection />
       </div>
-    </div>
+    </>
   );
 }

@@ -47,8 +47,6 @@ export function appearanceCssVars(
     vars['--accent'] = accentColor;
     vars['--accent-foreground'] = text;
     vars['--ring'] = accentColor;
-    vars['--sidebar-accent'] = accentColor;
-    vars['--sidebar-accent-foreground'] = text;
     vars['--sidebar-ring'] = accentColor;
     vars['--chart-1'] = accentColor;
   }

@@ -1,29 +1,17 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { SegmentedField } from '@/components/common/SegmentedField';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { useTheme } from '@/theme/theme-context';
 import { Section } from './Section';
 
 const LOCALE_OPTIONS = [
-  { value: 'it', label: 'Italiano' },
-  { value: 'en', label: 'English' },
+  { value: 'it', label: 'Italiano', lang: 'it' },
+  { value: 'en', label: 'English', lang: 'en' },
 ] as const;
 
 const THEME_OPTIONS = ['light', 'dark', 'system', 'instance'] as const;
 type ThemeOption = (typeof THEME_OPTIONS)[number];
-
-function Option({ id, value, children }: { id: string; value: string; children: string }) {
-  return (
-    <div className="flex min-h-11 items-center gap-3">
-      <RadioGroupItem id={id} value={value} />
-      <Label htmlFor={id} className="min-h-11 flex-1 py-3 text-sm font-normal">
-        {children}
-      </Label>
-    </div>
-  );
-}
 
 export function PreferencesSection() {
   const { t } = useTranslation();
@@ -33,42 +21,48 @@ export function PreferencesSection() {
   const currentTheme: ThemeOption = source === 'instance' ? 'instance' : theme;
 
   return (
-    <Section title={t('profile.preferences.title')}>
-      <div className="space-y-1">
-        <p id={`${base}-lang`} className="text-sm font-medium">
-          {t('profile.preferences.language')}
-        </p>
-        <RadioGroup
-          value={locale}
-          onValueChange={(value) => changeLocale(value === 'it' ? 'it' : 'en')}
-          aria-labelledby={`${base}-lang`}
-        >
-          {LOCALE_OPTIONS.map((option) => (
-            <Option key={option.value} id={`${base}-lang-${option.value}`} value={option.value}>
-              {option.label}
-            </Option>
-          ))}
-        </RadioGroup>
-      </div>
-      <div className="space-y-1">
-        <p id={`${base}-theme`} className="text-sm font-medium">
-          {t('profile.preferences.theme')}
-        </p>
-        <RadioGroup
-          value={currentTheme}
-          onValueChange={(value) => {
-            if (value === 'instance') setTheme(null);
-            else if (value === 'light' || value === 'dark' || value === 'system') setTheme(value);
-          }}
-          aria-labelledby={`${base}-theme`}
-        >
-          {THEME_OPTIONS.map((option) => (
-            <Option key={option} id={`${base}-theme-${option}`} value={option}>
-              {t(`common.theme.${option}`)}
-            </Option>
-          ))}
-        </RadioGroup>
-        <p className="text-muted-foreground text-sm">{t('profile.preferences.themeHelp')}</p>
+    <Section
+      title={t('profile.preferences.title')}
+      description={t('profile.preferences.themeHelp')}
+    >
+      <div className="flex flex-wrap gap-x-8 gap-y-5">
+        <div className="space-y-2 max-md:w-full">
+          <p id={`${base}-lang`} className="text-sm font-medium">
+            {t('profile.preferences.language')}
+          </p>
+          <SegmentedField
+            id={`${base}-lang`}
+            aria-labelledby={`${base}-lang`}
+            className="md:min-w-56"
+            value={locale}
+            onValueChange={(value) => changeLocale(value === 'it' ? 'it' : 'en')}
+            options={LOCALE_OPTIONS}
+          />
+        </div>
+        <div className="space-y-2 max-md:w-full">
+          <p id={`${base}-theme`} className="text-sm font-medium">
+            {t('profile.preferences.theme')}
+          </p>
+          <SegmentedField
+            id={`${base}-theme`}
+            aria-labelledby={`${base}-theme`}
+            className="md:min-w-100"
+            value={currentTheme}
+            onValueChange={(value) => {
+              if (value === 'instance') setTheme(null);
+              else if (value === 'light' || value === 'dark' || value === 'system') setTheme(value);
+            }}
+            options={THEME_OPTIONS.map((option) =>
+              option === 'instance'
+                ? {
+                    value: option,
+                    label: t('common.theme.instanceShort'),
+                    name: t('common.theme.instance'),
+                  }
+                : { value: option, label: t(`common.theme.${option}`) },
+            )}
+          />
+        </div>
       </div>
     </Section>
   );

@@ -11,13 +11,13 @@ import { Button } from '@/components/ui/button';
 import { getStorage } from '@/lib/api/admin';
 import { formatBytes, formatDateTime } from '@/lib/format';
 import {
-  DataBody,
-  DataCell,
-  DataHead,
-  DataHeadCell,
-  DataRow,
-  DataTable,
-} from './components/DataTable';
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHead,
+  TableRow,
+  Table,
+} from '@/components/ui/table';
 import { UsageMeter } from './components/UsageMeter';
 
 type SegmentId = 'others' | 'stored' | 'reserve' | 'usable';
@@ -113,10 +113,7 @@ function DataLocation({ data, locale }: { data: StorageResponse; locale: string 
   const { t } = useTranslation();
   const hostPath = data.dataLocation.hostPath;
   return (
-    <section
-      aria-labelledby="storage-location"
-      className="md:ring-foreground/10 space-y-3 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
-    >
+    <section aria-labelledby="storage-location" className="space-y-3 border-t pt-6">
       <h2 id="storage-location" className="text-lg font-semibold">
         {t('admin.storage.location.title')}
       </h2>
@@ -129,18 +126,18 @@ function DataLocation({ data, locale }: { data: StorageResponse; locale: string 
         </div>
         <div className="space-y-0.5">
           <dt className="text-muted-foreground text-sm">{t('admin.storage.location.free')}</dt>
-          <dd className="font-mono text-sm font-medium">
+          <dd className="text-[0.9375rem] font-medium tabular-nums">
             {formatBytes(data.disk.freeBytes, locale)}
           </dd>
         </div>
         <div className="space-y-0.5">
           <dt className="text-muted-foreground text-sm">{t('admin.storage.location.reserve')}</dt>
-          <dd className="font-mono text-sm font-medium">
+          <dd className="text-[0.9375rem] font-medium tabular-nums">
             {formatBytes(data.disk.reserveBytes, locale)}
           </dd>
         </div>
       </dl>
-      <p className="text-muted-foreground text-xs">{t('admin.storage.location.help')}</p>
+      <p className="text-muted-foreground text-sm">{t('admin.storage.location.help')}</p>
       <a
         href={t('admin.storage.location.docsUrl')}
         target="_blank"
@@ -160,10 +157,7 @@ function DataLocation({ data, locale }: { data: StorageResponse; locale: string 
 function DriverCard({ data, locale }: { data: StorageResponse; locale: string }) {
   const { t } = useTranslation();
   return (
-    <section
-      aria-labelledby="storage-driver"
-      className="md:ring-foreground/10 space-y-3 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
-    >
+    <section aria-labelledby="storage-driver" className="space-y-3 border-t pt-6">
       <h2 id="storage-driver" className="text-lg font-semibold">
         {t('admin.storage.driver.title')}
       </h2>
@@ -175,7 +169,7 @@ function DriverCard({ data, locale }: { data: StorageResponse; locale: string })
         {(['local', 's3'] as const).map((driver) => (
           <div key={driver} className="space-y-0.5">
             <dt className="text-muted-foreground text-sm">{t(`admin.storage.driver.${driver}`)}</dt>
-            <dd className="font-mono text-sm font-medium">
+            <dd className="text-[0.9375rem] font-medium tabular-nums">
               {t('admin.storage.driver.files', { count: data.usageByDriver[driver].files })}
               {', '}
               {formatBytes(data.usageByDriver[driver].bytes, locale)}
@@ -184,7 +178,7 @@ function DriverCard({ data, locale }: { data: StorageResponse; locale: string })
         ))}
       </dl>
       {data.driver === 's3' ? (
-        <p className="text-muted-foreground text-xs">{t('admin.storage.driver.s3Note')}</p>
+        <p className="text-muted-foreground text-sm">{t('admin.storage.driver.s3Note')}</p>
       ) : null}
       <Link
         to="/admin/settings/storage"
@@ -231,7 +225,7 @@ function StorageContent({
           </h2>
           <p className="text-muted-foreground text-sm">
             {t('admin.storage.total')}:{' '}
-            <span className="text-foreground font-mono">
+            <span className="text-foreground tabular-nums">
               {formatBytes(data.disk.totalBytes, locale)}
             </span>
           </p>
@@ -264,20 +258,20 @@ function StorageContent({
                 {t(`admin.storage.segments.${segment.id}`)}
               </dt>
               <dd className="pl-[calc(0.875rem+0.5rem)]">
-                <span className="font-mono text-base font-medium">
+                <span className="text-base font-semibold tabular-nums">
                   {formatBytes(segment.bytes, locale)}
                 </span>{' '}
-                <span className="text-muted-foreground font-mono text-xs">
+                <span className="text-muted-foreground text-sm tabular-nums">
                   ({percent(segment.bytes).toLocaleString(locale)}%)
                 </span>
-                <span className="text-muted-foreground block text-xs">
+                <span className="text-muted-foreground block text-sm">
                   {t(`admin.storage.segmentHelp.${segment.id}`)}
                 </span>
               </dd>
             </div>
           ))}
         </dl>
-        <p className="text-muted-foreground text-xs">
+        <p className="text-muted-foreground text-sm">
           {t('admin.storage.freeNote', {
             free: formatBytes(data.disk.freeBytes, locale),
             reserve: formatBytes(data.disk.reserveBytes, locale),
@@ -295,12 +289,9 @@ function StorageContent({
             [t('admin.storage.activeTransfers'), data.activeTransfers.toLocaleString(locale)],
             [t('admin.storage.totalFiles'), data.totalFiles.toLocaleString(locale)],
           ].map(([label, value]) => (
-            <div
-              key={label}
-              className="md:ring-foreground/10 space-y-1 max-md:border-t max-md:pt-4 md:p-4 md:ring-1"
-            >
+            <div key={label} className="space-y-1 border-t pt-4">
               <dt className="text-muted-foreground text-sm">{label}</dt>
-              <dd className="font-mono text-2xl font-medium">{value}</dd>
+              <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>
@@ -313,35 +304,35 @@ function StorageContent({
         {users.length === 0 ? (
           <EmptyState title={t('admin.storage.noUsers')} />
         ) : (
-          <DataTable aria-labelledby="storage-users">
-            <DataHead>
-              <DataRow>
-                <DataHeadCell>{t('admin.storage.columns.user')}</DataHeadCell>
-                <DataHeadCell>{t('admin.storage.columns.usage')}</DataHeadCell>
-              </DataRow>
-            </DataHead>
-            <DataBody>
+          <Table aria-labelledby="storage-users">
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('admin.storage.columns.user')}</TableHead>
+                <TableHead>{t('admin.storage.columns.usage')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {users.map((user) => (
-                <DataRow key={user.userId}>
-                  <DataCell label={t('admin.storage.columns.user')}>
+                <TableRow key={user.userId}>
+                  <TableCell className="whitespace-normal">
                     <span className="font-medium break-all">{user.email}</span>
-                  </DataCell>
-                  <DataCell label={t('admin.storage.columns.usage')}>
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
                     <UsageMeter
                       usedBytes={user.usedBytes}
                       quotaBytes={user.quotaBytes}
                       label={user.email}
-                      className="lg:max-w-xs"
+                      className="min-w-0 max-w-xs"
                     />
-                  </DataCell>
-                </DataRow>
+                  </TableCell>
+                </TableRow>
               ))}
-            </DataBody>
-          </DataTable>
+            </TableBody>
+          </Table>
         )}
       </section>
 
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground text-sm">
         {t('admin.storage.updatedAt', {
           time: formatDateTime(Math.floor(updatedAt / 1000), locale),
         })}

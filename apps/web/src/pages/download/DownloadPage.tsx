@@ -1,11 +1,12 @@
 import type { DownloadFile } from '@easysend/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Download, FileArchive } from 'lucide-react';
+import { AlertTriangle, Download } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
 import { queryKeys } from '@/app/query';
+import { Fact, Facts } from '@/components/common/Details';
 import { RequestId } from '@/components/common/RequestId';
 import { PageHeader } from '@/components/common/PageHeader';
 import { LoadingState } from '@/components/common/States';
@@ -135,7 +136,6 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
 
   const remaining = info.maxDownloads === null ? null : info.maxDownloads - info.downloadCount;
   const sender = info.senderName ?? instanceName;
-  const zipHint = 'download-zip-hint';
   const lowDownloads = (left: number) => (
     <Alert className="mb-4">
       <AlertTriangle aria-hidden="true" />
@@ -182,130 +182,135 @@ function TransferView({ token, info, onDownloadStarted }: TransferViewProps) {
   }
 
   return (
-    <PublicCard width="wide">
-      <p className="text-muted-foreground mb-2 text-sm">{t('download.sentBy', { name: sender })}</p>
-      <PageHeader title={info.title ?? t('download.untitled')} className="mb-4" />
+    <PublicCard width="page">
+      <div className="grid gap-x-18 gap-y-10 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:items-start">
+        <div className="lg:sticky lg:top-8">
+          <p className="text-muted-foreground mb-1 text-[0.9375rem]">
+            {t('download.sentBy', { name: sender })}
+          </p>
+          <PageHeader title={info.title ?? t('download.untitled')} className="mb-3" large />
+          {info.message ? (
+            <section aria-label={t('download.messageLabel')}>
+              <p className="text-base break-words whitespace-pre-wrap">{info.message}</p>
+            </section>
+          ) : null}
 
-      {info.message ? (
-        <section aria-label={t('download.messageLabel')} className="bg-muted mb-4 p-4">
-          <p className="text-sm break-words whitespace-pre-wrap">{info.message}</p>
-        </section>
-      ) : null}
-
-      <dl className="mb-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-        <dt className="text-muted-foreground">{t('download.contents')}</dt>
-        <dd>
-          {t('common.units.files', { count: files.length })} {'· '}
-          <span className="font-mono">{formatBytes(info.totalBytes, locale)}</span>
-        </dd>
-        <dt className="text-muted-foreground">{t('download.availability')}</dt>
-        <dd>{availability}</dd>
-        <dt className="text-muted-foreground">{t('download.counter')}</dt>
-        <dd className="font-mono">
-          {info.maxDownloads === null
-            ? t('download.counterOnly', { count: info.downloadCount })
-            : t('download.counterOf', { count: info.downloadCount, max: info.maxDownloads })}
-        </dd>
-      </dl>
-
-      {remaining !== null && remaining <= LOW_DOWNLOADS_THRESHOLD ? lowDownloads(remaining) : null}
-
-      <section aria-labelledby="download-files-heading" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="download-files-heading" className="text-lg font-semibold">
-            {t('download.files.heading')}
-          </h2>
-          <div className="flex min-h-11 items-center gap-3">
-            <Checkbox
-              id="download-select-all"
-              checked={allSelected ? true : selectedCount > 0 ? 'indeterminate' : false}
-              onCheckedChange={(checked) => selectAll(checked === true)}
-              className="mt-0"
-            />
-            <Label htmlFor="download-select-all" className="min-h-11 py-3 text-sm">
-              {t('download.files.selectAll')}
-            </Label>
-          </div>
-        </div>
-
-        <FileTree
-          files={files}
-          fileRowClassName="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:flex-nowrap"
-          renderFile={(file) => {
-            const checkId = `download-file-${file.id}`;
-            const size = formatBytes(file.sizeBytes, locale);
-            return (
-              <>
-                <Checkbox
-                  id={checkId}
-                  checked={selected.has(file.id)}
-                  onCheckedChange={(checked) => toggle(file.id, checked === true)}
-                  aria-label={t('download.files.selectFile', {
-                    name: displayPath(file.path, file.name),
-                  })}
-                />
-                <Label
-                  htmlFor={checkId}
-                  className="block min-h-11 min-w-0 flex-1 basis-40 py-2 text-sm leading-snug font-normal"
-                  aria-hidden="true"
-                >
-                  <span className="block [overflow-wrap:anywhere]">{file.name}</span>
-                  <span className="text-muted-foreground block font-mono text-xs">{size}</span>
-                </Label>
-                <Button asChild variant="outline" onClick={started}>
-                  <a
-                    href={downloadFileUrl(token, file.id)}
-                    download
-                    aria-label={t('download.files.downloadNamed', {
-                      name: displayPath(file.path, file.name),
-                      size,
-                    })}
-                  >
-                    <Download aria-hidden="true" />
-                    {t('download.files.download')}
-                  </a>
-                </Button>
-              </>
-            );
-          }}
-        />
-
-        <p className="text-muted-foreground text-sm" aria-live="polite">
-          {selectedCount > 0 ? t('download.files.selectedCount', { count: selectedCount }) : ''}
-        </p>
-
-        <div className="flex flex-wrap gap-3">
-          <Button asChild onClick={started}>
-            <a href={downloadZipUrl(token)} download>
-              <FileArchive aria-hidden="true" />
-              {t('download.zip.all')}
-            </a>
-          </Button>
-          {selectedCount > 0 ? (
-            <Button asChild variant="outline" onClick={started}>
-              <a href={downloadZipUrl(token, selection)} download>
-                <FileArchive aria-hidden="true" />
-                {t('download.zip.selected')}
+          <div className="mt-7 space-y-2">
+            <Button asChild className="h-14 w-full text-base font-semibold" onClick={started}>
+              <a href={downloadZipUrl(token)} download>
+                <Download aria-hidden="true" />
+                {t('download.zip.allShort')}
+                <span className="text-sm font-normal tabular-nums">
+                  {formatBytes(info.totalBytes, locale)}
+                </span>
               </a>
             </Button>
-          ) : (
-            <Button type="button" variant="outline" disabled aria-describedby={zipHint}>
-              <FileArchive aria-hidden="true" />
-              {t('download.zip.selected')}
-            </Button>
-          )}
-        </div>
-        {selectedCount === 0 ? (
-          <p id={zipHint} className="text-muted-foreground text-sm">
-            {t('download.zip.needSelection')}
+            {selectedCount > 0 ? (
+              <Button asChild variant="outline" className="h-12 w-full" onClick={started}>
+                <a href={downloadZipUrl(token, selection)} download>
+                  <Download aria-hidden="true" />
+                  {t('download.zip.some', { count: selectedCount })}
+                  <span className="font-normal tabular-nums">
+                    {formatBytes(
+                      files.reduce(
+                        (sum, file) => sum + (selected.has(file.id) ? file.sizeBytes : 0),
+                        0,
+                      ),
+                      locale,
+                    )}
+                  </span>
+                </a>
+              </Button>
+            ) : null}
+          </div>
+          <p role="status" className="mt-2 text-sm font-medium">
+            {announcement}
           </p>
-        ) : null}
-      </section>
+          {remaining !== null && remaining <= LOW_DOWNLOADS_THRESHOLD
+            ? lowDownloads(remaining)
+            : null}
 
-      <p className="text-muted-foreground mt-6 text-xs">{t('download.attachmentNote')}</p>
-      <p role="status" className="text-sm font-medium">
-        {announcement}
-      </p>
+          <Facts>
+            <Fact label={t('download.availability')}>{availability}</Fact>
+            <Fact label={t('download.counter')}>
+              {info.maxDownloads === null
+                ? t('download.counterOnly', { count: info.downloadCount })
+                : t('download.counterOf', { count: info.downloadCount, max: info.maxDownloads })}
+            </Fact>
+          </Facts>
+          <p className="text-muted-foreground mt-4 text-sm">{t('download.attachmentNote')}</p>
+        </div>
+
+        <section aria-labelledby="download-files-heading" className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 border-b">
+            <h2 id="download-files-heading" className="text-base font-semibold">
+              {t('common.units.files', { count: files.length })}
+            </h2>
+            {files.length > 1 ? (
+              <div className="flex min-h-11 items-center gap-3">
+                <Checkbox
+                  id="download-select-all"
+                  checked={allSelected ? true : selectedCount > 0 ? 'indeterminate' : false}
+                  onCheckedChange={(checked) => selectAll(checked === true)}
+                />
+                <Label
+                  htmlFor="download-select-all"
+                  className="min-h-11 py-3 text-[0.9375rem] font-normal"
+                >
+                  {t('download.files.selectAll')}
+                </Label>
+              </div>
+            ) : null}
+          </div>
+
+          <FileTree
+            files={files}
+            fileRowClassName="flex min-h-14 items-center gap-3"
+            renderFile={(file, folder) => {
+              const checkId = `download-file-${file.id}`;
+              const size = formatBytes(file.sizeBytes, locale);
+              const name = displayPath(file.path, file.name);
+              return (
+                <>
+                  {files.length > 1 ? (
+                    <Checkbox
+                      id={checkId}
+                      checked={selected.has(file.id)}
+                      onCheckedChange={(checked) => toggle(file.id, checked === true)}
+                      aria-label={t('download.files.selectFile', { name })}
+                    />
+                  ) : null}
+                  <Label
+                    htmlFor={checkId}
+                    className="block min-h-11 min-w-0 flex-1 py-3 text-[0.9375rem] leading-snug font-normal [overflow-wrap:anywhere]"
+                    aria-hidden="true"
+                  >
+                    {file.name}
+                    {folder ? (
+                      <span className="text-muted-foreground text-sm"> {folder}</span>
+                    ) : null}
+                  </Label>
+                  <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
+                    {size}
+                  </span>
+                  <Button asChild variant="ghost" size="icon" className="-mr-3" onClick={started}>
+                    <a
+                      href={downloadFileUrl(token, file.id)}
+                      download
+                      aria-label={t('download.files.downloadNamed', { name, size })}
+                    >
+                      <Download aria-hidden="true" className="size-5" />
+                    </a>
+                  </Button>
+                </>
+              );
+            }}
+          />
+          <p className="sr-only" aria-live="polite">
+            {selectedCount > 0 ? t('download.files.selectedCount', { count: selectedCount }) : ''}
+          </p>
+        </section>
+      </div>
     </PublicCard>
   );
 }

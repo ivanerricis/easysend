@@ -9,7 +9,9 @@ import { invalidateTransferData, queryKeys } from '@/app/query';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, LoadingState } from '@/components/common/States';
+import { ActionBar } from '@/components/layout/ActionBar';
 import { usePhoneShell } from '@/components/layout/shell-context';
+import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { clearDraft, loadDraft, saveDraft, type DraftRecord } from '@/features/upload/draft';
 import { pickedKey, topFolder } from '@/features/upload/folders';
@@ -33,7 +35,7 @@ import {
 import { OptionsFields, commitRecipientInput } from './new/OptionsFields';
 import { ResumeBanner } from './new/ResumeBanner';
 import { SelectedFiles } from './new/SelectedFiles';
-import { FilesTotal, QuotaMeter, SubmitBar } from './new/TransferSummary';
+import { FilesTotal, QuotaMeter } from './new/TransferSummary';
 import { SuccessPanel } from './new/SuccessPanel';
 import { UploadProgressPanel } from './new/UploadProgressPanel';
 
@@ -223,9 +225,7 @@ export default function NewTransferPage() {
 
   const pageTitle = t('transfers.newTitle');
   const idle = state.phase === 'idle';
-  const selectedFiles = (
-    <SelectedFiles files={files} onRemove={removeFile} onRemoveFolder={removeFolder} />
-  );
+  const filled = files.length > 0;
 
   if (config.isPending) {
     return (
@@ -290,37 +290,40 @@ export default function NewTransferPage() {
               onResume={handleResume}
             />
           ) : null}
-          <form onSubmit={onSubmit} noValidate className="space-y-6 md:pb-28 lg:pb-0">
+          <form onSubmit={onSubmit} noValidate className="space-y-6">
             <FormErrorSummary
               errors={form.formState.errors}
               submitCount={form.formState.submitCount}
             />
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-x-10">
-              <section
-                aria-labelledby="files-heading"
-                className="space-y-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1 lg:self-start lg:border lg:p-5"
-              >
-                <h2 id="files-heading" className="text-base font-semibold">
-                  {phone && files.length > 0 ? (
-                    <FilesTotal count={files.length} bytes={total} />
-                  ) : (
-                    t('transfers.new.filesHeading')
-                  )}
-                </h2>
-                {phone ? selectedFiles : null}
+            <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_25rem] xl:items-start xl:gap-10">
+              <section aria-labelledby="files-heading" className="flex min-w-0 flex-col gap-4">
+                {/* On phones the chosen files come before the buttons that add more. */}
+                <div
+                  className={cn('space-y-2', !phone && 'order-1', !phone && !filled && 'sr-only')}
+                >
+                  <h2 id="files-heading" className="text-base font-semibold">
+                    {filled ? (
+                      <FilesTotal count={files.length} bytes={total} />
+                    ) : (
+                      t('transfers.new.filesHeading')
+                    )}
+                  </h2>
+                  <SelectedFiles
+                    files={files}
+                    onRemove={removeFile}
+                    onRemoveFolder={removeFolder}
+                  />
+                </div>
                 <Dropzone
                   onFiles={addFiles}
                   buttonId={CHOOSE_BUTTON_ID}
-                  hasFiles={files.length > 0}
+                  hasFiles={filled}
                   invalid={filesError !== null}
                   describedBy="files-limits"
                 />
                 <p
                   id="files-limits"
-                  className={cn(
-                    'text-muted-foreground text-xs max-md:text-sm',
-                    phone && files.length > 0 && 'sr-only',
-                  )}
+                  className={cn('text-muted-foreground text-sm', filled && 'sr-only')}
                 >
                   {t('transfers.new.limits', { max: maxFiles })}
                 </p>
@@ -332,14 +335,10 @@ export default function NewTransferPage() {
                 <p role="status" aria-live="polite" className="sr-only">
                   {fileNotice}
                 </p>
-                {phone ? null : selectedFiles}
-                {me.data && !phone ? (
-                  <QuotaMeter
-                    quotaBytes={me.data.quotaBytes}
-                    usedBytes={me.data.usedBytes}
-                    selectedBytes={total}
-                  />
-                ) : null}
+              </section>
+
+              <div className="space-y-7 md:border md:p-6 xl:sticky xl:top-8">
+                <OptionsFields form={form} config={config.data} />
                 {overQuota ? (
                   <Alert variant="destructive" role="alert">
                     <AlertTriangle aria-hidden="true" />
@@ -351,20 +350,20 @@ export default function NewTransferPage() {
                     </AlertDescription>
                   </Alert>
                 ) : null}
-                <SubmitBar
-                  fileCount={files.length}
-                  totalBytes={total}
-                  disabled={overQuota}
-                  label={
-                    mode === 'email'
+                <ActionBar>
+                  <Button type="submit" disabled={overQuota}>
+                    {mode === 'email'
                       ? t('transfers.new.submitEmail')
-                      : t('transfers.new.submitLink')
-                  }
-                />
-              </section>
-
-              <div className="lg:col-start-1 lg:row-start-1">
-                <OptionsFields form={form} config={config.data} />
+                      : t('transfers.new.submitLink')}
+                  </Button>
+                </ActionBar>
+                {me.data && !phone ? (
+                  <QuotaMeter
+                    quotaBytes={me.data.quotaBytes}
+                    usedBytes={me.data.usedBytes}
+                    selectedBytes={total}
+                  />
+                ) : null}
               </div>
             </div>
           </form>

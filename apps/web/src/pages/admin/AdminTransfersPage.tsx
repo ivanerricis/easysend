@@ -1,39 +1,25 @@
 import { TRANSFER_MODES, TRANSFER_SOURCES, TRANSFER_STATUSES } from '@easysend/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { queryKeys } from '@/app/query';
-import { ShareLinkButton } from '../transfers/actions/ShareLinkButton';
-import { TransferActionsMenu } from '../transfers/actions/TransferActionsMenu';
-import { ReceivedFrom } from '../transfers/ReceivedFrom';
 import { ListFilters } from '@/components/common/ListFilters';
 import { TransferRow } from '../transfers/TransferRow';
+import { TransferTable } from '../transfers/TransferTable';
 import { Pager } from '@/components/common/Pager';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
-import { StatusBadge } from '@/components/common/StatusBadge';
-import { usePhoneShell } from '@/components/layout/shell-context';
 import { Button } from '@/components/ui/button';
 import { listUsers } from '@/lib/api/admin';
 import { adminListTransfers } from '@/lib/api/transfers';
-import { formatBytes, formatDateTime } from '@/lib/format';
-import {
-  DataBody,
-  DataCell,
-  DataHead,
-  DataHeadCell,
-  DataRow,
-  DataTable,
-} from './components/DataTable';
+import { useRowLists } from '@/hooks/use-mobile';
 import { readSearch, useLastPageFallback, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 
 const PAGE_SIZE = 20;
 
 export default function AdminTransfersPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { params, update, page } = useUrlState();
-  const phone = usePhoneShell();
+  const rows = useRowLists();
 
   const q = readSearch(params);
   const status = TRANSFER_STATUSES.find((value) => value === params.get('status'));
@@ -81,7 +67,6 @@ export default function AdminTransfersPage() {
 
       <ListFilters
         label={t('admin.transfers.filters.region')}
-        showLabels
         className="mb-4 sm:grid-cols-2 lg:grid-cols-4"
         search={{
           id: 'transfers-search',
@@ -181,7 +166,7 @@ export default function AdminTransfersPage() {
         />
       ) : (
         <div className="space-y-4" aria-busy={transfers.isFetching}>
-          {phone ? (
+          {rows ? (
             <ul>
               {transfers.data.items.map((item) => (
                 <TransferRow
@@ -193,93 +178,12 @@ export default function AdminTransfersPage() {
               ))}
             </ul>
           ) : (
-            <DataTable aria-label={t('admin.transfersTitle')}>
-              <DataHead>
-                <DataRow>
-                  <DataHeadCell>{t('admin.transfers.columns.transfer')}</DataHeadCell>
-                  <DataHeadCell>{t('admin.transfers.columns.owner')}</DataHeadCell>
-                  <DataHeadCell>{t('admin.transfers.columns.status')}</DataHeadCell>
-                  <DataHeadCell>{t('admin.transfers.columns.content')}</DataHeadCell>
-                  <DataHeadCell>{t('admin.transfers.columns.downloads')}</DataHeadCell>
-                  <DataHeadCell>{t('admin.transfers.columns.expires')}</DataHeadCell>
-                  <DataHeadCell>
-                    <span className="sr-only">{t('admin.transfers.columns.actions')}</span>
-                  </DataHeadCell>
-                </DataRow>
-              </DataHead>
-              <DataBody>
-                {transfers.data.items.map((item) => (
-                  <DataRow key={item.id}>
-                    <DataCell label={t('admin.transfers.columns.transfer')}>
-                      <div className="min-w-0 text-right lg:text-left">
-                        <Link
-                          to={`/transfers/${item.id}`}
-                          className="inline-block min-h-6 font-medium break-words underline underline-offset-4"
-                        >
-                          {item.title ?? t('admin.transfers.untitled')}
-                        </Link>
-                        <ReceivedFrom
-                          transfer={item}
-                          className="text-muted-foreground flex items-center justify-end gap-1 text-xs lg:justify-start"
-                        />
-                        <p className="text-muted-foreground flex items-center justify-end gap-1.5 text-xs lg:justify-start">
-                          {item.status === 'active' && item.shareUrl ? (
-                            <ShareLinkButton
-                              url={item.shareUrl}
-                              title={item.title ?? t('admin.transfers.untitled')}
-                              label={t(`admin.transfers.modes.${item.mode}`)}
-                            />
-                          ) : (
-                            t(`admin.transfers.modes.${item.mode}`)
-                          )}
-                          {item.mode === 'email'
-                            ? ` · ${t('common.units.recipients', { count: item.recipientCount })}`
-                            : ''}
-                          {item.hasPassword ? (
-                            <>
-                              <Lock aria-hidden="true" className="size-3" />
-                              <span>{t('admin.transfers.passwordProtected')}</span>
-                            </>
-                          ) : null}
-                        </p>
-                      </div>
-                    </DataCell>
-                    <DataCell label={t('admin.transfers.columns.owner')}>
-                      <span className="break-all">{item.ownerEmail}</span>
-                    </DataCell>
-                    <DataCell label={t('admin.transfers.columns.status')}>
-                      <StatusBadge status={item.status} />
-                    </DataCell>
-                    <DataCell label={t('admin.transfers.columns.content')}>
-                      <span className="font-mono text-xs">
-                        {t('common.units.files', { count: item.fileCount })} ·{' '}
-                        {formatBytes(item.totalBytes, i18n.language)}
-                      </span>
-                    </DataCell>
-                    <DataCell label={t('admin.transfers.columns.downloads')}>
-                      <span className="font-mono">
-                        {item.maxDownloads === null
-                          ? item.downloadCount
-                          : `${item.downloadCount} / ${item.maxDownloads}`}
-                      </span>
-                    </DataCell>
-                    <DataCell label={t('admin.transfers.columns.expires')}>
-                      {item.expiresAt === null
-                        ? t('common.neverExpires')
-                        : formatDateTime(item.expiresAt, i18n.language)}
-                    </DataCell>
-                    <DataCell>
-                      <div className="max-lg:flex max-lg:w-full max-lg:justify-end">
-                        <TransferActionsMenu
-                          transfer={item}
-                          fallbackTitle={t('admin.transfers.untitled')}
-                        />
-                      </div>
-                    </DataCell>
-                  </DataRow>
-                ))}
-              </DataBody>
-            </DataTable>
+            <TransferTable
+              label={t('admin.transfersTitle')}
+              transfers={transfers.data.items}
+              fallbackTitle={t('admin.transfers.untitled')}
+              showOwner
+            />
           )}
           <Pager
             page={transfers.data.page}

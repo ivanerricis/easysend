@@ -18,7 +18,7 @@ interface DropzoneProps {
   invalid?: boolean;
   /** Id of the "Choose files" button, so the page can focus it after a failed submit. */
   buttonId?: string;
-  /** On phones, once something is chosen the area becomes two "add more" buttons. */
+  /** Once something is chosen the area shrinks: one row, or two "add more" buttons on phones. */
   hasFiles?: boolean;
 }
 
@@ -37,6 +37,7 @@ export function Dropzone({
   const { t } = useTranslation();
   const phone = useIsMobile();
   const compact = phone && filled;
+  const row = !phone && filled;
   const inputRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const depth = useRef(0);
@@ -78,17 +79,21 @@ export function Dropzone({
         );
       }}
       className={cn(
-        'flex flex-col items-center gap-3 text-center',
-        !compact && 'border-2 border-dashed px-4 py-8 transition-colors',
+        'flex items-center gap-3',
+        row ? 'flex-wrap gap-x-4' : 'flex-col text-center',
+        !compact && 'border-2 border-dashed transition-colors',
+        !compact && (row ? 'p-5' : 'px-4 py-8 md:py-16'),
         dragging ? 'border-primary bg-primary/5' : 'border-input',
         invalid && !dragging && 'border-destructive',
       )}
     >
-      {compact ? null : <UploadCloud aria-hidden="true" className="text-muted-foreground size-8" />}
+      {compact ? null : <UploadCloud aria-hidden="true" className="size-7 shrink-0" />}
       {/* Nothing can be dragged with a finger. */}
       {phone ? null : (
-        <p className="text-sm font-medium">
-          {dragging ? t('transfers.new.dropActive') : t('transfers.new.dropHint')}
+        <p className={cn('text-[0.9375rem]', row ? 'min-w-40 flex-1' : 'font-medium')}>
+          {dragging
+            ? t('transfers.new.dropActive')
+            : t(row ? 'transfers.new.dropMore' : 'transfers.new.dropHint')}
         </p>
       )}
       <input
@@ -148,7 +153,7 @@ export function Dropzone({
         </Button>
       </div>
       {unreadable.length > 0 ? (
-        <p role="alert" className="text-destructive max-w-full text-sm break-words">
+        <p role="alert" className="text-destructive w-full text-sm break-words">
           {t('transfers.new.unreadable', { count: unreadable.length })}{' '}
           {unreadable.slice(0, MAX_LISTED).join(', ')}
           {unreadable.length > MAX_LISTED ? '…' : ''}

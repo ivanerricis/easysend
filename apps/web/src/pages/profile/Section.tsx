@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 
-/** Profile section (a box from `md` up, a line below it on phones) with an h2 and an optional description. */
+/** Section of the profile, a line below it: title and help on the left from `lg` up, controls on the right. */
 export function Section({
   title,
   description,
@@ -14,15 +14,17 @@ export function Section({
   return (
     <section
       aria-labelledby={id}
-      className="md:bg-card text-card-foreground max-md:border-b max-md:pb-6 max-md:last:border-b-0 md:border md:p-6"
+      className="grid gap-x-10 gap-y-4 border-b pb-7 last:border-b-0 lg:grid-cols-[19rem_minmax(0,1fr)]"
     >
-      <h2 id={id} className="text-lg font-semibold">
-        {title}
-      </h2>
-      {description ? (
-        <p className="text-muted-foreground mt-1 max-w-prose text-sm">{description}</p>
-      ) : null}
-      <div className="mt-4 space-y-4">{children}</div>
+      <div>
+        <h2 id={id} className="text-base font-semibold max-md:text-lg">
+          {title}
+        </h2>
+        {description ? (
+          <p className="text-muted-foreground mt-1 max-w-prose text-sm">{description}</p>
+        ) : null}
+      </div>
+      <div className="min-w-0 space-y-4">{children}</div>
     </section>
   );
 }

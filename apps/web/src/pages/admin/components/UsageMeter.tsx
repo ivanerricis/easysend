@@ -12,7 +12,7 @@ interface UsageMeterProps {
   className?: string;
 }
 
-/** Compact usage meter: mini bar plus mono numbers ("1.2 GiB / 10 GiB", percentage as text). */
+/** Compact usage meter: mini bar plus numbers ("1.2 GiB / 10 GiB", percentage as text). */
 export function UsageMeter({ usedBytes, quotaBytes, label, className }: UsageMeterProps) {
   const { t, i18n } = useTranslation();
   const used = formatBytes(usedBytes, i18n.language);
@@ -24,10 +24,10 @@ export function UsageMeter({ usedBytes, quotaBytes, label, className }: UsageMet
           value={percent}
           aria-label={t('admin.usage.meterLabel', { name: label })}
           aria-valuetext={`${percent}%`}
-          className="h-1.5"
+          className="*:data-[slot=progress-indicator]:bg-accent h-1.5"
         />
       ) : null}
-      <p className="font-mono text-xs">
+      <p className="text-sm tabular-nums">
         {quotaBytes ? (
           <>
             {used} / {formatBytes(quotaBytes, i18n.language)}

@@ -1,75 +1,26 @@
-import { PAGE_SIZE_DEFAULT, type TransferMode, type TransferSummary } from '@easysend/shared';
+import { PAGE_SIZE_DEFAULT } from '@easysend/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link2, Mail, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { queryKeys } from '@/app/query';
 import { ListFilters } from '@/components/common/ListFilters';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
-import { StatusBadge } from '@/components/common/StatusBadge';
-import { usePhoneShell } from '@/components/layout/shell-context';
 import { Button } from '@/components/ui/button';
+import { useRowLists } from '@/hooks/use-mobile';
 import { useLastPageFallback, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 import { Pager } from '@/components/common/Pager';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { HintText } from '@/components/common/HintTooltip';
 import { listTransfers } from '@/lib/api/transfers';
-import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { ShareLinkButton } from './actions/ShareLinkButton';
-import { TransferActionsMenu } from './actions/TransferActionsMenu';
-import { ReceivedFrom } from './ReceivedFrom';
 import { TransferRow } from './TransferRow';
-import { downloadsText, readListParams, transferTitle } from './list-utils';
+import { TransferTable } from './TransferTable';
+import { readListParams } from './list-utils';
 
 const STATUS_FILTERS = ['active', 'uploading', 'revoked', 'expired'] as const;
 
-function ModeLabel({
-  mode,
-  link,
-  title,
-}: {
-  mode: TransferMode;
-  link?: string | null;
-  title: string;
-}) {
-  const { t } = useTranslation();
-  const Icon = mode === 'email' ? Mail : Link2;
-  if (link) {
-    return (
-      <ShareLinkButton url={link} title={title} label={t(`transfers.mode.${mode}`)} withLinkIcon />
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <Icon aria-hidden="true" className="size-4" />
-      {t(`transfers.mode.${mode}`)}
-    </span>
-  );
-}
-
-function Expires({ transfer }: { transfer: TransferSummary }) {
-  const { t, i18n } = useTranslation();
-  if (transfer.status === 'uploading') return <span aria-hidden="true">—</span>;
-  if (transfer.expiresAt === null) return <span>{t('common.neverExpires')}</span>;
-  const iso = new Date(transfer.expiresAt * 1000).toISOString();
-  return (
-    <HintText content={formatDateTime(transfer.expiresAt, i18n.language)}>
-      <time dateTime={iso}>{formatRelative(transfer.expiresAt, i18n.language)}</time>
-    </HintText>
-  );
-}
-
 export default function TransfersPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { params, update, page } = useUrlState();
   const { status, mode, source, q } = readListParams(params);
   const [search, setSearch] = useUrlSearch(q, update);
@@ -85,8 +36,7 @@ export default function TransfersPage() {
   const filtered = Boolean(status || mode || source || q);
   const pages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1;
   const untitled = t('transfers.list.untitled');
-  const locale = i18n.language;
-  const phone = usePhoneShell();
+  const rows = useRowLists();
 
   const newButton = (
     <Button asChild>
@@ -188,76 +138,18 @@ export default function TransfersPage() {
             {t('common.pagination.total', { count: list.data.total })}
           </p>
 
-          {phone ? (
+          {rows ? (
             <ul>
               {list.data.items.map((transfer) => (
                 <TransferRow key={transfer.id} transfer={transfer} fallbackTitle={untitled} />
               ))}
             </ul>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('transfers.list.columns.transfer')}</TableHead>
-                  <TableHead>{t('transfers.list.columns.status')}</TableHead>
-                  <TableHead>{t('transfers.list.columns.mode')}</TableHead>
-                  <TableHead className="text-right">{t('transfers.list.columns.size')}</TableHead>
-                  <TableHead className="text-right">{t('transfers.list.columns.files')}</TableHead>
-                  <TableHead className="text-right">
-                    {t('transfers.list.columns.downloads')}
-                  </TableHead>
-                  <TableHead>{t('transfers.list.columns.created')}</TableHead>
-                  <TableHead>{t('transfers.list.columns.expires')}</TableHead>
-                  <TableHead>
-                    <span className="sr-only">{t('transfers.list.columns.actions')}</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {list.data.items.map((transfer) => (
-                  <TableRow key={transfer.id}>
-                    <TableCell className="max-w-64 whitespace-normal">
-                      <Link
-                        to={`/transfers/${transfer.id}`}
-                        className="font-medium break-words underline-offset-4 hover:underline"
-                      >
-                        {transferTitle(transfer, untitled)}
-                      </Link>
-                      <ReceivedFrom
-                        transfer={transfer}
-                        className="text-muted-foreground mt-1 flex items-center gap-1 text-xs"
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge status={transfer.status} />
-                    </TableCell>
-                    <TableCell>
-                      <ModeLabel
-                        mode={transfer.mode}
-                        link={transfer.status === 'active' ? transfer.shareUrl : null}
-                        title={transferTitle(transfer, untitled)}
-                      />
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-xs">
-                      {formatBytes(transfer.totalBytes, locale)}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-xs">
-                      {transfer.fileCount}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-xs">
-                      {downloadsText(transfer)}
-                    </TableCell>
-                    <TableCell>{formatDateTime(transfer.createdAt, locale)}</TableCell>
-                    <TableCell>
-                      <Expires transfer={transfer} />
-                    </TableCell>
-                    <TableCell>
-                      <TransferActionsMenu transfer={transfer} fallbackTitle={untitled} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <TransferTable
+              label={t('transfers.title')}
+              transfers={list.data.items}
+              fallbackTitle={untitled}
+            />
           )}
 
           {pages > 1 ? (
