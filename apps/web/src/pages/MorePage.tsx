@@ -97,7 +97,7 @@ export default function MorePage() {
   return (
     <>
       <PageHeader title={t('common.nav.more')} />
-      <ul className="-mt-4">
+      <ul className="-mt-2">
         <li>
           <Link to="/profile" className={ROW}>
             <span className="bg-muted flex size-10 rounded-md shrink-0 items-center justify-center">

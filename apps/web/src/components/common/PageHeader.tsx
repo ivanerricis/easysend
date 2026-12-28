@@ -2,8 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
-import { useAppearance } from '@/app/providers/AppearanceProvider';
-import { parentPage } from '@/components/layout/nav';
+import { TAB_PATHS, parentPage } from '@/components/layout/nav';
 import { usePhoneShell } from '@/components/layout/shell-context';
 import { Button } from '@/components/ui/button';
 import { usePageTitle } from '@/hooks/use-page-title';
@@ -21,7 +20,7 @@ interface PageHeaderProps {
   description?: ReactNode;
   /** Buttons shown next to the title (wrap on narrow screens). */
   actions?: ReactNode;
-  /** Replaces `actions` in the title bar of phones, where one icon button or a short text fits. */
+  /** Replaces `actions` on phones, where one button or a short text fits. */
   phoneActions?: ReactNode;
   /** Leaves the description out on phones, where the page explains itself. */
   hideDescriptionOnPhone?: boolean;
@@ -35,8 +34,9 @@ interface PageHeaderProps {
 
 /**
  * Page heading: one `h1` per page, title for the tab, focus management on navigation. In the
- * logged-in area on a phone it is the sticky bar at the top of the screen, with a back arrow on the
- * pages without a tab of their own (a fragment: a wrapper would end the stickiness).
+ * logged-in area on a phone it is the sticky bar at the top of the screen, with a back arrow (a
+ * fragment: a wrapper would end the stickiness). The pages of the bottom bar, which already names
+ * them, have no title bar: the `h1` stays for screen readers, the actions start the content.
  */
 export function PageHeader({
   title,
@@ -54,7 +54,6 @@ export function PageHeader({
   const location = useLocation();
   const phone = usePhoneShell();
   const { t } = useTranslation();
-  const { faviconUrl } = useAppearance();
   usePageTitle(title);
 
   useEffect(() => {
@@ -66,6 +65,29 @@ export function PageHeader({
 
   if (phone) {
     const parent = parentPage(location.pathname);
+    const below = (
+      <>
+        {subtitle ? <p className="mb-7 text-base">{subtitle}</p> : null}
+        {description && !hideDescriptionOnPhone ? (
+          <p className="text-muted-foreground mb-5 text-sm">{description}</p>
+        ) : null}
+      </>
+    );
+    if (TAB_PATHS.includes(location.pathname)) {
+      return (
+        <>
+          <h1 ref={ref} tabIndex={-1} className="sr-only">
+            {title}
+          </h1>
+          <div className="pt-4">
+            {phoneActions ? (
+              <div className="mb-4 [&>[data-slot=button]]:w-full">{phoneActions}</div>
+            ) : null}
+          </div>
+          {below}
+        </>
+      );
+    }
     return (
       <>
         <div className="bg-background sticky top-0 z-20 -mx-4 mb-4 flex min-h-15 items-center gap-3 border-b px-4 py-1 sm:-mx-6 sm:px-6">
@@ -78,9 +100,7 @@ export function PageHeader({
                 <ArrowLeft aria-hidden="true" className="size-5.5" />
               </Link>
             </Button>
-          ) : (
-            <img src={faviconUrl ?? '/favicon.svg'} alt="" className="size-7 object-contain" />
-          )}
+          ) : null}
           <h1
             ref={ref}
             tabIndex={-1}
@@ -92,10 +112,7 @@ export function PageHeader({
             <div className="flex shrink-0 items-center gap-1">{phoneActions}</div>
           ) : null}
         </div>
-        {subtitle ? <p className="mb-7 text-base">{subtitle}</p> : null}
-        {description && !hideDescriptionOnPhone ? (
-          <p className="text-muted-foreground mb-5 text-sm">{description}</p>
-        ) : null}
+        {below}
       </>
     );
   }

@@ -1,5 +1,5 @@
 import { staticConfig } from '@easysend/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeTransferDetail } from '@/features/upload/fixtures';
 import { emulatePhone } from '@/test/phone';
@@ -58,6 +58,15 @@ describe('layout on phones', () => {
     expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('More');
     fireEvent.click(back);
     await waitFor(() => expect(router.state.location.pathname).toBe('/more'));
+  });
+
+  it('has a title bar only on the pages without a tab', async () => {
+    const { router } = renderApp({ route: '/more', session: makeUser() });
+    expect(await screen.findByRole('heading', { level: 1, name: 'More' })).toHaveClass('sr-only');
+    await act(() => router.navigate('/profile'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Profile' })).not.toHaveClass(
+      'sr-only',
+    );
   });
 
   it('opens the option row of an invalid field', async () => {

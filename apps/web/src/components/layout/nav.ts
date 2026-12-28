@@ -40,6 +40,9 @@ export const SETTINGS_NAV: Omit<NavItem, 'icon'>[] = [
 /** Phone page that lists everything the bottom bar has no room for. */
 export const MORE_PATH = '/more';
 
+/** The pages of the bottom bar, in its order. */
+export const TAB_PATHS = [...MAIN_NAV.map((item) => item.to), MORE_PATH];
+
 export function isActivePath(current: string, to: string): boolean {
   return to === '/' ? current === '/' : current === to || current.startsWith(`${to}/`);
 }

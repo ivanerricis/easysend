@@ -4,7 +4,7 @@ import { Lock, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { ListFilters } from '@/components/common/ListFilters';
 import { ListRow } from '@/components/common/ListRow';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -83,7 +83,9 @@ export default function RequestsPage() {
         title={t('requests.title')}
         description={t('requests.list.description')}
         actions={newButton}
-        hideDescriptionOnPhone={list.data?.total !== 0}
+        // The empty list has the same button and says the same, right below.
+        phoneActions={list.data?.total === 0 && !filtered ? null : newButton}
+        hideDescriptionOnPhone
       />
 
       {created ? <CreatedLinkCard request={created} onDismiss={() => setCreated(null)} /> : null}
@@ -117,7 +119,7 @@ export default function RequestsPage() {
 
       {list.isPending || changingPage ? (
         <LoadingState variant="skeleton" lines={5} />
-      ) : list.isError ? (
+      ) : loadFailed(list) ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : list.data.items.length === 0 ? (
         <EmptyState

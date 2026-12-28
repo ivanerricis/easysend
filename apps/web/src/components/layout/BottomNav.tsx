@@ -3,11 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
 import { MAIN_NAV, MORE_PATH, isActivePath, isMoreActive } from './nav';
+import { useTabSwipe } from './useTabSwipe';
 
 /** Main navigation on phones: fixed to the bottom, clear of the home indicator. */
 export function BottomNav() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  useTabSwipe();
   const items = [
     ...MAIN_NAV.map((item) => ({ ...item, active: isActivePath(pathname, item.to) })),
     { to: MORE_PATH, labelKey: 'common.nav.more', icon: Menu, active: isMoreActive(pathname) },

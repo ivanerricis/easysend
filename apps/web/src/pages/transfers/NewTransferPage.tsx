@@ -308,6 +308,8 @@ export default function NewTransferPage() {
 
   return (
     <>
+      {/* The new version of the site waits: see `NewVersionReload`. */}
+      {filled || !idle ? <span hidden data-keep-page={idle ? 'files' : 'upload'} /> : null}
       <PageHeader
         title={pageTitle}
         description={idle ? t('transfers.new.description') : undefined}
