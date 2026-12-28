@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { ListFilters } from '@/components/common/ListFilters';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
@@ -47,12 +47,15 @@ export default function TransfersPage() {
     </Button>
   );
 
+  // The empty list has the button itself.
+  const headerButton = list.data?.total === 0 && !filtered ? null : newButton;
+
   return (
     <>
       <PageHeader
         title={t('transfers.title')}
         description={t('transfers.list.description')}
-        actions={newButton}
+        actions={headerButton}
         phoneActions={null}
         hideDescriptionOnPhone
       />
@@ -107,7 +110,7 @@ export default function TransfersPage() {
 
       {list.isPending || changingPage ? (
         <LoadingState variant="skeleton" lines={5} />
-      ) : list.isError ? (
+      ) : loadFailed(list) ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : list.data.items.length === 0 ? (
         <EmptyState

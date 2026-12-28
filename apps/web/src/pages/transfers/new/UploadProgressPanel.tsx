@@ -1,5 +1,5 @@
 import { matchPickedFiles } from '@/features/upload/draft';
-import { displayPath, pickedFromInput } from '@/features/upload/folders';
+import { displayPath, pickedFromInput, type NativePicker } from '@/features/upload/folders';
 import { AlertCircle, CheckCircle2, Loader2, Pause, Play, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { memo, useEffect, useRef, useState } from 'react';
@@ -34,6 +34,10 @@ interface UploadProgressPanelProps {
   onBack: () => void;
   /** Move focus to the heading when the panel appears (step change for screen readers). */
   focusOnMount?: boolean;
+  /** The upload goes on without this page (Android app): nothing asks to stay on it. */
+  background?: boolean;
+  /** Picker of the Android app, to choose failed files again. */
+  nativePick?: NativePicker | undefined;
 }
 
 /** Message for a polite live region: announced every 10% step, on file completion and on errors. */
@@ -141,9 +145,11 @@ const FileRow = memo(function FileRow({
 function PickAgain({
   files,
   onPicked,
+  nativePick,
 }: {
   files: UploadFileState[];
   onPicked: (picked: readonly PickedFile[]) => void;
+  nativePick?: NativePicker | undefined;
 }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -151,24 +157,47 @@ function PickAgain({
   const pickedRef = useRef<PickedFile[]>([]);
   const [missing, setMissing] = useState<string[]>([]);
 
-  const add = (input: HTMLInputElement, folder: boolean) => {
-    pickedRef.current = [...pickedRef.current, ...pickedFromInput(input.files, folder)];
-    input.value = '';
+  const [unreadable, setUnreadable] = useState<string[]>([]);
+
+  const add = (picked: PickedFile[]) => {
+    pickedRef.current = [...pickedRef.current, ...picked];
     const result = matchPickedFiles(files, pickedRef.current);
     setMissing(result.missing.map((f) => displayPath(f.path ?? '', f.name)));
     if (result.missing.length === 0) onPicked(result.matches.filter((match) => match !== null));
   };
 
+  const addFromInput = (input: HTMLInputElement, folder: boolean) => {
+    const picked = pickedFromInput(input.files, folder);
+    input.value = '';
+    add(picked);
+  };
+
+  const choose = (kind: 'files' | 'folder') => {
+    if (nativePick) {
+      void nativePick(kind).then((result) => {
+        setUnreadable(result.unreadable);
+        if (result.files.length > 0) add(result.files);
+      });
+    } else {
+      (kind === 'files' ? inputRef : folderRef).current?.click();
+    }
+  };
+
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        {t('transfers.progress.pickAgain', {
+        {t(nativePick ? 'transfers.progress.pickAgainApp' : 'transfers.progress.pickAgain', {
           files: files.map((f) => displayPath(f.path, f.name)).join(', '),
         })}
       </p>
       {missing.length > 0 ? (
         <p role="alert" className="text-destructive text-sm">
           {t('transfers.resume.missing', { files: missing.join(', ') })}
+        </p>
+      ) : null}
+      {unreadable.length > 0 ? (
+        <p role="alert" className="text-destructive text-sm break-words">
+          {t('transfers.new.unreadable', { count: unreadable.length })} {unreadable.join(', ')}
         </p>
       ) : null}
       <input
@@ -179,7 +208,7 @@ function PickAgain({
         hidden
         tabIndex={-1}
         data-testid="retry-input"
-        onChange={(event) => add(event.target, false)}
+        onChange={(event) => addFromInput(event.target, false)}
       />
       <input
         ref={folderRef}
@@ -189,14 +218,14 @@ function PickAgain({
         hidden
         tabIndex={-1}
         {...{ webkitdirectory: '' }}
-        onChange={(event) => add(event.target, true)}
+        onChange={(event) => addFromInput(event.target, true)}
       />
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={() => inputRef.current?.click()}>
+        <Button type="button" onClick={() => choose('files')}>
           {t('transfers.resume.selectAndResume')}
         </Button>
         {files.some((file) => file.path) ? (
-          <Button type="button" variant="outline" onClick={() => folderRef.current?.click()}>
+          <Button type="button" variant="outline" onClick={() => choose('folder')}>
             {t('transfers.resume.selectFolder')}
           </Button>
         ) : null}
@@ -214,6 +243,8 @@ export function UploadProgressPanel({
   onRetry,
   onBack,
   focusOnMount = false,
+  background = false,
+  nativePick,
 }: UploadProgressPanelProps) {
   const { t, i18n } = useTranslation();
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -285,7 +316,9 @@ export function UploadProgressPanel({
           <AlertCircle aria-hidden="true" />
           <AlertTitle>{t('transfers.progress.errorTitle')}</AlertTitle>
           <AlertDescription>
-            {errorMessage(t, state.error)}
+            {nativePick && toPick.length > 0
+              ? t('transfers.progress.filesGone')
+              : errorMessage(t, state.error)}
             {rateLimitedFor ? ` ${t('errors.retryAfterSeconds', { count: rateLimitedFor })}` : ''}
           </AlertDescription>
         </Alert>
@@ -329,11 +362,17 @@ export function UploadProgressPanel({
         ))}
       </ul>
 
+      {background && (busy || uploading) ? (
+        <p className="text-muted-foreground text-sm">{t('transfers.progress.background')}</p>
+      ) : null}
+
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
 
-      {toPick.length > 0 ? <PickAgain files={toPick} onPicked={onRetry} /> : null}
+      {toPick.length > 0 ? (
+        <PickAgain files={toPick} onPicked={onRetry} nativePick={nativePick} />
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         {state.phase === 'error' ? (
@@ -375,7 +414,7 @@ export function UploadProgressPanel({
         ) : null}
       </div>
 
-      <LeaveUploadGuard active={PAGE_BOUND_PHASES.has(state.phase)} />
+      {background ? null : <LeaveUploadGuard active={PAGE_BOUND_PHASES.has(state.phase)} />}
       <ConfirmDialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}

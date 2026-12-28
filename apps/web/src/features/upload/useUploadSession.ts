@@ -1,8 +1,10 @@
 import type { CreateTransferInput } from '@/lib/api/transfers';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { deleteTransfer, finalizeTransfer, getTransfer, createTransfer } from '@/lib/api/transfers';
+import { nativeApp } from '@/lib/native-app';
 import { TransferRunner, type RunParams, type RunnerDeps, type UploadItem } from './runner';
 import { createFileUpload } from './tus-file';
+import { useNativeUploadSession, type NativeSessionOptions } from './useNativeUploadSession';
 import { initialSessionState, sessionReducer, type PickedFile, type RunnerEvent } from './types';
 
 const defaultDeps: RunnerDeps<CreateTransferInput> = {
@@ -24,18 +26,26 @@ const ACTIVE_PHASES: ReadonlySet<string> = new Set([
 /** Phases that stop when the page goes away (see `TransferRunner.suspend`). */
 export const PAGE_BOUND_PHASES: ReadonlySet<string> = new Set(['creating', 'uploading', 'paused']);
 
-interface Options<C> {
-  /** Receives every runner event (the page persists the draft on `transfer`). */
-  onEvent?: (event: RunnerEvent) => void;
-  /** Replaces the real API / tus (tests). */
+/** `onEvent` receives every runner event (the page persists the draft on `transfer`). */
+interface Options<C> extends NativeSessionOptions {
+  /** Replaces the real API / tus (submissions, tests). */
   deps?: Partial<RunnerDeps<C>>;
 }
 
 /**
  * Upload session: state machine idle → creating → uploading ⇄ paused → processing →
- * finalizing → done / error, driven by a `TransferRunner`.
+ * finalizing → done / error, driven by a `TransferRunner`, or by the Android app when it shows the
+ * page. Sessions with their own `deps` (submissions) always run in the page.
  */
 export function useUploadSession<C = CreateTransferInput>(options: Options<C> = {}) {
+  const [app] = useState(() => (options.deps ? null : nativeApp()));
+  // Both are always called (rules of hooks): the one not in use stays idle.
+  const web = useWebUploadSession<C>(options);
+  const native = useNativeUploadSession<C>(app, options);
+  return app ? native : web;
+}
+
+function useWebUploadSession<C>(options: Options<C>) {
   const [state, dispatch] = useReducer(sessionReducer, initialSessionState);
   const stateRef = useRef(state);
   const runnerRef = useRef<TransferRunner<C> | null>(null);

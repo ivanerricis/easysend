@@ -4,6 +4,7 @@ import { CopyButton } from '@/components/common/CopyButton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { nativeApp } from '@/lib/native-app';
 import { notifyError } from '@/lib/toast';
 
 interface LinkPanelProps {
@@ -20,10 +21,16 @@ interface LinkPanelProps {
 export function LinkPanel({ id, url, copyLabel, title, ...aria }: LinkPanelProps) {
   const { t } = useTranslation();
   const phone = useIsMobile();
+  // In the Android app the app opens the share sheet: a WebView has no Web Share.
+  const app = nativeApp();
   // Missing in some browsers and outside HTTPS.
-  const canShare = phone && typeof navigator.share === 'function';
+  const canShare = phone && (app !== null || typeof navigator.share === 'function');
 
   const share = async () => {
+    if (app) {
+      app.send({ type: 'share', url, ...(title ? { title } : {}) });
+      return;
+    }
     try {
       await navigator.share(title ? { title, url } : { url });
     } catch (error) {

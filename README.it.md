@@ -18,6 +18,7 @@ EasySend è un'applicazione web self-hosted per inviare file di grandi dimension
 - Ricevi file da chiunque con un link di caricamento (password, limiti di dimensione e di invii facoltativi), senza account per chi invia.
 - Utenti con ruoli e quote, autenticazione a due fattori obbligatoria per gli admin.
 - Interfaccia in italiano e inglese, tema chiaro e scuro, branding configurabile.
+- [App Android](https://ivanerricis.github.io/easysend/it/guide/android-app) (APK nella pagina della release) che continua a caricare in background.
 - Wizard di setup per admin, SMTP, tunnel Cloudflare e impostazioni generali.
 - Aggiornamento con un clic dal pannello admin, facoltativo, eseguito da una piccola unità systemd sull'host (niente socket di Docker nei container).
 - Archiviazione S3 facoltativa (Cloudflare R2, MinIO, AWS S3, Backblaze B2, Wasabi) per i file cifrati, con spostamento dei file in entrambe le direzioni.

@@ -215,12 +215,14 @@ Regole comuni: permessi minimi dichiarati per ogni job, azioni di terze parti fi
 - La pull request di release resta aperta durante lo sviluppo: non va unita prima della fine della fase 6, salvo mia decisione.
 - `publish.yml` (alla pubblicazione di una release): build e push su GHCR delle immagini web e api con tag versione, versione minore, `latest` e sha, label OCI (sorgente, versione, licenza), attestazione di provenienza della build, scansione Trivy dell'immagine pubblicata. Usa solo il GITHUB_TOKEN con permesso packages: write, nessun segreto aggiuntivo.
 - Il docker-compose.yml di produzione usa le immagini GHCR con versione fissata; docker-compose.override.yml permette la build locale.
+- `android.yml` (pull request e push su `main` che toccano `apps/android`): test, lint e build dell'app, APK di debug come artifact. Non è un controllo obbligatorio. L'APK firmato lo allega `release-please.yml` alla release (sezione 18).
 
 ### 15.5 Dependabot
-- `.github/dependabot.yml` per npm (workspace pnpm), Docker (immagini base) e GitHub Actions, con cadenza settimanale, raggruppamento delle patch e delle minor, etichetta dependencies.
+- `.github/dependabot.yml` per npm (workspace pnpm), Docker (immagini base) e GitHub Actions (e Gradle per `apps/android`), con cadenza settimanale, raggruppamento delle patch e delle minor, etichetta dependencies.
 - Le pull request di Dependabot passano dalla stessa CI. Nessun merge automatico: le approvo io.
 
 ### 15.6 Segreti
+- Firma dell'APK (facoltativa): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`; senza, la release esce senza APK.
 - Nessun segreto nel repository. Se un workflow avesse bisogno di un segreto, impostalo con `gh secret set` facendomelo inserire da terminale, mai in chiaro nei comandi che scrivi.
 
 ### 15.7 Deploy sull'LXC
@@ -243,3 +245,10 @@ A fine fase 6: verifica che l'intero flusso funzioni dall'inizio alla fine (pull
 - Repository completo secondo la struttura in CLAUDE.md, Dockerfile per ogni servizio, nginx.conf, .env.example.
 - README in italiano e inglese: requisiti, preparazione dell'LXC, installazione, primo setup, token Cloudflare, backup/ripristino, aggiornamento e deploy, rotazione della chiave, risoluzione dei problemi.
 - CONTRIBUTING.md con il flusso di lavoro (branch, Conventional Commits, pull request, release) e SECURITY.md con le istruzioni per segnalare vulnerabilità.
+
+## 18. App Android (fase 11)
+- App nativa per Android 10 o successivo in `apps/android`: mostra in una WebView le pagine del server scelto al primo avvio e usa la sua sessione. Solo HTTPS (le build di debug anche `http://localhost`).
+- L'upload è dell'app (bozza, tus a blocchi, attesa della cifratura, `finalize`): prosegue in background con una notifica, aspetta la rete e riprende dopo la chiusura del processo. La pagina lo mostra soltanto, con il protocollo di `apps/android/PROTOCOL.md`.
+- File e cartelle dal selettore di sistema, file dal menu Condividi, download nella cartella Download, cambio del server (pagina "Altro", pagina di accesso, scorciatoia dell'icona).
+- Con un server senza il ponte (precedente alla 0.9.0) resta l'upload web normale, con la pagina aperta.
+- Distribuzione: APK firmato e checksum allegati alla GitHub Release, versione uguale a quella del progetto. Niente Play Store, niente iOS, nessun aggiornamento automatico.

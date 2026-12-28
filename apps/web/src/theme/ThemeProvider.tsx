@@ -4,6 +4,7 @@ import { useSession } from '@/app/providers/SessionProvider';
 import { updateMe } from '@/lib/api/me';
 import { readStorage, removeStorage, writeStorage } from '@/lib/storage';
 import { hasErrorCode } from '@/lib/errors';
+import { sendTheme } from '@/lib/native-app';
 import { notifyError } from '@/lib/toast';
 import i18next from '@/i18n';
 import {
@@ -73,6 +74,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
   }, [resolvedTheme]);
+
+  // After the class above: the background is read from the page. Does nothing in a browser.
+  useEffect(() => {
+    sendTheme(resolvedTheme === 'dark');
+  }, [resolvedTheme, appearance]);
 
   const setTheme = useCallback(
     (next: ThemePreference | null) => {

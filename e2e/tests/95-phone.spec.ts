@@ -112,6 +112,55 @@ test('the lists have rows, and filters in a sheet', async ({ page }) => {
   await expect(page.getByRole('link', { name: TITLE })).toBeVisible();
 });
 
+test('a swipe anywhere on the screen changes tab', async ({ page }) => {
+  await page.goto('/');
+  const title = (name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+  await expect(title('Invia file')).toBeVisible();
+  const touch = await page.context().newCDPSession(page);
+  const swipe = async (from: number, to: number, y: number) => {
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+      touch.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y }] : [] });
+    await send('touchStart', from);
+    for (let i = 1; i <= 5; i += 1) await send('touchMove', from + ((to - from) * i) / 5);
+    await send('touchEnd');
+  };
+  await swipe(280, 80, 30); // at the top
+  await expect(page).toHaveURL(/\/transfers$/);
+  await expect(title('Trasferimenti')).toBeVisible();
+  await swipe(280, 80, 400); // on the page
+  await expect(page).toHaveURL(/\/requests$/);
+  await expect(title('Ricevi file')).toBeVisible();
+  await swipe(280, 80, 690); // on the bottom bar
+  await expect(title('Altro')).toBeVisible();
+  await swipe(80, 280, 400);
+  await expect(page).toHaveURL(/\/requests$/);
+  await fits(page);
+});
+
+test('the new version of the site is loaded without closing it', async ({ page }) => {
+  await page.goto('/transfers');
+  await expect(page.getByRole('link', { name: TITLE })).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { oldPage: true }));
+  const isOld = () => page.evaluate(() => 'oldPage' in window);
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+  const same = page.waitForResponse('**/index.html');
+  await comeBack();
+  await same;
+  expect(await isOld()).toBe(true);
+
+  await page.route('**/index.html', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/(\/assets\/index-)[^."]+\.js/, '$1updated.js');
+    await route.fulfill({ response, body });
+  });
+  const reloaded = page.waitForEvent('load');
+  await comeBack();
+  await reloaded;
+  expect(await isOld()).toBe(false);
+  await expect(page.getByRole('link', { name: TITLE })).toBeVisible();
+});
+
 test('the public page keeps "Scarica tutto" on screen and can select files', async ({
   newSession,
 }) => {

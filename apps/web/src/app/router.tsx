@@ -7,6 +7,7 @@ import {
   type RouteObject,
 } from 'react-router';
 import { ApiHooksBridge, RequireAdmin, RequireAuth, SetupGate } from '@/app/guards';
+import { NewVersionReload } from '@/app/NewVersionReload';
 import { useSession } from '@/app/providers/SessionProvider';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PublicLayout } from '@/components/layout/PublicLayout';
@@ -47,6 +48,7 @@ function RootRoute() {
         <Outlet />
       </SetupGate>
       <Toaster />
+      <NewVersionReload />
       {/* A new page starts at the top, Back returns to where it was. */}
       <ScrollRestoration />
     </>

@@ -228,6 +228,46 @@ html {
     --mobile-offset-bottom: calc(var(--bottom-bars) + 1rem) !important;
   }
 }
+/* Swipe between the tabs of a phone (`useTabSwipe`): the page slides, the bottom bar stays. */
+@media (width < 48rem) {
+  html:has([data-bottom-nav]) {
+    overscroll-behavior-x: none;
+  }
+  [data-bottom-nav] {
+    view-transition-name: bottom-nav;
+  }
+  html[data-swipe] {
+    --swipe: 1;
+  }
+  html[data-swipe='previous'] {
+    --swipe: -1;
+  }
+  html[data-swipe]::view-transition-old(root),
+  html[data-swipe]::view-transition-new(root) {
+    animation: 220ms ease-out both swipe-out;
+    mix-blend-mode: normal;
+  }
+  html[data-swipe]::view-transition-new(root) {
+    animation-name: swipe-in;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+@keyframes swipe-out {
+  to {
+    transform: translateX(calc(var(--swipe) * -100%));
+  }
+}
+@keyframes swipe-in {
+  from {
+    transform: translateX(calc(var(--swipe) * 100%));
+  }
+}
 body[data-scroll-locked] {
   overflow: hidden !important;
   overscroll-behavior: contain;

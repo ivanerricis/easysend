@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { nativeApp } from '@/lib/native-app';
 import { CopyButton } from './CopyButton';
 
 interface RecoveryCodesProps {
@@ -24,6 +25,12 @@ export function RecoveryCodes({ codes, confirmed, onConfirmedChange }: RecoveryC
 
   const download = () => {
     const body = `${t('common.recoveryCodes.fileHeader')}\n\n${text}\n`;
+    const app = nativeApp();
+    if (app) {
+      // A WebView cannot save a `blob:` address.
+      app.send({ type: 'saveText', name: t('common.recoveryCodes.fileName'), text: body });
+      return;
+    }
     const url = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;

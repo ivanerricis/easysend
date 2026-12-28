@@ -50,13 +50,13 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
 
 1. Conventional Commits on `main` keep a release pull request up to date (version bump, changelog).
 2. Checks started by the release bot's `GITHUB_TOKEN` wait for approval: open the release PR and use "Approve workflows to run" (or `gh api -X POST repos/ivanerricis/easysend/actions/runs/<id>/approve`). Then wait for green checks.
-3. The maintainer merges the release PR. That creates the tag `vX.Y.Z` and the GitHub Release, and `publish.yml` builds and pushes the images `easysend-api`, `easysend-web` and `easysend-cloudflared` to GHCR with attestations and a Trivy scan.
+3. The maintainer merges the release PR. That creates the tag `vX.Y.Z` and the GitHub Release, and `publish.yml` builds and pushes the images `easysend-api`, `easysend-web` and `easysend-cloudflared` to GHCR with attestations and a Trivy scan. If the signing secrets are set, the signed Android APK is attached to the release too (see [Local development](https://ivanerricis.github.io/easysend/development/local#android-app)).
 
 While the version is 0.x, incompatible changes bump the minor number. 1.0.0 is decided by the maintainer.
 
 ## Dependabot
 
-Dependabot opens PRs for npm packages, GitHub Actions and Docker base images. They are reviewed by hand: read the changelog, wait for green checks, and squash merge. Major bumps may need code changes.
+Dependabot opens PRs for npm packages, GitHub Actions, Docker base images and the Gradle dependencies of the Android app. They are reviewed by hand: read the changelog, wait for green checks, and squash merge. Major bumps may need code changes.
 
 ## Reporting security problems
 

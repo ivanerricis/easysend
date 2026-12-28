@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.EasySend" parent="Base.Theme.EasySend">
+        <item name="android:windowSplashScreenBackground">@color/brand</item>
+    </style>
+</resources>

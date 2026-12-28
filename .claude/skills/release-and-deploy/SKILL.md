@@ -35,7 +35,10 @@ sandbox disabled.
    `https://raw.githubusercontent.com/ivanerricis/easysend/vX.Y.Z/{docker-compose.yml,scripts/deploy.sh,...}`.
 5. The release has the `SHA256SUMS` asset (job `checksums`) and it matches the files of the tag:
    without it `deploy.sh` refuses the version. If the job failed, run it again.
-6. Update local `main` and delete merged branches.
+6. The release has `easysend-X.Y.Z.apk` and `easysend-X.Y.Z.apk.sha256` (job `android-apk`). If the job
+   only printed the notice about missing secrets, the user sets them (docs, Local development, "Android
+   app") and re-runs that job; if it failed, run it again.
+7. Update local `main` and delete merged branches.
 
 ## 3. Deploy on the LXC (the user runs it; Claude guides)
 

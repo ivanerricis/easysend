@@ -1,7 +1,7 @@
 import { TRANSFER_MODES, TRANSFER_SOURCES, TRANSFER_STATUSES } from '@easysend/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { ListFilters } from '@/components/common/ListFilters';
 import { TransferRow } from '../transfers/TransferRow';
 import { TransferTable } from '../transfers/TransferTable';
@@ -138,7 +138,7 @@ export default function AdminTransfersPage() {
 
       {transfers.isPending || changingPage ? (
         <LoadingState variant="skeleton" lines={5} />
-      ) : transfers.isError ? (
+      ) : loadFailed(transfers) ? (
         <ErrorState error={transfers.error} onRetry={() => void transfers.refetch()} />
       ) : transfers.data.items.length === 0 ? (
         <EmptyState

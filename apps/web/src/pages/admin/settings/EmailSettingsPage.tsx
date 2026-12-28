@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, LoadingState } from '@/components/common/States';
 import { getAdminSettings } from '@/lib/api/settings';
@@ -17,7 +17,7 @@ export default function EmailSettingsPage() {
       />
       {settings.isPending ? (
         <LoadingState variant="skeleton" lines={4} />
-      ) : settings.isError ? (
+      ) : loadFailed(settings) ? (
         <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
       ) : (
         <SmtpSection smtp={settings.data.smtp} />

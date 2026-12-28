@@ -58,6 +58,7 @@ import {
 import { registerShareWorker } from '@/features/upload/shared-files';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useUpdateStatus } from '@/hooks/use-update-status';
+import { nativeApp } from '@/lib/native-app';
 import { LocaleRadioGroup } from '@/components/LocaleRadioGroup';
 import { ThemeRadioGroup } from '@/components/ThemeRadioGroup';
 import { useTheme } from '@/theme/theme-context';
@@ -324,7 +325,10 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   const { appearance } = useAppearance();
   const phone = useIsMobile();
   // Here and not at startup: guests on a download or upload link have no use for it.
-  useEffect(registerShareWorker, []);
+  // The Android app has its own Share menu entry.
+  useEffect(() => {
+    if (!nativeApp()) registerShareWorker();
+  }, []);
 
   return (
     <PhoneShellContext.Provider value={phone}>

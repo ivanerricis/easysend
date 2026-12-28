@@ -4,7 +4,7 @@ import { Pencil, Trash2, Plus, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '@/app/providers/SessionProvider';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { RowActionsMenu, restoreRowFocus } from '@/components/common/RowActionsMenu';
 import { ListFilters } from '@/components/common/ListFilters';
@@ -147,7 +147,7 @@ export default function UsersPage() {
 
       {users.isPending || changingPage ? (
         <LoadingState variant="skeleton" lines={5} />
-      ) : users.isError ? (
+      ) : loadFailed(users) ? (
         <ErrorState error={users.error} onRetry={() => void users.refetch()} />
       ) : users.data.items.length === 0 ? (
         <EmptyState

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, LoadingState } from '@/components/common/States';
 import { getTunnel } from '@/lib/api/admin';
@@ -17,7 +17,7 @@ export default function CloudflareSettingsPage() {
       />
       {tunnel.isPending ? (
         <LoadingState variant="skeleton" lines={3} />
-      ) : tunnel.isError ? (
+      ) : loadFailed(tunnel) ? (
         <ErrorState error={tunnel.error} onRetry={() => void tunnel.refetch()} />
       ) : (
         <TunnelSection tunnel={tunnel.data} />

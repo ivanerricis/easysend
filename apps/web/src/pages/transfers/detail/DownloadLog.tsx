@@ -2,7 +2,7 @@ import { PAGE_SIZE_DEFAULT } from '@easysend/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { ErrorState, LoadingState } from '@/components/common/States';
 import { HintText } from '@/components/common/HintTooltip';
 import { Pager } from '@/components/common/Pager';
@@ -36,7 +36,7 @@ export function DownloadLog({ transferId }: { transferId: string }) {
   const locale = i18n.language;
 
   if (log.isPending) return <LoadingState variant="skeleton" lines={3} />;
-  if (log.isError) return <ErrorState error={log.error} onRetry={() => void log.refetch()} />;
+  if (loadFailed(log)) return <ErrorState error={log.error} onRetry={() => void log.refetch()} />;
   const { items, total, pageSize } = log.data;
   if (items.length === 0) {
     return <p className="text-muted-foreground text-sm">{t('transfers.detail.noDownloads')}</p>;

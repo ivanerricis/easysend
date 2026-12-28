@@ -37,3 +37,34 @@ pnpm user:create-admin -- --email you@example.com
 ## Documentation site
 
 This site is built with [VitePress](https://vitepress.dev) from the `docs/` folder (English in `docs/`, Italian in `docs/it/`, same file names). `pnpm docs:dev` serves it with hot reload and `pnpm docs:build` builds it into `docs/.vitepress/dist`, failing on dead links. It is published to GitHub Pages by `.github/workflows/docs.yml` on every push to `main` that touches `docs/`.
+
+## Android app
+
+The app is a Gradle project in `apps/android`, outside the pnpm workspace. It needs JDK 21 and the Android SDK with platform 37.
+
+```powershell
+$env:JAVA_HOME = "C:\path\to\jdk-21"
+$env:ANDROID_HOME = "C:\path\to\android-sdk"
+cd apps\android
+./gradlew :app:assembleDebug
+```
+
+The APK is `app/build/outputs/apk/debug/app-debug.apk`. A debug build may use the local stack over HTTP: run `adb reverse tcp:8080 tcp:8080` and type `http://localhost:8080` as the address. Debug and release builds have the same application id but different signatures: uninstall one before installing the other.
+
+### Signing key for releases
+
+The release workflow attaches a signed APK to each release when three repository secrets are set; without them it only prints a notice. Create the key once, **outside the repository**. `keytool` asks for the password:
+
+```powershell
+& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -keystore "$HOME\easysend-release.keystore" -storetype PKCS12 -alias easysend -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=EasySend"
+```
+
+Store the file and its password safely, with a copy somewhere else. **Without them, new versions cannot be installed over the existing app**: everyone would have to uninstall it first.
+
+Then set the secrets. The second command asks for the password, the same you gave to `keytool`:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\easysend-release.keystore")) | gh secret set ANDROID_KEYSTORE_BASE64 --repo ivanerricis/easysend
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo ivanerricis/easysend
+gh secret set ANDROID_KEY_ALIAS --repo ivanerricis/easysend --body easysend
+```
