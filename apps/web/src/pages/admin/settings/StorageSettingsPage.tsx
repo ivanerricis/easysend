@@ -2,7 +2,7 @@ import type { StorageSettingsResponse } from '@easysend/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, LoadingState } from '@/components/common/States';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -26,7 +26,7 @@ export default function StorageSettingsPage() {
       />
       {settings.isPending ? (
         <LoadingState variant="skeleton" lines={4} />
-      ) : settings.isError ? (
+      ) : loadFailed(settings) ? (
         <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
       ) : (
         <StorageSettings settings={settings.data} />

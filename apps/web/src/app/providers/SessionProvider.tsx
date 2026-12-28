@@ -42,6 +42,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return data.authenticated ? data.user : null;
     },
     staleTime: Infinity,
+    // The name, the theme or the role may have changed on another device.
+    refetchOnWindowFocus: 'always',
   });
 
   const user = query.data ?? null;

@@ -3,7 +3,7 @@ import { Ban, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { DetailColumns, DetailSection, Fact, Facts } from '@/components/common/Details';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { LinkPanel } from '@/components/common/LinkPanel';
@@ -43,7 +43,7 @@ export default function RequestDetailPage() {
       </>
     );
   }
-  if (query.isError) {
+  if (loadFailed(query)) {
     const notFound = isApiError(query.error) && query.error.code === 'REQUEST_NOT_FOUND';
     return (
       <>

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useSession } from '@/app/providers/SessionProvider';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { DetailColumns, DetailSection, Fact, Facts } from '@/components/common/Details';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { CopyButton } from '@/components/common/CopyButton';
@@ -65,7 +65,7 @@ export default function TransferDetailPage() {
       </>
     );
   }
-  if (query.isError) {
+  if (loadFailed(query)) {
     const notFound = isApiError(query.error) && query.error.code === 'TRANSFER_NOT_FOUND';
     return (
       <>

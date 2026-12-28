@@ -7,10 +7,27 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
   return failureCount < 1;
 }
 
+/** The server did not answer, or not now: what is on screen is still the best that is known. */
+export function isTemporary(error: unknown): boolean {
+  return !isApiError(error) || error.status === 0 || error.status === 429 || error.status >= 500;
+}
+
+/**
+ * The page has to show the error of the query. False when reading again failed for a moment (the
+ * phone is back on the page before its network): the data already there stays, with its open forms.
+ */
+export function loadFailed<Q extends { isError: boolean; data: unknown; error: unknown }>(
+  query: Q,
+): query is Q & { isError: true } {
+  return query.isError && (query.data === undefined || !isTemporary(query.error));
+}
+
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
-      queries: { retry: shouldRetry, refetchOnWindowFocus: false, staleTime: 15_000 },
+      // Back on the page, or on the app in the phone: what changed on another device shows up. It is
+      // on by default in TanStack Query; the public pages turn it off.
+      queries: { retry: shouldRetry, staleTime: 15_000 },
       mutations: { retry: false },
     },
   });

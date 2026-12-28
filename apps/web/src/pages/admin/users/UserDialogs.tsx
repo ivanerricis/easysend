@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Notice } from '@/components/common/Notice';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { restoreRowFocus } from '@/components/common/RowActionsMenu';
 import { SelectInput } from '@/components/common/SelectInput';
 import { CheckboxField, FormField, TextField, SelectField } from '@/components/common/FormField';
@@ -499,7 +499,7 @@ function DeleteUserForm({ user, onDone }: { user: AdminUser; onDone: () => void 
           </Label>
           {candidates.isPending ? (
             <LoadingState />
-          ) : candidates.isError ? (
+          ) : loadFailed(candidates) ? (
             <Notice tone="error">{errorMessage(t, candidates.error)}</Notice>
           ) : (
             <SelectInput

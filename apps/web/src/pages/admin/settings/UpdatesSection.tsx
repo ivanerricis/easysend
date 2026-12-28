@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink } from '@/components/common/ExternalLink';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { CopyButton } from '@/components/common/CopyButton';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { SelectInput } from '@/components/common/SelectInput';
@@ -23,6 +23,7 @@ import { useUpdateRun } from '@/hooks/use-update-run';
 import { useUpdateStatus } from '@/hooks/use-update-status';
 import { getUpdateStatus, startUpdate } from '@/lib/api/admin';
 import { errorMessage } from '@/lib/errors';
+import { reloadIfNewVersion } from '@/lib/new-version';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { notifyError } from '@/lib/toast';
 import { CommandBlock, INSTALL_DIR, UpdateOutcome, UpdateProgress } from './UpdateRunPanel';
@@ -57,7 +58,10 @@ export function UpdatesSection() {
   // The running version changes when an update succeeds: read the status again once.
   const succeededId = runState?.state === 'succeeded' ? runState.id : null;
   useEffect(() => {
-    if (succeededId) void queryClient.invalidateQueries({ queryKey: queryKeys.admin.updates });
+    if (!succeededId) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.admin.updates });
+    // The result of the update is read from the server: this page has nothing to lose.
+    void reloadIfNewVersion();
   }, [succeededId, queryClient]);
 
   const start = useMutation({
@@ -86,7 +90,8 @@ export function UpdatesSection() {
   });
 
   if (query.isPending) return <LoadingState variant="skeleton" lines={3} />;
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (loadFailed(query))
+    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
   const data = query.data;
   const key = statusKey(data);

@@ -7,7 +7,7 @@ import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
 import { textLinkClass } from '@/components/common/link-class';
 import { ExternalLink } from '@/components/common/ExternalLink';
-import { queryKeys } from '@/app/query';
+import { loadFailed, queryKeys } from '@/app/query';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/States';
 import { Button } from '@/components/ui/button';
@@ -94,7 +94,7 @@ export default function StoragePage() {
 
       {storage.isPending ? (
         <LoadingState variant="skeleton" lines={5} />
-      ) : storage.isError ? (
+      ) : loadFailed(storage) ? (
         <ErrorState error={storage.error} onRetry={() => void storage.refetch()} />
       ) : (
         <StorageContent

@@ -336,6 +336,8 @@ export default function DownloadPage() {
     enabled: token !== '',
     retry: false,
     staleTime: 0,
+    // A failed answer would take the place of the files.
+    refetchOnWindowFocus: false,
   });
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
