@@ -77,14 +77,15 @@ export default function RequestsPage() {
     </Button>
   );
 
+  // The empty list has the button itself.
+  const headerButton = list.data?.total === 0 && !filtered ? null : newButton;
+
   return (
     <>
       <PageHeader
         title={t('requests.title')}
         description={t('requests.list.description')}
-        actions={newButton}
-        // The empty list has the same button and says the same, right below.
-        phoneActions={list.data?.total === 0 && !filtered ? null : newButton}
+        actions={headerButton}
         hideDescriptionOnPhone
       />
 

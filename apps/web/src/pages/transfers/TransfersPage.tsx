@@ -47,12 +47,15 @@ export default function TransfersPage() {
     </Button>
   );
 
+  // The empty list has the button itself.
+  const headerButton = list.data?.total === 0 && !filtered ? null : newButton;
+
   return (
     <>
       <PageHeader
         title={t('transfers.title')}
         description={t('transfers.list.description')}
-        actions={newButton}
+        actions={headerButton}
         phoneActions={null}
         hideDescriptionOnPhone
       />

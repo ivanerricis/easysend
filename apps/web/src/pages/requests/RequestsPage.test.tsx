@@ -72,7 +72,7 @@ describe('RequestsPage list', () => {
   it('shows an empty state with a call to action', async () => {
     await openList('/requests', { 'GET /api/requests': list([]) });
     expect(await screen.findByText('No requests yet')).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'New request' }).length).toBeGreaterThan(1);
+    expect(screen.getAllByRole('button', { name: 'New request' })).toHaveLength(1);
   });
 
   it('reads the filters from the URL and updates them', async () => {
