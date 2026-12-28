@@ -129,6 +129,7 @@ test('a swipe anywhere on the screen changes tab', async ({ page }) => {
   await expect(title('Trasferimenti')).toBeVisible();
   await swipe(280, 80, 400); // on the page
   await expect(page).toHaveURL(/\/requests$/);
+  await expect(title('Ricevi file')).toBeVisible();
   await swipe(280, 80, 690); // on the bottom bar
   await expect(title('Altro')).toBeVisible();
   await swipe(80, 280, 400);

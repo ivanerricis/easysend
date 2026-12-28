@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { TAB_PATHS } from './nav';
 
@@ -41,10 +41,13 @@ function canSwipe(target: Element): boolean {
 export function useTabSwipe(): void {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  // A ref: a swipe that starts while the page of the one before is still coming must count too.
+  const current = useRef(pathname);
+  useEffect(() => {
+    current.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
-    const index = TAB_PATHS.indexOf(pathname);
-    if (index === -1) return;
     let start: { x: number; y: number } | null = null;
 
     const onStart = (event: TouchEvent) => {
@@ -60,7 +63,8 @@ export function useTabSwipe(): void {
       const touch = event.changedTouches[0];
       const from = start;
       start = null;
-      if (!from || !touch) return;
+      const index = TAB_PATHS.indexOf(current.current);
+      if (!from || !touch || index === -1) return;
       const dx = touch.clientX - from.x;
       const dy = touch.clientY - from.y;
       if (Math.abs(dx) < MIN_DISTANCE_PX || Math.abs(dx) < MIN_RATIO * Math.abs(dy)) return;
@@ -85,5 +89,5 @@ export function useTabSwipe(): void {
       document.removeEventListener('touchend', onEnd);
       document.removeEventListener('touchcancel', onCancel);
     };
-  }, [pathname, navigate]);
+  }, [navigate]);
 }

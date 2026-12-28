@@ -47,6 +47,23 @@ describe('useTabSwipe', () => {
     expect(path()).toBe('/requests');
   });
 
+  it('counts a swipe that starts while the page is changing', async () => {
+    const path = setup('/');
+    const at = (x: number) => ({ clientX: x, clientY: 300 });
+    await act(async () => {
+      fireEvent.touchStart(document.body, { touches: [at(200)] });
+      fireEvent.touchEnd(document.body, { changedTouches: [at(80)] });
+      fireEvent.touchStart(document.body, { touches: [at(200)] });
+      await Promise.resolve();
+    });
+    expect(path()).toBe('/transfers');
+    await act(async () => {
+      fireEvent.touchEnd(document.body, { changedTouches: [at(80)] });
+      await Promise.resolve();
+    });
+    expect(path()).toBe('/requests');
+  });
+
   it('ignores short, slanted and foreign gestures', async () => {
     const path = setup('/transfers');
     await swipe(-40);
