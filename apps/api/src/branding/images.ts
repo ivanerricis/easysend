@@ -117,3 +117,24 @@ export async function renderEmailLogo(input: Buffer): Promise<Buffer> {
     throw invalid();
   }
 }
+
+/**
+ * The email logo on a white plate when it has transparent parts. Some apps (Gmail on Android) darken
+ * the card and leave images alone: a dark logo would vanish. On the white card the plate is invisible.
+ * Bytes that are not an image come back unchanged.
+ */
+export async function opaqueEmailLogo(content: Buffer): Promise<Buffer> {
+  try {
+    const image = sharp(content, decodeOptions);
+    const { width } = await image.metadata();
+    if ((await image.stats()).isOpaque) return content;
+    const margin = Math.max(4, Math.round(width * 0.04));
+    return await sharp(content, decodeOptions)
+      .extend({ top: margin, bottom: margin, left: margin, right: margin, background: '#ffffff' })
+      .flatten({ background: '#ffffff' })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+  } catch {
+    return content;
+  }
+}

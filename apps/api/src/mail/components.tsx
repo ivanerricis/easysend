@@ -29,7 +29,11 @@ export const COLORS = {
 } as const;
 
 const PX_PER_REM = 16;
+/** Width of an uploaded logo and side of the built-in tile, in CSS pixels. */
 export const LOGO_WIDTH = 200;
+export const LOGO_TILE_SIZE = 40;
+/** What a card becomes in the apps that darken emails on their own (Gmail on Android). */
+const DARK_CARD = '#121212';
 /** Content-ID of the inline logo attachment. */
 export const LOGO_CID = 'logo';
 
@@ -37,6 +41,8 @@ export const LOGO_CID = 'logo';
 export interface EmailBrand {
   appearance: Appearance;
   locale: Locale;
+  /** The inline logo is an uploaded one; otherwise it is the built-in tile, shown with the name. */
+  customLogo: boolean;
 }
 
 const radiusPx = (appearance: Appearance): number => Math.round(appearance.radius * PX_PER_REM);
@@ -46,6 +52,15 @@ export function linkColor(appearance: Appearance): string {
   return contrastRatio(appearance.primaryColor, COLORS.card) >= 4.5
     ? appearance.primaryColor
     : COLORS.text;
+}
+
+/**
+ * Button colour: the primary one, unless it would vanish on a card darkened by the email app (the
+ * default primary is almost black) and the accent would not. Those apps leave dark fills as they are.
+ */
+export function buttonColor({ primaryColor, accentColor }: Appearance): string {
+  const visible = (color: string): boolean => contrastRatio(color, DARK_CARD) >= 2;
+  return !visible(primaryColor) && visible(accentColor) ? accentColor : primaryColor;
 }
 
 const reset: CSSProperties = { margin: 0, padding: 0 };
@@ -67,6 +82,43 @@ export function MultilineText({ text }: { text: string }): ReactNode {
       {line}
     </Fragment>
   ));
+}
+
+/** The colours of an image stay as they are when an app darkens the email; those of text do not. */
+function Logo({ brand }: { brand: EmailBrand }): ReactNode {
+  const { appearance, customLogo } = brand;
+  const width = customLogo ? LOGO_WIDTH : LOGO_TILE_SIZE;
+  const image = (
+    <img
+      src={`cid:${LOGO_CID}`}
+      alt={customLogo ? appearance.instanceName : ''}
+      width={width}
+      style={{ display: 'block', border: 0, height: 'auto', maxWidth: '100%', width }}
+    />
+  );
+  if (customLogo) return image;
+  return (
+    <table role="presentation" cellPadding={0} cellSpacing={0}>
+      <tbody>
+        <tr>
+          <td style={{ width, verticalAlign: 'middle' }}>{image}</td>
+          <td
+            style={{
+              paddingLeft: 12,
+              color: COLORS.text,
+              fontSize: 22,
+              fontWeight: 700,
+              lineHeight: 1.25,
+              verticalAlign: 'middle',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {appearance.instanceName}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  );
 }
 
 export function EmailLayout({
@@ -141,18 +193,7 @@ export function EmailLayout({
                   <tbody>
                     <tr>
                       <td style={{ padding: '24px 32px 8px 32px' }}>
-                        <img
-                          src={`cid:${LOGO_CID}`}
-                          alt={appearance.instanceName}
-                          width={LOGO_WIDTH}
-                          style={{
-                            display: 'block',
-                            border: 0,
-                            height: 'auto',
-                            maxWidth: '100%',
-                            width: LOGO_WIDTH,
-                          }}
-                        />
+                        <Logo brand={brand} />
                       </td>
                     </tr>
                     <tr>
@@ -297,7 +338,7 @@ export function Button({
   children: ReactNode;
 }): ReactNode {
   const { appearance } = brand;
-  const background = appearance.primaryColor;
+  const background = buttonColor(appearance);
   return (
     <table role="presentation" cellPadding={0} cellSpacing={0} style={{ margin: '8px 0 24px 0' }}>
       <tbody>
@@ -347,12 +388,18 @@ export function LinkFallback({
         fontSize: 15,
         lineHeight: 1.5,
         overflowWrap: 'anywhere',
-        wordBreak: 'break-all',
       }}
     >
       {label}
       <br />
-      <a href={url} style={{ color: linkColor(brand.appearance), textDecoration: 'underline' }}>
+      <a
+        href={url}
+        style={{
+          color: linkColor(brand.appearance),
+          textDecoration: 'underline',
+          wordBreak: 'break-all',
+        }}
+      >
         {url}
       </a>
     </p>

@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APPEARANCE, contrastRatio, type Appearance } from '@easysend/shared';
 import {
@@ -75,7 +76,8 @@ describe('email content', () => {
       expect(mail.html).toContain('name="color-scheme"');
       expect(mail.html).not.toContain('preload');
       expect(mail.html).toContain('src="cid:logo"');
-      expect(mail.html).toContain('alt="EasySend"');
+      // The built-in tile is followed by the name as text, which apps can recolour.
+      expect(mail.html).toMatch(/alt="" width="40"[^>]*><\/td><td[^>]*>EasySend<\/td>/);
     }
   });
 
@@ -136,7 +138,8 @@ describe('email content', () => {
 
   it('picks a readable button text colour and uses the radius from the appearance', () => {
     const dark = allEmails(DEFAULT_APPEARANCE, 'en').reset.html;
-    expect(dark).toMatch(/background-color:#18181b;border-radius:0"/);
+    // The default primary colour would vanish on a card darkened by the app: the accent is used.
+    expect(dark).toContain(`background-color:${DEFAULT_APPEARANCE.accentColor};border-radius:0"`);
     expect(dark).toContain('color:#ffffff;font-family');
 
     const yellow = '#fde047';
@@ -145,6 +148,9 @@ describe('email content', () => {
     expect(light).toContain(`background-color:${yellow};border-radius:8px`);
     expect(light).toContain('color:#000000;font-family');
     expect(contrastRatio(yellow, '#000000')).toBeGreaterThan(4.5);
+
+    const black = { ...DEFAULT_APPEARANCE, primaryColor: '#000000', accentColor: '#111111' };
+    expect(allEmails(black, 'en').reset.html).toContain('background-color:#000000;border-radius:0');
   });
 
   it('shows the footer only when it is not empty, and always who sent the email', () => {
@@ -210,6 +216,35 @@ describe('mailer', () => {
     expect(mail.subject).toBe('Welcome to Acme Drop: set your password');
     expect(mail.html).toContain('background-color:#1d4ed8');
     expect(mail.html).toContain('Acme Ltd');
+  });
+
+  it('puts a transparent logo on a white plate and leaves an opaque one alone', async () => {
+    const app = await createTestApp();
+    mkdirSync(app.config.brandingDir, { recursive: true });
+    const sent = async (alpha: number, etag: string) => {
+      const logo = await sharp({
+        create: { width: 100, height: 50, channels: 4, background: { r: 0, g: 0, b: 0, alpha } },
+      })
+        .png()
+        .toBuffer();
+      writeFileSync(path.join(app.config.brandingDir, 'email-logo.png'), logo);
+      app.ctx.settings.set('branding_assets', {
+        emailLogo: { etag, updatedAt: 1, fileName: 'email-logo.png' },
+      });
+      await app.ctx.mailer.sendWelcome({ to: 'n@example.com', locale: 'en', token: 'w' });
+      const mail = app.mailbox.last('n@example.com')!;
+      expect(mail.html).toContain('alt="EasySend" width="200"');
+      return { logo, content: mail.attachments![0]!.content };
+    };
+
+    const opaque = await sent(1, 'a');
+    expect(opaque.content.equals(opaque.logo)).toBe(true);
+
+    const clear = await sent(0, 'b');
+    const { data, info } = await sharp(clear.content).raw().toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([108, 58]);
+    expect((await sharp(clear.content).stats()).isOpaque).toBe(true);
+    expect([...data.subarray(0, 3)]).toEqual([255, 255, 255]);
   });
 
   it('sends the SMTP test through the template, with the logo', async () => {

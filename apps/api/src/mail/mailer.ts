@@ -4,6 +4,7 @@ import { AUTH_POLICY } from '../auth/policy.js';
 import type { AppConfig } from '../config.js';
 import type { Logger } from '../logger.js';
 import type { SettingsRepo } from '../settings/repo.js';
+import { opaqueEmailLogo } from '../branding/images.js';
 import { readEmailLogo } from '../branding/store.js';
 import { LOGO_CID } from './components.js';
 import {
@@ -219,16 +220,24 @@ export function createMailer(deps: {
   /** Logo buffer by content hash, so the file is read once per upload (not once per email). */
   let logoCache: { key: string; content: Buffer } | undefined;
 
-  async function emailLogoContent(): Promise<Buffer> {
+  /** The uploaded logo, ready to embed; null when there is none or it cannot be read. */
+  async function customLogoContent(): Promise<Buffer | null> {
     const entry = settingsRepo.get('branding_assets')?.emailLogo;
-    if (!entry) return DEFAULT_EMAIL_LOGO.content;
+    if (!entry) return null;
     const key = `${entry.etag}:${entry.fileName}`;
     if (logoCache?.key === key) return logoCache.content;
     const custom = await readEmailLogo({ settings: settingsRepo, config });
-    if (!custom) return DEFAULT_EMAIL_LOGO.content; // unreadable: not cached, retried next time
-    logoCache = { key, content: custom.content };
-    return custom.content;
+    if (!custom) return null; // unreadable: not cached, retried next time
+    logoCache = { key, content: await opaqueEmailLogo(custom.content) };
+    return logoCache.content;
   }
+
+  /** The look of an email; the logo markup must match the attached image. */
+  const brandInput = async (locale: Locale) => ({
+    locale,
+    appearance: settingsRepo.getAppearance(),
+    customLogo: (await customLogoContent()) !== null,
+  });
 
   const localeOf = (locale: Locale | null): Locale => locale ?? settingsRepo.getDefaultLocale();
 
@@ -256,7 +265,7 @@ export function createMailer(deps: {
   async function logoAttachment(): Promise<MailAttachment> {
     return {
       filename: 'logo.png',
-      content: await emailLogoContent(),
+      content: (await customLogoContent()) ?? DEFAULT_EMAIL_LOGO.content,
       contentType: 'image/png',
       cid: LOGO_CID,
     };
@@ -300,8 +309,7 @@ export function createMailer(deps: {
         return sendContent(
           to,
           passwordResetEmail({
-            locale: localeOf(locale),
-            appearance: settingsRepo.getAppearance(),
+            ...(await brandInput(localeOf(locale))),
             link,
             ttlMinutes: config.passwordResetTtlMinutes,
           }),
@@ -314,8 +322,7 @@ export function createMailer(deps: {
         return sendContent(
           to,
           welcomeEmail({
-            locale: localeOf(locale),
-            appearance: settingsRepo.getAppearance(),
+            ...(await brandInput(localeOf(locale))),
             link,
             ttlHours: Math.round(AUTH_POLICY.welcomeTokenSeconds / 3600),
           }),
@@ -328,8 +335,7 @@ export function createMailer(deps: {
         return sendContent(
           to,
           transferLinkEmail({
-            locale: settingsRepo.getDefaultLocale(),
-            appearance: settingsRepo.getAppearance(),
+            ...(await brandInput(settingsRepo.getDefaultLocale())),
             link,
             senderName: transfer.senderName,
             title: transfer.title,
@@ -348,8 +354,7 @@ export function createMailer(deps: {
         return sendContent(
           to,
           firstDownloadEmail({
-            locale: localeOf(locale),
-            appearance: settingsRepo.getAppearance(),
+            ...(await brandInput(localeOf(locale))),
             title,
             link,
             downloadedAt,
@@ -364,8 +369,7 @@ export function createMailer(deps: {
         return sendContent(
           to,
           submissionReceivedEmail({
-            locale: localeOf(locale),
-            appearance: settingsRepo.getAppearance(),
+            ...(await brandInput(localeOf(locale))),
             link,
             ...rest,
           }),
@@ -378,8 +382,7 @@ export function createMailer(deps: {
           createSmtpTransport(smtp, smtp.password, { timeoutMs: TEST_TIMEOUT_MS });
         try {
           const { subject, text, html } = smtpTestEmail({
-            locale: localeOf(locale),
-            appearance: settingsRepo.getAppearance(),
+            ...(await brandInput(localeOf(locale))),
           });
           await transport.sendMail({
             from: formatFrom(smtp),

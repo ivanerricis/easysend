@@ -74,9 +74,15 @@ function build(copy: EmailCopy, brand: EmailBrand): EmailContent {
 interface BaseInput {
   locale: Locale;
   appearance: Appearance;
+  /** See `EmailBrand`. Default: the built-in logo. */
+  customLogo?: boolean;
 }
 
-const brandOf = ({ locale, appearance }: BaseInput): EmailBrand => ({ locale, appearance });
+const brandOf = ({ locale, appearance, customLogo = false }: BaseInput): EmailBrand => ({
+  locale,
+  appearance,
+  customLogo,
+});
 
 /** Instance name as used in headers and sentences: one line, never empty. */
 const nameOf = (appearance: Appearance): string => oneLine(appearance.instanceName);
