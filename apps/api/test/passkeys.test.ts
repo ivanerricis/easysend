@@ -176,6 +176,21 @@ describe('login with a passkey', () => {
     expect(errorCode(refused)).toBe('ACCOUNT_DISABLED');
   });
 
+  it('does not let a new admin skip the setup of the 2FA', async () => {
+    const t = await createTestApp();
+    const { user, key } = await withPasskey(t);
+    const promote = { role: 'admin' as const };
+    t.db.db.update(users).set(promote).where(eq(users.id, user.id)).run();
+    expect(errorCode(await passkeyLogin(await csrfClient(t), key))).toBe('PASSKEY_INVALID');
+
+    const client = await csrfClient(t);
+    const { email, password } = user;
+    const login = await client.post('/api/auth/login', { body: { email, password } });
+    expect(login.body).toMatchObject({ status: 'mfa_setup_required' });
+    t.db.db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id)).run();
+    expect((await passkeyLogin(await csrfClient(t), key)).status).toBe(200);
+  });
+
   it('limits the wrong answers of an IP', async () => {
     const t = await createTestApp();
     const { key } = await withPasskey(t);

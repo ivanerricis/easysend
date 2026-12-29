@@ -275,6 +275,10 @@ export function createLoginService(ctx: AppContext) {
       }
       await limiters.loginIp.reward(network);
       if (user.disabled) throw new AppError('ACCOUNT_DISABLED', 'Account disabled');
+      // Added before becoming an admin: the password login makes them set up 2FA first.
+      if (user.role === 'admin' && !user.totpEnabled) {
+        throw new AppError('PASSKEY_INVALID', 'Admin without 2FA');
+      }
       return completeLogin(req, res, user, { method: 'passkey' });
     },
 

@@ -8,7 +8,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -65,6 +65,9 @@ function AddPanel({ onAdded, onCancel }: { onAdded: () => void; onCancel: () => 
     resolver: zodResolver(withCode ? formWithCodeSchema : formSchema),
     defaultValues: { name: deviceName(), password: '', code: '' },
   });
+
+  // The button that opened the form is gone.
+  useEffect(() => setFocus('name'), [setFocus]);
 
   const onSubmit = handleSubmit(async ({ name, password, code }) => {
     setMessage(null);
@@ -168,66 +171,79 @@ export function PasskeysSection() {
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Passkey | null>(null);
+  /** Remove button that opened the confirmation. */
+  const opener = useRef<HTMLButtonElement>(null);
+  /** Holds the focus when the control that had it goes away (form closed, passkey removed). */
+  const content = useRef<HTMLDivElement>(null);
   const query = useQuery({ queryKey: queryKeys.passkeys, queryFn: getPasskeys });
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.passkeys });
   const date = (seconds: number) => formatDate(seconds, i18n.language);
 
   return (
     <Section title={t('profile.passkeys.title')} description={t('profile.passkeys.description')}>
-      {loadFailed(query) ? <Notice tone="error">{errorMessage(t, query.error)}</Notice> : null}
-      {query.data && query.data.items.length > 0 ? (
-        <ul className="divide-y border-y">
-          {query.data.items.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 py-2">
-              <div className="min-w-0 flex-1">
-                <p className="font-medium break-words">{item.name}</p>
-                <p className="text-muted-foreground text-sm">
-                  {t('profile.passkeys.added', { date: date(item.createdAt) })}
-                  {' · '}
-                  {item.lastUsedAt === null
-                    ? t('profile.passkeys.neverUsed')
-                    : t('profile.passkeys.lastUsed', { date: date(item.lastUsedAt) })}
-                </p>
-                {item.usable ? null : (
-                  <p className="text-destructive text-sm">
-                    {t('profile.passkeys.otherAddress', { address: item.rpId })}
+      <div ref={content} tabIndex={-1} className="space-y-4 outline-none">
+        {loadFailed(query) ? <Notice tone="error">{errorMessage(t, query.error)}</Notice> : null}
+        {query.data && query.data.items.length > 0 ? (
+          <ul className="divide-y border-y">
+            {query.data.items.map((item) => (
+              <li key={item.id} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium break-words">{item.name}</p>
+                  <p className="text-muted-foreground text-sm">
+                    {t('profile.passkeys.added', { date: date(item.createdAt) })}
+                    {' · '}
+                    {item.lastUsedAt === null
+                      ? t('profile.passkeys.neverUsed')
+                      : t('profile.passkeys.lastUsed', { date: date(item.lastUsedAt) })}
                   </p>
-                )}
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t('profile.passkeys.remove', { name: item.name })}
-                onClick={() => setRemoving(item)}
-              >
-                <Trash2 aria-hidden="true" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+                  {item.usable ? null : (
+                    <p className="text-destructive text-sm">
+                      {t('profile.passkeys.otherAddress', { address: item.rpId })}
+                    </p>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('profile.passkeys.remove', { name: item.name })}
+                  onClick={(event) => {
+                    opener.current = event.currentTarget;
+                    setRemoving(item);
+                  }}
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
-      {adding ? (
-        <AddPanel
-          onCancel={() => setAdding(false)}
-          onAdded={() => {
-            setAdding(false);
-            notifySuccess(t('profile.passkeys.addedDone'));
-            void refresh();
-          }}
-        />
-      ) : null}
-      {query.data && !query.data.available ? (
-        <p className="text-muted-foreground text-sm">{t('errors.PASSKEY_UNAVAILABLE')}</p>
-      ) : !passkeysSupported() ? (
-        <p className="text-muted-foreground text-sm">{t('profile.passkeys.unsupported')}</p>
-      ) : query.data && !adding ? (
-        <Button type="button" variant="outline" onClick={() => setAdding(true)}>
-          <Plus aria-hidden="true" />
-          {t('profile.passkeys.add')}
-        </Button>
-      ) : null}
+        {adding ? (
+          <AddPanel
+            onCancel={() => {
+              setAdding(false);
+              content.current?.focus();
+            }}
+            onAdded={() => {
+              setAdding(false);
+              content.current?.focus();
+              notifySuccess(t('profile.passkeys.addedDone'));
+              void refresh();
+            }}
+          />
+        ) : null}
+        {query.data && !query.data.available ? (
+          <p className="text-muted-foreground text-sm">{t('errors.PASSKEY_UNAVAILABLE')}</p>
+        ) : !passkeysSupported() ? (
+          <p className="text-muted-foreground text-sm">{t('profile.passkeys.unsupported')}</p>
+        ) : query.data && !adding ? (
+          <Button type="button" variant="outline" onClick={() => setAdding(true)}>
+            <Plus aria-hidden="true" />
+            {t('profile.passkeys.add')}
+          </Button>
+        ) : null}
+      </div>
 
       <ConfirmDialog
         open={removing !== null}
@@ -238,6 +254,11 @@ export function PasskeysSection() {
         description={t('profile.passkeys.removeBody', { name: removing?.name ?? '' })}
         confirmLabel={t('common.actions.remove')}
         destructive
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const button = opener.current;
+          (button?.isConnected ? button : content.current)?.focus();
+        }}
         onConfirm={async () => {
           if (!removing) return;
           try {

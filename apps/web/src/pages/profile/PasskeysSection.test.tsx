@@ -52,6 +52,7 @@ describe('PasskeysSection', () => {
       },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Add a passkey' }));
+    await waitFor(() => expect(screen.getByLabelText(/^Name/)).toHaveFocus());
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: ' Phone ' } });
     fireEvent.change(screen.getByLabelText(/^Your password/), { target: { value: 'secret' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -101,9 +102,14 @@ describe('PasskeysSection', () => {
       },
     });
     expect(await screen.findByText(/Created for old\.example/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove the passkey Phone' }));
+    const remove = screen.getByRole('button', { name: 'Remove the passkey Phone' });
+    fireEvent.click(remove);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(remove).toHaveFocus());
+    fireEvent.click(remove);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(screen.queryByText('Phone')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.body).not.toHaveFocus());
     expect(signalUnknownCredential).toHaveBeenCalledWith({
       rpId: 'send.example.com',
       credentialId: 'Y3JlZA',
