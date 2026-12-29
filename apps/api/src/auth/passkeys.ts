@@ -30,9 +30,6 @@ export const PASSKEY_COOKIE = 'es_passkey';
 const COOKIE_VALUE = /^(\d{1,12})\.([A-Za-z0-9_-]{32})$/;
 
 type PasskeyRow = typeof passkeys.$inferSelect;
-type Transports = NonNullable<
-  Parameters<typeof verifyAuthenticationResponse>[0]['credential']['transports']
->;
 
 const invalid = () => new AppError('PASSKEY_INVALID', 'Passkey not accepted');
 const userHandleOf = (userId: string) => Buffer.from(userId, 'utf8');
@@ -153,7 +150,7 @@ export function createPasskeyService(
         attestationType: 'none',
         excludeCredentials: rowsOf(user.id)
           .filter((row) => row.rpId === rp.id)
-          .map((row) => ({ id: row.credentialId, transports: row.transports as Transports })),
+          .map((row) => ({ id: row.credentialId, transports: row.transports })),
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
       });
       return options as PasskeyCreateOptionsResponse;
@@ -257,7 +254,7 @@ export function createPasskeyService(
           id: passkey.credentialId,
           publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64url')),
           counter: passkey.counter,
-          transports: passkey.transports as Transports,
+          transports: passkey.transports,
         },
       }).catch(() => null);
       if (!verified?.verified || !challenge.consume()) throw invalid();

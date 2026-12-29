@@ -74,5 +74,30 @@
       "passwordRequired": "Inserisci la password attuale.",
       "codeRequired": "Inserisci il codice a 6 cifre."
     }
+  },
+  "passkeys": {
+    "title": "Passkey",
+    "description": "Accedi con l'impronta, il volto o il PIN del dispositivo, senza password né codice. La password continua a funzionare.",
+    "add": "Aggiungi una passkey",
+    "addHelp": "Conferma che sei tu, poi segui le indicazioni del dispositivo.",
+    "name": "Nome",
+    "nameHelp": "Per riconoscerla nell’elenco, ad esempio il nome del dispositivo.",
+    "waiting": "Conferma in corso…",
+    "cancelled": "La passkey non è stata creata. Premi Riprova per chiederla di nuovo al dispositivo.",
+    "duplicate": "Questo dispositivo ha già una passkey per il tuo account.",
+    "unsupported": "Per aggiungere una passkey apri EasySend in un browser recente all'indirizzo pubblico: qui non sono disponibili.",
+    "added": "Aggiunta il {{date}}",
+    "neverUsed": "mai usata",
+    "lastUsed": "ultimo uso il {{date}}",
+    "otherAddress": "Creata per {{address}}: con l’indirizzo attuale non funziona più. Rimuovila e aggiungine una nuova.",
+    "remove": "Rimuovi la passkey {{name}}",
+    "removeTitle": "Rimuovere la passkey?",
+    "removeBody": "Con «{{name}}» non si potrà più accedere. Se il dispositivo la mostra ancora, eliminala anche dal suo gestore delle password.",
+    "addedDone": "Passkey aggiunta.",
+    "removedDone": "Passkey rimossa.",
+    "errors": {
+      "nameRequired": "Inserisci un nome.",
+      "nameTooLong": "Il nome è troppo lungo."
+    }
   }
 }

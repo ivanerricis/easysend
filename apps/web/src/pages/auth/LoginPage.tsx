@@ -19,6 +19,7 @@ import { nativeApp } from '@/lib/native-app';
 import { useZodForm } from './form-errors';
 import { apiErrorText, safeReturnTo } from './helpers';
 import { Notice } from '@/components/common/Notice';
+import { PasskeyLogin } from './PasskeyLogin';
 import { RecoveryCodesStep } from './RecoveryCodesStep';
 import { TwoFactorEnrollment } from './TwoFactorEnrollment';
 
@@ -257,6 +258,7 @@ function PasswordStep({
       >
         {formState.isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
       </Button>
+      <PasskeyLogin onDone={onDone} />
       <p>
         <Link to="/forgot-password" className={textLinkClass}>
           {t('auth.forgotLink')}

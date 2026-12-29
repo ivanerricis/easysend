@@ -8,10 +8,12 @@ import type {
   LoginResponse,
   OkResponse,
   PasswordResetConfirm,
+  PasskeyLoginOptionsResponse,
   PasswordResetRequest,
   SessionResponse,
   TwoFactorSetupResponse,
 } from '@easysend/shared';
+import { getPasskeyFromDevice } from '../webauthn';
 import { setCsrfToken } from './client';
 import { createApi } from './endpoint';
 
@@ -23,6 +25,8 @@ const api = createApi([
   'auth.loginRecovery',
   'auth.login2faSetup',
   'auth.login2faSetupVerify',
+  'auth.passkeyOptions',
+  'auth.passkeyLogin',
   'auth.logout',
   'auth.passwordResetRequest',
   'auth.passwordResetConfirm',
@@ -65,6 +69,15 @@ export async function login2fa(body: Login2faRequest): Promise<LoginCompletedRes
 
 export async function loginRecovery(body: LoginRecoveryRequest): Promise<LoginCompletedResponse> {
   const data = await api.call<LoginCompletedResponse>('auth.loginRecovery', { ...flow, body });
+  setCsrfToken(data.csrfToken);
+  return data;
+}
+
+/** Login with a passkey of this device. Throws `PasskeyError` when the browser gives none. */
+export async function loginWithPasskey(): Promise<LoginCompletedResponse> {
+  const options = await api.call<PasskeyLoginOptionsResponse>('auth.passkeyOptions', flow);
+  const body = await getPasskeyFromDevice(options);
+  const data = await api.call<LoginCompletedResponse>('auth.passkeyLogin', { ...flow, body });
   setCsrfToken(data.csrfToken);
   return data;
 }

@@ -1,7 +1,12 @@
 import type {
   ChangePasswordRequest,
   ConfigResponse,
+  CreatePasskeyRequest,
+  ListPasskeysResponse,
   MeResponse,
+  Passkey,
+  PasskeyCreateOptionsRequest,
+  PasskeyCreateOptionsResponse,
   ReauthRequest,
   RecentRecipientsResponse,
   RecoveryCodesResponse,
@@ -20,6 +25,10 @@ const api = createApi([
   'me.2faEnable',
   'me.2faDisable',
   'me.recoveryCodes',
+  'me.passkeys',
+  'me.passkeyOptions',
+  'me.createPasskey',
+  'me.deletePasskey',
   'me.recipients',
   'me.forgetRecipient',
   'me.config',
@@ -58,6 +67,25 @@ export function disable2fa(body: ReauthRequest): Promise<void> {
 /** Regenerates the recovery codes (the old ones stop working). */
 export function regenerateRecoveryCodes(body: ReauthRequest): Promise<RecoveryCodesResponse> {
   return api.call('me.recoveryCodes', { body });
+}
+
+export function getPasskeys(): Promise<ListPasskeysResponse> {
+  return api.call('me.passkeys');
+}
+
+/** Password (and code) accepted: the options to create the passkey on the device. */
+export function startPasskey(
+  body: PasskeyCreateOptionsRequest,
+): Promise<PasskeyCreateOptionsResponse> {
+  return api.call('me.passkeyOptions', { body });
+}
+
+export function createPasskey(body: CreatePasskeyRequest): Promise<Passkey> {
+  return api.call('me.createPasskey', { body });
+}
+
+export function deletePasskey(id: string): Promise<void> {
+  return api.call('me.deletePasskey', { params: { id } });
 }
 
 /** Addresses the user sent files to, most recent first. */

@@ -171,5 +171,9 @@
     "show": "Mostra i risultati"
   },
   "opensInNewTab": "si apre in una nuova scheda",
-  "openInApp": "Apri nell’app EasySend"
+  "openInApp": "Apri nell’app EasySend",
+  "passkeys": {
+    "failed": "La passkey non ha funzionato. Riprova.",
+    "wrongAddress": "Le passkey funzionano solo all'indirizzo pubblico di questa istanza: apri quello e riprova."
+  }
 }
