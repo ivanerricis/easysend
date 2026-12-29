@@ -78,8 +78,10 @@ function AddPanel({ onAdded, onCancel }: { onAdded: () => void; onCancel: () => 
       try {
         await createPasskey({ name, credential });
       } catch (error) {
-        // The device has saved it already, for nothing.
-        forgetPasskeyOnDevice({ rpId: accepted.rp.id, credentialId: credential.id });
+        // The device has saved it already, for nothing. After a network error it may be valid.
+        if (hasErrorCode(error, 'PASSKEY_INVALID')) {
+          forgetPasskeyOnDevice({ rpId: accepted.rp.id, credentialId: credential.id });
+        }
         setOptions(null);
         throw error;
       }
