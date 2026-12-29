@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/ivanerricis/easysend/compare/v0.10.0...v0.11.0) (2026-12-29)
+
+
+### Features
+
+* fingerprint sign in and lock in the android app ([#174](https://github.com/ivanerricis/easysend/issues/174)) ([fc612f2](https://github.com/ivanerricis/easysend/commit/fc612f2cd2f9b7f76949b52c521e818513c8c14b))
+
 ## [0.10.0](https://github.com/ivanerricis/easysend/compare/v0.9.0...v0.10.0) (2026-12-29)
 
 
