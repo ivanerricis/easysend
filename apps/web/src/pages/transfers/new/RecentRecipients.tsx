@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { queryKeys } from '@/app/query';
 import { fieldId } from '@/components/common/FormField';
 import { Button } from '@/components/ui/button';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { forgetRecipient, getRecentRecipients } from '@/lib/api/me';
 import type { TransferFormValues } from './form';
 
@@ -21,6 +22,7 @@ export function RecentRecipients({
   disabled?: boolean | undefined;
 }) {
   const { t } = useTranslation();
+  const phone = useIsMobile();
   const queryClient = useQueryClient();
   const [recipients, input] = useWatch({
     control: form.control,
@@ -39,8 +41,11 @@ export function RecentRecipients({
     .slice(0, MAX_SHOWN);
   if (shown.length === 0 || recipients.length >= MAX_RECIPIENTS) return null;
 
-  // The button that had the focus goes away: the field is where the person goes on.
-  const focusInput = () => document.getElementById(fieldId('recipients'))?.focus();
+  // The button that had the focus goes away: the field is where the person goes on. Not on a
+  // phone, where the keyboard would cover the other suggestions.
+  const focusInput = () => {
+    if (!phone) document.getElementById(fieldId('recipients'))?.focus();
+  };
   return (
     // Contained: a long address is cut short instead of making the form wider than the phone.
     <ul

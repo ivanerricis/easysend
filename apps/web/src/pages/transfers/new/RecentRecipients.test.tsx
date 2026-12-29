@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { describe, expect, it } from 'vitest';
 import { renderWithProviders } from '@/test/render';
 import { DEFAULT_FORM_VALUES, type TransferFormValues } from './form';
@@ -9,10 +9,11 @@ const items = Array.from({ length: 7 }, (_, i) => `person${i}@example.com`);
 
 function Form() {
   const form = useForm<TransferFormValues>({ defaultValues: DEFAULT_FORM_VALUES });
+  const recipients = useWatch({ control: form.control, name: 'recipients' });
   return (
     <>
       <input aria-label="address" {...form.register('recipientInput')} />
-      <output>{form.watch('recipients').join(' ')}</output>
+      <output>{recipients.join(' ')}</output>
       <RecentRecipients form={form} />
     </>
   );
