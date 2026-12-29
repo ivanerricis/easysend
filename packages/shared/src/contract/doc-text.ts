@@ -20,6 +20,8 @@ export const ERROR_MEANINGS: Record<ErrorCode, string> = {
     'Temporarily blocked after too many failed logins or re-authentications; see `Retry-After`.',
   INVALID_TOTP_CODE: 'Wrong or expired TOTP code.',
   INVALID_RECOVERY_CODE: 'Wrong or already used recovery code.',
+  PASSKEY_INVALID: 'The passkey is unknown, or its answer is wrong, expired or already used.',
+  PASSKEY_UNAVAILABLE: 'Passkeys need a public address with a domain name.',
   TWO_FACTOR_REQUIRED: '2FA is mandatory for admins and cannot be disabled.',
   RESET_TOKEN_INVALID: 'Password reset token unknown, expired or already used.',
   USER_NOT_FOUND: 'No user with that id.',

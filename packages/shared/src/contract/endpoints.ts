@@ -1,4 +1,13 @@
 import type { z } from 'zod';
+import {
+  createPasskeyRequestSchema,
+  listPasskeysResponseSchema,
+  passkeyCreateOptionsRequestSchema,
+  passkeyCreateOptionsResponseSchema,
+  passkeyLoginOptionsResponseSchema,
+  passkeyLoginRequestSchema,
+  passkeySchema,
+} from '../schemas/passkeys.js';
 import { ALLOWED_IMAGE_TYPES, BRANDING_MAX_BYTES, BYTES_PER_MB } from '../constants.js';
 import {
   startUpdateRequestSchema,
@@ -343,6 +352,32 @@ export const endpoints: readonly EndpointDef[] = [
     errors: ['INVALID_TOTP_CODE', 'ACCOUNT_LOCKED'],
   }),
   defineEndpoint({
+    id: 'auth.passkeyOptions',
+    tag: 'auth',
+    method: 'POST',
+    path: '/api/auth/passkey/options',
+    auth: 'public',
+    csrf: true,
+    response: json(200, passkeyLoginOptionsResponseSchema, {
+      'Set-Cookie': 'es_passkey (httpOnly, Secure, SameSite=Strict)',
+    }),
+    errors: ['PASSKEY_UNAVAILABLE'],
+  }),
+  defineEndpoint({
+    id: 'auth.passkeyLogin',
+    tag: 'auth',
+    method: 'POST',
+    path: '/api/auth/passkey/login',
+    auth: 'public',
+    csrf: true,
+    rateLimit: 'login',
+    body: passkeyLoginRequestSchema,
+    response: json(200, loginCompletedResponseSchema, {
+      'Set-Cookie': 'es_session (httpOnly, Secure, SameSite)',
+    }),
+    errors: ['PASSKEY_INVALID', 'PASSKEY_UNAVAILABLE', 'ACCOUNT_DISABLED'],
+  }),
+  defineEndpoint({
     id: 'auth.logout',
     tag: 'auth',
     method: 'POST',
@@ -445,6 +480,53 @@ export const endpoints: readonly EndpointDef[] = [
     rateLimit: 'reauth',
     response: json(200, recoveryCodesResponseSchema),
     errors: ['PASSWORD_INCORRECT', 'INVALID_TOTP_CODE', 'CONFLICT', 'ACCOUNT_LOCKED'],
+  }),
+  defineEndpoint({
+    id: 'me.passkeys',
+    tag: 'me',
+    method: 'GET',
+    path: '/api/me/passkeys',
+    auth: 'session',
+    response: json(200, listPasskeysResponseSchema),
+  }),
+  defineEndpoint({
+    id: 'me.passkeyOptions',
+    tag: 'me',
+    method: 'POST',
+    path: '/api/me/passkeys/options',
+    auth: 'session',
+    body: passkeyCreateOptionsRequestSchema,
+    rateLimit: 'reauth',
+    response: json(200, passkeyCreateOptionsResponseSchema, {
+      'Set-Cookie': 'es_passkey (httpOnly, Secure, SameSite=Strict)',
+    }),
+    errors: [
+      'PASSWORD_INCORRECT',
+      'INVALID_TOTP_CODE',
+      'ACCOUNT_LOCKED',
+      'PASSKEY_UNAVAILABLE',
+      'CONFLICT',
+    ],
+  }),
+  defineEndpoint({
+    id: 'me.createPasskey',
+    tag: 'me',
+    method: 'POST',
+    path: '/api/me/passkeys',
+    auth: 'session',
+    body: createPasskeyRequestSchema,
+    response: json(201, passkeySchema),
+    errors: ['PASSKEY_INVALID', 'PASSKEY_UNAVAILABLE', 'CONFLICT'],
+  }),
+  defineEndpoint({
+    id: 'me.deletePasskey',
+    tag: 'me',
+    method: 'DELETE',
+    path: '/api/me/passkeys/:id',
+    auth: 'session',
+    params: idParamsSchema,
+    response: empty(204),
+    errors: ['NOT_FOUND'],
   }),
   defineEndpoint({
     id: 'me.recipients',

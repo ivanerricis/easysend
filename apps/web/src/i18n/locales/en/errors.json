@@ -17,6 +17,8 @@
   "ACCOUNT_LOCKED": "Too many failed attempts: sign-in is temporarily locked. Try again later.",
   "INVALID_TOTP_CODE": "The code is incorrect or has expired.",
   "INVALID_RECOVERY_CODE": "The recovery code is invalid or has already been used.",
+  "PASSKEY_INVALID": "The passkey was not accepted. Try again or sign in with your password.",
+  "PASSKEY_UNAVAILABLE": "Passkeys need a public address with a domain name.",
   "TWO_FACTOR_REQUIRED": "You must enable two-factor authentication to continue.",
   "RESET_TOKEN_INVALID": "The link is invalid or has expired. Request a new one.",
   "USER_NOT_FOUND": "User not found.",

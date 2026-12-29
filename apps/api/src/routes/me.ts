@@ -2,7 +2,9 @@ import { and, eq } from 'drizzle-orm';
 import { Router, type Request, type Response } from 'express';
 import {
   staticConfig,
+  type CreatePasskeyRequest,
   type ForgetRecipientRequest,
+  type PasskeyCreateOptionsRequest,
   type ReauthRequest,
   type TwoFactorSetupRequest,
   type UpdateMeRequest,
@@ -16,7 +18,7 @@ import { users } from '../db/schema/index.js';
 import { endpointGuards } from '../http/endpoint-guards.js';
 import { AppError } from '../http/errors.js';
 import { assertNotLimited, limitedError, type Limiter } from '../http/rate-limit.js';
-import { sendJson, validBody } from '../http/validate.js';
+import { sendJson, validBody, validParams } from '../http/validate.js';
 import { chunkSizeBytes } from '../uploads/chunk-size.js';
 import { maxFilesPerTransfer } from '../uploads/limits.js';
 import { forgetRecipient, listRecentRecipients } from '../users/recipients.js';
@@ -73,15 +75,21 @@ export function meRouter(ctx: AppContext): Router {
   }
 
   /**
-   * Password + current TOTP code of the logged-in user, behind the `reauth*` limiters. A code that
-   * was already used is refused (replay). Stores the accepted counter. Throws on any failure.
+   * Password + current TOTP code (when 2FA is on) of the logged-in user, behind the `reauth*`
+   * limiters. A code that was already used is refused (replay). Stores the accepted counter.
+   * Throws on any failure.
    */
-  async function reauthenticate(req: Request, res: Response, input: ReauthRequest): Promise<void> {
+  async function reauthenticate(
+    req: Request,
+    res: Response,
+    input: PasskeyCreateOptionsRequest,
+  ): Promise<void> {
     const user = sessionUser(req);
     await checkCurrentPassword(res, user, input.password);
+    if (!user.totpEnabled) return;
     assertNotLimited(res, await limiters.reauthCode.attempt(user.id), 'ACCOUNT_LOCKED');
     const verified =
-      user.totpSecretEnc === null
+      user.totpSecretEnc === null || input.code === undefined
         ? null
         : verifyTotp({
             secret: decryptSecret(ctx.keys.totp, 'totp', user.totpSecretEnc),
@@ -234,6 +242,53 @@ export function meRouter(ctx: AppContext): Router {
       sendJson(res, 'me.recoveryCodes', 200, { recoveryCodes: codes });
     },
   );
+
+  // ---- Passkeys --------------------------------------------------------------------------
+
+  router.get('/me/passkeys', ...endpointGuards(ctx.csrf, 'me.passkeys'), (req, res) => {
+    sendJson(res, 'me.passkeys', 200, ctx.passkeys.list(sessionUser(req).id));
+  });
+
+  router.post(
+    '/me/passkeys/options',
+    ...endpointGuards(ctx.csrf, 'me.passkeyOptions'),
+    async (req, res) => {
+      // A passkey opens the account without the code: adding one takes everything a login takes.
+      await reauthenticate(req, res, validBody<PasskeyCreateOptionsRequest>(req));
+      const { user, session } = req.auth!;
+      sendJson(
+        res,
+        'me.passkeyOptions',
+        200,
+        await ctx.passkeys.createOptions(res, user, session.id),
+      );
+    },
+  );
+
+  router.post('/me/passkeys', ...endpointGuards(ctx.csrf, 'me.createPasskey'), async (req, res) => {
+    const { user, session } = req.auth!;
+    const body = validBody<CreatePasskeyRequest>(req);
+    const created = await ctx.passkeys.create(req, res, user.id, session.id, body);
+    auditRequest(ctx, req, 'auth.passkey_added', {
+      actorId: user.id,
+      targetType: 'user',
+      targetId: user.id,
+    });
+    sendJson(res, 'me.createPasskey', 201, created);
+  });
+
+  router.delete('/me/passkeys/:id', ...endpointGuards(ctx.csrf, 'me.deletePasskey'), (req, res) => {
+    const userId = sessionUser(req).id;
+    if (!ctx.passkeys.remove(userId, validParams<{ id: string }>(req).id)) {
+      throw new AppError('NOT_FOUND', 'No such passkey');
+    }
+    auditRequest(ctx, req, 'auth.passkey_removed', {
+      actorId: userId,
+      targetType: 'user',
+      targetId: userId,
+    });
+    res.status(204).end();
+  });
 
   router.get('/me/recipients', ...endpointGuards(ctx.csrf, 'me.recipients'), (req, res) => {
     sendJson(res, 'me.recipients', 200, { items: listRecentRecipients(db, sessionUser(req).id) });

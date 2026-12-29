@@ -40,6 +40,7 @@ export const queryKeys = {
   me: ['me'] as const,
   config: ['config'] as const,
   recipients: ['recipients'] as const,
+  passkeys: ['passkeys'] as const,
   transfers: {
     all: ['transfers'] as const,
     list: (query?: object) => ['transfers', 'list', query ?? {}] as const,

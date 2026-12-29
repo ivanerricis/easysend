@@ -3,6 +3,7 @@ import type {
   Login2faRequest,
   LoginRecoveryRequest,
   LoginRequest,
+  PasskeyLoginRequest,
   PasswordResetConfirm,
   PasswordResetRequest,
 } from '@easysend/shared';
@@ -75,6 +76,19 @@ export function authRouter(ctx: AppContext): Router {
       );
     },
   );
+
+  router.post('/auth/passkey/options', ...guards('auth.passkeyOptions'), async (_req, res) => {
+    sendJson(res, 'auth.passkeyOptions', 200, await ctx.passkeys.loginOptions(res));
+  });
+
+  router.post('/auth/passkey/login', ...guards('auth.passkeyLogin'), async (req, res) => {
+    sendJson(
+      res,
+      'auth.passkeyLogin',
+      200,
+      await login.loginPasskey(req, res, validBody<PasskeyLoginRequest>(req)),
+    );
+  });
 
   router.post('/auth/logout', ...guards('auth.logout'), (req, res) => {
     login.logout(req, res);

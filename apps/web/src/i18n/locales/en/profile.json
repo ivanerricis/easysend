@@ -74,5 +74,30 @@
       "passwordRequired": "Enter your current password.",
       "codeRequired": "Enter the 6-digit code."
     }
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "description": "Sign in with the fingerprint, face or PIN of your device, with no password and no code. Your password keeps working.",
+    "add": "Add a passkey",
+    "addHelp": "Confirm it is you, then follow the instructions of your device.",
+    "name": "Name",
+    "nameHelp": "To recognise it in the list, for example the name of the device.",
+    "waiting": "Confirming…",
+    "cancelled": "The passkey was not created. Press Retry to ask the device once more.",
+    "duplicate": "This device already has a passkey for your account.",
+    "unsupported": "To add a passkey open EasySend in a recent browser at its public address: they are not available here.",
+    "added": "Added on {{date}}",
+    "neverUsed": "never used",
+    "lastUsed": "last used on {{date}}",
+    "otherAddress": "Created for {{address}}: it no longer works with the current address. Remove it and add a new one.",
+    "remove": "Remove the passkey {{name}}",
+    "removeTitle": "Remove the passkey?",
+    "removeBody": "“{{name}}” will no longer sign you in. If the device still shows it, delete it from its password manager too.",
+    "addedDone": "Passkey added.",
+    "removedDone": "Passkey removed.",
+    "errors": {
+      "nameRequired": "Enter a name.",
+      "nameTooLong": "The name is too long."
+    }
   }
 }

@@ -55,4 +55,4 @@ With a server older than 0.9.0 the app works as a browser would: you can upload,
 
 ## What is not there
 
-No Play Store, no iOS app and no automatic update.
+No Play Store, no iOS app, no automatic update. [Passkeys](./security#passkeys) only work in the browser: in the app you sign in with the password.

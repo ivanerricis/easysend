@@ -26,6 +26,8 @@ export const AUTH_POLICY = {
   },
   /** Lifetime of the pre-login CSRF cookie. */
   csrfCookieSeconds: DAY,
+  /** Time to answer the request of the browser with a passkey. */
+  passkeyChallengeSeconds: 5 * MINUTE,
   limits: {
     /** Wrong passwords per account and client IP: a stranger must not lock out the owner. */
     loginAccountIp: { points: 5, durationSeconds: 15 * MINUTE, blockSeconds: 15 * MINUTE },

@@ -14,6 +14,8 @@ export const AUDIT_ACTIONS = [
   'auth.2fa_disabled',
   'auth.recovery_used',
   'auth.recovery_regenerated',
+  'auth.passkey_added',
+  'auth.passkey_removed',
   'auth.password_changed',
   'auth.password_reset_requested',
   'auth.password_reset',

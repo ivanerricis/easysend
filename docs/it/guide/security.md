@@ -9,6 +9,16 @@
 - **Prova SMTP**: un admin può far connettere il server a qualsiasi host e porta tramite la prova SMTP. È riservata agli admin e limitata (10 all'ora).
 - Le password usano argon2id, le sessioni sono lato server con token salvati come hash, il CSRF è controllato su ogni richiesta non sicura e ogni input è validato con Zod.
 
+## Passkey
+
+Ogni utente può aggiungere una o più passkey dal proprio profilo (sezione Passkey, al massimo 10) e poi accedere con "Accedi con una passkey": bastano l'impronta, il volto o il PIN del dispositivo, senza password né codice, anche per gli admin. Password e codice restano validi come alternativa.
+
+- Per aggiungerne una servono la password e, se la verifica in due passaggi è attiva, un codice.
+- Una passkey vale solo per l'indirizzo pubblico con cui è stata creata: se cambi dominio le passkey esistenti smettono di funzionare. Si accede con la password e se ne aggiungono di nuove.
+- Serve un nome di dominio: con un indirizzo IP non sono disponibili. Non lo sono nemmeno nell'app Android, dove si accede con la password.
+- Vengono eliminate quando la password viene reimpostata dal link via email e quando un admin azzera la verifica in due passaggi dell'utente. Il cambio della password dal profilo le conserva.
+- Se perdi un dispositivo, rimuovi la sua passkey dal profilo.
+
 ## Aggiornamento con un clic
 
 Una sessione admin può richiedere un aggiornamento dal pannello, che finisce per eseguire `deploy.sh` sull'host. È facoltativo: funziona solo se installi il runner con `sudo ./scripts/update-service.sh install`, e [rimuoverlo](./updates#rimuoverlo) disattiva la funzione. Vedi [Aggiornamento con un clic](./updates#aggiornamento-con-un-clic). Cosa può far partire un admin (o chi ruba una sessione admin) e le difese:

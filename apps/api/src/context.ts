@@ -1,3 +1,4 @@
+import { createPasskeyService, type PasskeyService } from './auth/passkeys.js';
 import type { AppConfig } from './config.js';
 import { createPasswordHasher, type PasswordHasher } from './auth/password.js';
 import { createAuthLimiters, type AuthLimiters } from './auth/limiters.js';
@@ -94,6 +95,7 @@ export interface AppContext {
   updates: UpdateService;
   sessions: SessionService;
   csrf: CsrfService;
+  passkeys: PasskeyService;
   limiters: AuthLimiters;
   transferLimiters: TransferLimiters;
   setupLimiters: SetupLimiters;
@@ -162,6 +164,7 @@ export function createContext(deps: AppDeps): AppContext {
       logger,
     }),
     sessions: createSessionService({ db, clock, clientIp, ipHashKey: keys.ipHash }),
+    passkeys: createPasskeyService({ db, clock, keys, settings, publicUrl }),
     csrf: createCsrf({ publicUrl, csrfKey: keys.csrf }),
     limiters: createAuthLimiters(),
     transferLimiters: createTransferLimiters(),

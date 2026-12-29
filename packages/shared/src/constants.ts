@@ -81,6 +81,8 @@ export const DISPLAY_NAME_MAX_LENGTH = 80;
 export const FOOTER_MAX_LENGTH = 200;
 /** Search box of the lists (`q`). */
 export const SEARCH_MAX_LENGTH = 100;
+export const MAX_PASSKEYS_PER_USER = 10;
+export const PASSKEY_NAME_MAX_LENGTH = 60;
 export const MAX_RECIPIENTS = 20;
 /** Addresses remembered for each user and suggested in the send form. */
 export const MAX_RECENT_RECIPIENTS = 50;

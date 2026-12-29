@@ -55,4 +55,4 @@ Con un server precedente alla 0.9.0 l'app si comporta come un browser: puoi cari
 
 ## Cosa non c'è
 
-Niente Play Store, niente app per iOS e nessun aggiornamento automatico.
+Niente Play Store, niente app per iOS, nessun aggiornamento automatico. Le [passkey](./security#passkey) funzionano solo nel browser: nell'app si accede con la password.

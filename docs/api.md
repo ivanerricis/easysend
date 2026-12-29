@@ -2,7 +2,7 @@
 
 # easysend API contract
 
-94 endpoints. Source of truth: the Zod schemas and the endpoint registry in `packages/shared`; this file is generated from them (`pnpm api:docs`, checked in CI).
+100 endpoints. Source of truth: the Zod schemas and the endpoint registry in `packages/shared`; this file is generated from them (`pnpm api:docs`, checked in CI).
 
 ## Decisions to approve
 
@@ -64,6 +64,8 @@
 | `ACCOUNT_LOCKED` | 429 | Temporarily blocked after too many failed logins or re-authentications; see `Retry-After`. |
 | `INVALID_TOTP_CODE` | 401 | Wrong or expired TOTP code. |
 | `INVALID_RECOVERY_CODE` | 401 | Wrong or already used recovery code. |
+| `PASSKEY_INVALID` | 401 | The passkey is unknown, or its answer is wrong, expired or already used. |
+| `PASSKEY_UNAVAILABLE` | 409 | Passkeys need a public address with a domain name. |
 | `TWO_FACTOR_REQUIRED` | 403 | 2FA is mandatory for admins and cannot be disabled. |
 | `RESET_TOKEN_INVALID` | 400 | Password reset token unknown, expired or already used. |
 | `USER_NOT_FOUND` | 404 | No user with that id. |
@@ -136,6 +138,8 @@
 | POST | `/api/auth/login/recovery` | mfa-pending | Second step: use a one-time recovery code |
 | POST | `/api/auth/login/2fa-setup` | mfa-pending | Forced enrolment: get a new TOTP secret |
 | POST | `/api/auth/login/2fa-setup/verify` | mfa-pending | Forced enrolment: confirm the first code and finish the login |
+| POST | `/api/auth/passkey/options` | public | Start a login with a passkey |
+| POST | `/api/auth/passkey/login` | public | Log in with a passkey |
 | POST | `/api/auth/logout` | mfa-pending | Log out and destroy the session |
 | POST | `/api/auth/password-reset/request` | public | Ask for a password reset link by email |
 | POST | `/api/auth/password-reset/confirm` | public | Set a new password with the emailed token |
@@ -146,6 +150,10 @@
 | POST | `/api/me/2fa/enable` | session | Confirm the first code and enable 2FA |
 | POST | `/api/me/2fa/disable` | session | Disable 2FA (not allowed for admins) |
 | POST | `/api/me/2fa/recovery-codes` | session | Regenerate the recovery codes |
+| GET | `/api/me/passkeys` | session | List the own passkeys |
+| POST | `/api/me/passkeys/options` | session | Start adding a passkey |
+| POST | `/api/me/passkeys` | session | Add a passkey |
+| DELETE | `/api/me/passkeys/:id` | session | Remove a passkey |
 | GET | `/api/me/recipients` | session | Addresses the user sent files to, most recent first |
 | POST | `/api/me/recipients/forget` | session | Stop suggesting an address |
 | GET | `/api/config` | session | Upload limits and options for the transfer form |
@@ -992,6 +1000,91 @@ Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_IN
 
 **Notes:** Enables 2FA, returns the recovery codes once and promotes the session to a full one.
 
+### `POST /api/auth/passkey/options`
+
+Start a login with a passkey
+
+**Auth:** `public` · **CSRF:** required · **Success:** `200` json · **Id:** `auth.passkeyOptions`
+
+**Response `200`**
+
+```ts
+{
+  challenge: string (max 128, pattern /^[A-Za-z0-9_-]*$/)
+  rpId: string
+  timeout: integer (> 0)
+  userVerification: "required"
+}
+```
+
+Response headers:
+
+- `Set-Cookie`: es_passkey (httpOnly, Secure, SameSite=Strict)
+
+**Errors**
+
+- `409` `PASSKEY_UNAVAILABLE`: Passkeys need a public address with a domain name.
+
+Also possible: `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
+
+**Notes:** Challenge valid for 5 minutes, bound to the `es_passkey` cookie. Names no account.
+
+### `POST /api/auth/passkey/login`
+
+Log in with a passkey
+
+**Auth:** `public` · **CSRF:** required · **Rate limit:** `login` · **Success:** `200` json · **Id:** `auth.passkeyLogin`
+
+**Body** (`application/json`)
+
+```ts
+{
+  id: string (min 1, max 1400, pattern /^[A-Za-z0-9_-]*$/)
+  rawId: string (min 1, max 1400, pattern /^[A-Za-z0-9_-]*$/)
+  type: "public-key"
+  response: {
+    clientDataJSON: string (max 4096, pattern /^[A-Za-z0-9_-]*$/)
+    authenticatorData: string (max 4096, pattern /^[A-Za-z0-9_-]*$/)
+    signature: string (max 16384, pattern /^[A-Za-z0-9_-]*$/)
+    userHandle: string (max 128, pattern /^[A-Za-z0-9_-]*$/)
+  }
+}
+```
+
+**Response `200`**
+
+```ts
+{
+  user: {
+    id: string (min 1, max 64)
+    email: string (email, max 254)
+    displayName: string (min 1, max 80) | null
+    role: "admin" | "user"
+    locale: "it" | "en"
+    themePreference: "light" | "dark" | "system" | null
+    totpEnabled: boolean
+    createdAt: integer (min 0)
+    lastLoginAt: integer (min 0) | null
+  }
+  csrfToken: string (min 16, max 256)
+  recoveryCodesLeft?: integer (min 0)
+}
+```
+
+Response headers:
+
+- `Set-Cookie`: es_session (httpOnly, Secure, SameSite)
+
+**Errors**
+
+- `403` `ACCOUNT_DISABLED`: The account was disabled by an admin.
+- `401` `PASSKEY_INVALID`: The passkey is unknown, or its answer is wrong, expired or already used.
+- `409` `PASSKEY_UNAVAILABLE`: Passkeys need a public address with a domain name.
+
+Also possible: `400` `VALIDATION_ERROR`, `403` `CSRF_INVALID`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
+
+**Notes:** Replaces the password and the second factor: the device must verify the person (fingerprint, face, PIN).
+
 ### `POST /api/auth/logout`
 
 Log out and destroy the session
@@ -1290,6 +1383,167 @@ Regenerate the recovery codes
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
 
 **Notes:** Replaces all the previous codes. `CONFLICT` when 2FA is not enabled.
+
+### `GET /api/me/passkeys`
+
+List the own passkeys
+
+**Auth:** `session` · **CSRF:** no · **Success:** `200` json · **Id:** `me.passkeys`
+
+**Response `200`**
+
+```ts
+{
+  available: boolean
+  items: Array<{
+    id: string (min 1, max 64)
+    name: string
+    createdAt: integer (min 0)
+    lastUsedAt: integer (min 0) | null
+    usable: boolean
+    credentialId: string
+    rpId: string
+  }>
+}
+```
+
+Also possible: `401` `UNAUTHENTICATED`, `500` `INTERNAL_ERROR`.
+
+### `POST /api/me/passkeys/options`
+
+Start adding a passkey
+
+**Auth:** `session` · **CSRF:** required · **Rate limit:** `reauth` · **Success:** `200` json · **Id:** `me.passkeyOptions`
+
+**Body** (`application/json`)
+
+```ts
+{
+  password: string (min 1, max 128)
+  code?: string (pattern /^[0-9]{6}$/)
+}
+```
+
+**Response `200`**
+
+```ts
+{
+  challenge: string (max 128, pattern /^[A-Za-z0-9_-]*$/)
+  rp: {
+    id: string
+    name: string
+  }
+  user: {
+    id: string (max 128, pattern /^[A-Za-z0-9_-]*$/)
+    name: string
+    displayName: string
+  }
+  pubKeyCredParams: Array<{
+    alg: integer
+    type: "public-key"
+  }>
+  timeout: integer (> 0)
+  attestation: "none"
+  excludeCredentials: Array<{
+    id: string (min 1, max 1400, pattern /^[A-Za-z0-9_-]*$/)
+    type: "public-key"
+    transports?: Array<string (max 32)> (max 16)
+  }>
+  authenticatorSelection: {
+    residentKey: "required"
+    requireResidentKey: true
+    userVerification: "required"
+  }
+}
+```
+
+Response headers:
+
+- `Set-Cookie`: es_passkey (httpOnly, Secure, SameSite=Strict)
+
+**Errors**
+
+- `409` `CONFLICT`: The request conflicts with the current state of the resource.
+- `429` `ACCOUNT_LOCKED`: Temporarily blocked after too many failed logins or re-authentications; see `Retry-After`.
+- `401` `INVALID_TOTP_CODE`: Wrong or expired TOTP code.
+- `409` `PASSKEY_UNAVAILABLE`: Passkeys need a public address with a domain name.
+- `403` `PASSWORD_INCORRECT`: The password supplied for confirmation or unlock is wrong.
+
+Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
+
+**Notes:** Requires the password, and a current TOTP code when 2FA is on.
+
+### `POST /api/me/passkeys`
+
+Add a passkey
+
+**Auth:** `session` · **CSRF:** required · **Success:** `201` json · **Id:** `me.createPasskey`
+
+**Body** (`application/json`)
+
+```ts
+{
+  name: string (min 1, max 60)
+  credential: {
+    id: string (min 1, max 1400, pattern /^[A-Za-z0-9_-]*$/)
+    rawId: string (min 1, max 1400, pattern /^[A-Za-z0-9_-]*$/)
+    type: "public-key"
+    response: {
+      clientDataJSON: string (max 4096, pattern /^[A-Za-z0-9_-]*$/)
+      attestationObject: string (max 65536, pattern /^[A-Za-z0-9_-]*$/)
+      transports?: Array<string (max 32)> (max 16)
+    }
+  }
+}
+```
+
+**Response `201`**
+
+```ts
+{
+  id: string (min 1, max 64)
+  name: string
+  createdAt: integer (min 0)
+  lastUsedAt: integer (min 0) | null
+  usable: boolean
+  credentialId: string
+  rpId: string
+}
+```
+
+**Errors**
+
+- `409` `CONFLICT`: The request conflicts with the current state of the resource.
+- `401` `PASSKEY_INVALID`: The passkey is unknown, or its answer is wrong, expired or already used.
+- `409` `PASSKEY_UNAVAILABLE`: Passkeys need a public address with a domain name.
+
+Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
+
+**Notes:** At most 10 for each user. Same session and within 5 minutes of `me.passkeyOptions`.
+
+### `DELETE /api/me/passkeys/:id`
+
+Remove a passkey
+
+**Auth:** `session` · **CSRF:** required · **Success:** `204` empty · **Id:** `me.deletePasskey`
+
+**Path parameters**
+
+```ts
+{
+  id: string (min 1, max 64)
+}
+```
+
+**Response `204`**
+
+No body.
+
+**Errors**
+
+- `404` `NOT_FOUND`: Unknown route or resource.
+
+Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
 
 ### `GET /api/me/recipients`
 

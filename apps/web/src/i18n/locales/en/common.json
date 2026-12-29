@@ -171,5 +171,9 @@
     "show": "Show results"
   },
   "opensInNewTab": "opens in a new tab",
-  "openInApp": "Open in the EasySend app"
+  "openInApp": "Open in the EasySend app",
+  "passkeys": {
+    "failed": "The passkey did not work. Try again.",
+    "wrongAddress": "Passkeys only work at the public address of this instance: open that one and try again."
+  }
 }

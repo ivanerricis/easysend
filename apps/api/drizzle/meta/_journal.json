@@ -57,6 +57,13 @@
       "when": 1798571750418,
       "tag": "0007_recent_recipients",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798574085517,
+      "tag": "0008_passkeys",
+      "breakpoints": true
     }
   ]
 }
