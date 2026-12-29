@@ -134,3 +134,51 @@ test('language switch to English on the public login page', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await checkA11y(page, 'login-en');
 });
+
+test('passkey: added from the profile, signs in without password and code, removed', async ({
+  page,
+  context,
+}) => {
+  // After the reset above, which would delete it. The virtual device verifies the person by itself.
+  const devtools = await context.newCDPSession(page);
+  await devtools.send('WebAuthn.enable');
+  await devtools.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  const admin = requireAdmin();
+  await login(page, admin);
+  await page.goto('/profile');
+  const section = page.getByRole('region', { name: 'Passkey' });
+  await section.getByRole('button', { name: 'Aggiungi una passkey' }).click();
+  await section.getByLabel(/^Nome/).fill('Telefono di prova');
+  await section.getByLabel(/^La tua password/).fill(admin.password);
+  await section
+    .getByLabel("Codice dell'app")
+    .first()
+    .fill(await nextTotp(admin.totpSecret));
+  await checkA11y(page, 'profile-passkey-form');
+  await section.getByRole('button', { name: 'Continua' }).click();
+  await expect(section.getByText('Telefono di prova')).toBeVisible();
+  await expect(section.getByText(/mai usata/)).toBeVisible();
+  await checkA11y(page, 'profile-passkey-list');
+
+  await logout(page);
+  await page.getByRole('button', { name: 'Accedi con una passkey' }).click();
+  await expect(page.getByRole('heading', { name: 'Invia file' })).toBeVisible();
+  // A full admin session: no second factor is asked.
+  await page.goto('/admin/users');
+  await expect(page.getByRole('heading', { level: 1, name: 'Utenti' })).toBeVisible();
+
+  await page.goto('/profile');
+  await expect(section.getByText(/ultimo uso il/)).toBeVisible();
+  await section.getByRole('button', { name: 'Rimuovi la passkey Telefono di prova' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Rimuovi' }).click();
+  await expect(section.getByText('Telefono di prova')).toBeHidden();
+});

@@ -9,6 +9,16 @@
 - **SMTP test**: an admin can make the server connect to any host and port through the SMTP test. It is admin-only and rate limited (10 per hour).
 - Passwords use argon2id, sessions are server-side with hashed tokens, CSRF is checked on every unsafe request, and all input is validated with Zod.
 
+## Passkeys
+
+Every user can add one or more passkeys in their profile (Passkeys section, 10 at most) and then use "Sign in with a passkey": the fingerprint, face or PIN of the device is enough, with no password and no code, admins included. Password and code keep working as an alternative.
+
+- Adding one takes the password and, when two-factor authentication is on, a code.
+- A passkey only works at the public address it was created for: if you change the domain, the existing passkeys stop working. Sign in with the password and add new ones.
+- A domain name is required: with an IP address passkeys are not available. They are not available in the Android app either, where you sign in with the password.
+- They are deleted when the password is reset through the email link and when an admin resets the two-factor authentication of the user. Changing the password in the profile keeps them.
+- If you lose a device, remove its passkey from your profile.
+
 ## One-click update
 
 An admin session can request an update from the panel, which ends up running `deploy.sh` on the host. This is optional: it only works if you install the runner with `sudo ./scripts/update-service.sh install`, and [removing it](./updates#remove-it) turns the feature off. See [One-click update](./updates#one-click-update). What an admin (or whoever steals an admin session) can trigger, and the defences:

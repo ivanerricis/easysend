@@ -25,6 +25,6 @@ If a DNS record with that name already exists, the wizard stops without creating
 
 ## Changing the domain
 
-You can change the domain later in the admin panel (Settings, Domain and tunnel). The same tunnel is reused, so the tunnel token does not change, and the new CNAME is created. The old CNAME is then removed automatically, but only if it still points to this tunnel and the token can edit the zone of the old domain; otherwise the panel tells you to delete it from the Cloudflare dashboard. Links already shared with the old address stop working.
+You can change the domain later in the admin panel (Settings, Domain and tunnel). The same tunnel is reused, so the tunnel token does not change, and the new CNAME is created. The old CNAME is then removed automatically, but only if it still points to this tunnel and the token can edit the zone of the old domain; otherwise the panel tells you to delete it from the Cloudflare dashboard. Links already shared with the old address stop working, and so do the [passkeys](./security#passkeys) of the users: sign in with the password and add new ones.
 
 If you set `PUBLIC_URL` in `.env`, it takes precedence over the new address: links and emails keep using it, and the panel shows a warning. Update `PUBLIC_URL` in `.env` and restart with `docker compose up -d`.

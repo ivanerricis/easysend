@@ -25,6 +25,6 @@ Se esiste già un record DNS con quel nome, il wizard si ferma senza creare null
 
 ## Cambiare dominio
 
-Puoi cambiare il dominio in seguito dal pannello admin (Impostazioni, Dominio e tunnel). Lo stesso tunnel viene riusato, quindi il token del tunnel non cambia, e viene creato il nuovo CNAME. Il vecchio CNAME viene poi rimosso in automatico, ma solo se punta ancora a questo tunnel e il token può modificare la zona del vecchio dominio; altrimenti il pannello ti dice di eliminarlo dalla dashboard di Cloudflare. I link già condivisi con il vecchio indirizzo smettono di funzionare.
+Puoi cambiare il dominio in seguito dal pannello admin (Impostazioni, Dominio e tunnel). Lo stesso tunnel viene riusato, quindi il token del tunnel non cambia, e viene creato il nuovo CNAME. Il vecchio CNAME viene poi rimosso in automatico, ma solo se punta ancora a questo tunnel e il token può modificare la zona del vecchio dominio; altrimenti il pannello ti dice di eliminarlo dalla dashboard di Cloudflare. I link già condivisi con il vecchio indirizzo smettono di funzionare, e così le [passkey](./security#passkey) degli utenti: si accede con la password e se ne aggiungono di nuove.
 
 Se hai impostato `PUBLIC_URL` nel file `.env`, ha la precedenza sul nuovo indirizzo: link ed email continuano a usarlo e il pannello mostra un avviso. Aggiorna `PUBLIC_URL` in `.env` e riavvia con `docker compose up -d`.

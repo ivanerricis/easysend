@@ -91,6 +91,7 @@ Un utente crea una richiesta (`upload_requests`) e condivide il link pubblico `P
 - Utente normale: carica file, gestisce solo i propri trasferimenti, cambia password, attiva/disattiva il 2FA, sceglie lingua e tema.
 - Password dimenticata: dalla pagina di login l'utente richiede un link via email, monouso, valido PASSWORD_RESET_TTL_MINUTES (default 30). La risposta non rivela se l'email esiste. Il token è salvato solo come hash. Il reset invalida tutte le sessioni dell'utente e NON disattiva il 2FA (per l'admin il 2FA resta richiesto al login). Rate limit su richiesta e utilizzo.
 - 2FA con TOTP (QR code + secret in chiaro come alternativa) e codici di recupero monouso. Opzionale per gli utenti, OBBLIGATORIO per l'admin e configurato nel primo setup.
+- Passkey (WebAuthn): ogni utente, admin compresi, può aggiungerne fino a 10 dal profilo (con password e, se il 2FA è attivo, codice) e accedere solo con quella, senza password né codice; il dispositivo deve verificare la persona. Password e codice restano come alternativa. Valgono solo per il dominio pubblico in cui sono state create; reset della password via email e reset del 2FA da parte dell'admin le eliminano. Non disponibili nell'app Android.
 - Password con argon2id (o bcrypt se argon2 dà problemi su Alpine), lunghezza minima, sessioni con cookie httpOnly + Secure + SameSite, protezione CSRF, rate limiting e blocco temporaneo sui login falliti.
 - Secret TOTP e password SMTP cifrati nel database.
 

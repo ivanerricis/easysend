@@ -11,7 +11,7 @@ EasySend è un'applicazione web self-hosted per inviare file di grandi dimension
 - Condivisione con link o con email. Scadenza a 3 giorni, 1 settimana o 1 mese. Password e limite di download facoltativi. Un trasferimento si può revocare in qualsiasi momento.
 - Il mittente riceve un avviso al primo download.
 - Richieste di file: un link con cui chiunque può caricare file per te, senza account (vedi [Ricevere file](./receiving-files)).
-- Utenti con ruoli (admin, utente) e quote per utente. L'autenticazione a due fattori (TOTP) è obbligatoria per gli admin.
+- Utenti con ruoli (admin, utente) e quote per utente. L'autenticazione a due fattori (TOTP) è obbligatoria per gli admin. In alternativa si accede con una passkey.
 - Interfaccia in italiano e inglese, tema chiaro e scuro, branding configurabile (nome, loghi, colori, sfondo, footer).
 - Wizard di setup: account admin, SMTP, tunnel Cloudflare e impostazioni generali. Nessun file di configurazione da modificare a mano.
 - Nessuna anteprima dei file, nessun antivirus integrato, nessuna registrazione pubblica (vedi [Note di sicurezza](./security)).
