@@ -113,6 +113,7 @@ test('the user enables 2FA; the admin resets it', async ({ page, newSession }) =
   const resetItem = page.getByRole('menuitem', { name: 'Azzera 2FA' });
   await rowMenu.click();
   await resetItem.click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
   await checkA11y(page, 'admin-reset-2fa-dialog');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Azzera 2FA' }).click();
   await expect(page.getByText(`2FA azzerato per ${member.email}.`)).toBeVisible();
