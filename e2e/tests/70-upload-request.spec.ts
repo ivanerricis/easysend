@@ -157,6 +157,7 @@ test('a revoked request shows the closed page', async ({ page, newSession }) => 
   await page.getByRole('link', { name: REQUEST_TITLE }).click();
   await expect(page.getByRole('heading', { name: REQUEST_TITLE }).first()).toBeVisible();
   await chooseDetailAction(page, 'Revoca');
+  await expect(page.getByRole('alertdialog')).toBeVisible();
   await checkA11y(page, 'request-revoke-dialog');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Revoca' }).click();
   await expect(page.getByText('Richiesta revocata').first()).toBeVisible();
