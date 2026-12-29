@@ -4,6 +4,7 @@ import { and, eq, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { schedule, validate } from 'node-cron';
 import { nowSeconds } from '../clock.js';
 import type { AppContext } from '../context.js';
+import { checkDiskSpace, sendExpiryNotices } from './notices.js';
 import { STORAGE_DRIVERS, type StorageDriverKind } from '@easysend/shared';
 import {
   auditLog,
@@ -52,6 +53,10 @@ export interface CleanupReport {
   purgedAuthRows: number;
   /** Users whose `used_bytes` was wrong and has been realigned. */
   usedBytesFixed: number;
+  /** Owners told that an unused transfer expires soon. */
+  expiryNotices: number;
+  /** Whether the admins were told that the disk is almost full. */
+  lowSpaceAlert: boolean;
   /** Names of the steps that threw (the others still ran). */
   failedSteps: string[];
 }
@@ -438,6 +443,8 @@ export async function runCleanup(ctx: AppContext): Promise<CleanupReport> {
     purgedLogRows: 0,
     purgedAuthRows: 0,
     usedBytesFixed: 0,
+    expiryNotices: 0,
+    lowSpaceAlert: false,
     failedSteps: [],
   };
 
@@ -491,6 +498,13 @@ export async function runCleanup(ctx: AppContext): Promise<CleanupReport> {
   });
   await step('used-bytes', () => {
     report.usedBytesFixed = recomputeUsedBytes(ctx.db);
+  });
+  // Last: they wait for the SMTP server, and the space is read after the files are gone.
+  await step('expiry-notices', async () => {
+    report.expiryNotices = await sendExpiryNotices(ctx, now);
+  });
+  await step('disk-space', async () => {
+    report.lowSpaceAlert = await checkDiskSpace(ctx, now);
   });
 
   ctx.logger.info({ ...report }, 'cleanup finished');

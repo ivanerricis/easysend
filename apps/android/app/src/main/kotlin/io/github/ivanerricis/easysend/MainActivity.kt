@@ -183,6 +183,8 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
             allowFileAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             setSupportMultipleWindows(false)
+            // How the page knows that a newer app exists: see APP_CHANGED_IN in native-app.ts.
+            userAgentString = "$userAgentString EasySendApp/${BuildConfig.VERSION_NAME}"
         }
         view.webViewClient = PageClient(server, this)
         view.webChromeClient = ChromeClient(this)

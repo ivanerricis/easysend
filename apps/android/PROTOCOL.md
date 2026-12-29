@@ -4,6 +4,9 @@ The app shows the pages of the server in a WebView. `WebViewCompat.addWebMessage
 object `easysendApp` before any script runs, only for the origin of the server; messages that do not
 come from the main frame are ignored. Every message is one JSON object in a string with a `type`.
 
+The user agent of the pages ends with `EasySendApp/<version>` (from 0.10.0): the page compares it with
+`APP_CHANGED_IN` and offers the download of a newer app.
+
 Version 1. A page that does not know a message ignores it, and so does the app.
 
 The app owns the whole upload: it creates the draft, sends the files with tus, waits for the

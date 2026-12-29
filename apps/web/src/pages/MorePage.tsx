@@ -6,6 +6,7 @@ import {
   LogOut,
   Server,
   Settings,
+  Smartphone,
   SunMoon,
   User as UserIcon,
   type LucideIcon,
@@ -29,7 +30,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useUpdateStatus } from '@/hooks/use-update-status';
 import { useLocale } from '@/i18n/LocaleProvider';
-import { nativeApp } from '@/lib/native-app';
+import { APP_DOWNLOAD_URL, appUpdateAvailable, nativeApp } from '@/lib/native-app';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/theme/theme-context';
 
@@ -126,6 +127,19 @@ export default function MorePage() {
                 className="text-muted-foreground size-4.5 shrink-0"
               />
             </Link>
+          </li>
+        ) : null}
+        {appUpdateAvailable() ? (
+          <li>
+            <a href={APP_DOWNLOAD_URL} target="_blank" rel="noreferrer" className={ROW}>
+              <Smartphone aria-hidden="true" className={ICON} />
+              <span className="min-w-0 flex-1">{t('common.appUpdate.title')}</span>
+              <span className="sr-only">({t('common.opensInNewTab')})</span>
+              <ChevronRight
+                aria-hidden="true"
+                className="text-muted-foreground size-4.5 shrink-0"
+              />
+            </a>
           </li>
         ) : null}
         <ChoiceRow

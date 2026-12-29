@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Notice } from '@/components/common/Notice';
 import { useSession } from '@/app/providers/SessionProvider';
 import { invalidateTransferData, queryKeys } from '@/app/query';
+import { AppUpdateNotice } from '@/components/common/AppUpdateNotice';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, LoadingState } from '@/components/common/States';
@@ -342,6 +343,7 @@ export default function NewTransferPage() {
         </div>
       ) : config.data ? (
         <>
+          <AppUpdateNotice />
           {draft ? (
             <ResumeBanner
               draft={draft}

@@ -41,7 +41,7 @@ Se c'è un upload in corso l'app chiede conferma, perché viene interrotto e dim
 
 ## Aggiornamenti
 
-L'app non si aggiorna da sola. Scarica il nuovo APK dalla pagina della release e installalo sopra il vecchio: indirizzo e sessione restano.
+L'app non si aggiorna da sola. Quando ne esce una nuova, dopo l'aggiornamento del server un avviso in **Invia** e una voce in **Altro** aprono la pagina della release. Scarica il nuovo APK dalla pagina della release e installalo sopra il vecchio: indirizzo e sessione restano.
 
 ## Server meno recenti
 

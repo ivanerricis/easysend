@@ -1,8 +1,10 @@
 /** What the rest of the pages do inside the Android app, and not in a browser. */
+import { staticConfig } from '@easysend/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useSession } from '@/app/providers/SessionProvider';
 import { RecoveryCodes } from '@/components/common/RecoveryCodes';
+import { APP_CHANGED_IN } from '@/lib/native-app';
 import { emulateApp } from '@/test/native-app';
 import { emulatePhone } from '@/test/phone';
 import { makeUser, renderApp, renderWithProviders } from '@/test/render';
@@ -41,6 +43,49 @@ describe('change server', () => {
     renderApp({ route: '/login' });
     await screen.findByRole('button', { name: 'Sign in' });
     expect(screen.queryByRole('button', { name: 'Change server' })).not.toBeInTheDocument();
+  });
+});
+
+describe('new version of the app', () => {
+  const userAgent = (value: string) =>
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(value);
+  const TITLE = 'New version of the app';
+
+  it('is offered to an older app, and closed for good', async () => {
+    emulateApp(); // 0.9.0 did not say its version
+    const config = { chunkSizeBytes: 5_000_000, ...staticConfig };
+    const open = () =>
+      renderApp({ route: '/', session: makeUser(), routes: { 'GET /api/config': config } });
+    const { unmount } = open();
+    expect(await screen.findByText(TITLE)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Download the app/ })).toHaveAttribute(
+      'href',
+      'https://github.com/ivanerricis/easysend/releases/latest',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+    unmount();
+
+    open();
+    await screen.findByRole('button', { name: 'Choose files' });
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+  });
+
+  it('stays under "More" until the app is updated', async () => {
+    emulateApp();
+    userAgent('Mozilla/5.0 Chrome/140 EasySendApp/0.9.10');
+    await openMore();
+    expect(screen.getByRole('link', { name: new RegExp(TITLE) })).toBeInTheDocument();
+  });
+
+  it('is not offered to an app that is new enough, nor in a browser', async () => {
+    const { unmount } = await openMore();
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+    unmount();
+    emulateApp();
+    userAgent(`Mozilla/5.0 Chrome/140 EasySendApp/${APP_CHANGED_IN}`);
+    await openMore();
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
   });
 });
 

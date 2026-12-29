@@ -41,7 +41,7 @@ The app asks for confirmation if an upload is in progress, because it is stopped
 
 ## Updates
 
-The app does not update by itself. Download the new APK from the release page and install it over the old one: your address and session stay.
+The app does not update by itself. When a new one is out, and once the server is updated, a notice in **Send** and an entry in **More** open the release page. Download the new APK from the release page and install it over the old one: your address and session stay.
 
 ## Older servers
 

@@ -1,0 +1,1 @@
+ALTER TABLE `transfers` ADD `expiry_notified_at` integer;
