@@ -105,7 +105,7 @@ function AddPanel({ onAdded, onCancel }: { onAdded: () => void; onCancel: () => 
   });
 
   return (
-    <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-4 border-t pt-4">
+    <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-4">
       <p className="text-muted-foreground text-sm">{t('profile.passkeys.addHelp')}</p>
       <FormErrorSummary errors={errors} submitCount={submitCount} idPrefix="passkey" />
       <TextField

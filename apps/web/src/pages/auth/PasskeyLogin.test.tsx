@@ -29,7 +29,7 @@ describe('login with a passkey', () => {
     await pressPasskey();
     await waitFor(() => expect(router.state.location.pathname).toBe('/transfers'));
     const [request] = get.mock.calls[0] as unknown as [CredentialRequestOptions];
-    expect(new TextDecoder().decode(request.publicKey!.challenge as Uint8Array)).toBe('challenge');
+    expect(new TextDecoder().decode(request.publicKey!.challenge)).toBe('challenge');
     expect(api.callsTo('POST /api/auth/passkey/login')[0]?.body).toEqual({
       id: 'Y3JlZA',
       rawId: 'Y3JlZA',
