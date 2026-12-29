@@ -273,8 +273,8 @@ catalogs:
       specifier: 17.15.1
       version: 17.15.1
     helmet:
-      specifier: 8.3.0
-      version: 8.3.0
+      specifier: 9.0.0
+      version: 9.0.0
     i18next:
       specifier: 26.6.0
       version: 26.6.0
@@ -492,7 +492,7 @@ importers:
         version: 5.3.0
       helmet:
         specifier: 'catalog:'
-        version: 8.3.0
+        version: 9.0.0
       node-cron:
         specifier: 'catalog:'
         version: 4.6.0
@@ -4156,9 +4156,9 @@ packages:
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
 
-  helmet@8.3.0:
-    resolution: {integrity: sha512-Qgpiaws3Sm30Av8Eah6sjMCZZwjlBu+E68rhpCWBshY1lb09HtLwj5GviX0OyQIn+ulUS0iX0AxN5n3tLZzz1w==}
-    engines: {node: '>=18.0.0'}
+  helmet@9.0.0:
+    resolution: {integrity: sha512-qUB7OsI+3U0xCSYLJZE10TwIwG+I87WtJYUhSc/A/uEiWMYW8y425Ey8OODnZXm+P8WCr8qdtWEMHnH2D/bgfg==}
+    engines: {node: '>=22.0.0'}
 
   help-me@5.0.0:
     resolution: {integrity: sha512-7xgomUX6ADmcYzFik0HzAxh/73YlKR9bmFzf51CZwR+b6YtzU2m0u49hQCqV6SvlqIqsaxovfwdvbnsw3b/zpg==}
@@ -9393,7 +9393,7 @@ snapshots:
     dependencies:
       '@types/hast': 3.0.5
 
-  helmet@8.3.0: {}
+  helmet@9.0.0: {}
 
   help-me@5.0.0: {}
 
