@@ -9,6 +9,7 @@ import {
 import { Link, Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useAppearance } from '@/app/providers/AppearanceProvider';
+import { OpenInAppLink } from '@/components/common/OpenInAppLink';
 import { LoadingState } from '@/components/common/States';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
@@ -137,6 +138,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
               <Outlet />
             </Suspense>
           )}
+          <OpenInAppLink />
         </main>
         {appearance.footer ? (
           <footer className="relative border-t px-4 sm:px-6">

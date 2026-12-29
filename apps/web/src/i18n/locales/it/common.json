@@ -165,5 +165,6 @@
     "clear": "Azzera i filtri",
     "show": "Mostra i risultati"
   },
-  "opensInNewTab": "si apre in una nuova scheda"
+  "opensInNewTab": "si apre in una nuova scheda",
+  "openInApp": "Apri nell’app EasySend"
 }

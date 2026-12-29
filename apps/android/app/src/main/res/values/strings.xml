@@ -36,6 +36,7 @@
     <string name="save_done">%1$s saved in Downloads</string>
     <string name="save_failed">The file could not be saved.</string>
     <string name="open_failed">No app can open this link.</string>
+    <string name="link_other_server">This link belongs to another server.</string>
     <string name="share_unsupported">EasySend can only send files.</string>
     <string name="share_waiting">The files will be added when you close the current upload.</string>
     <plurals name="files">
