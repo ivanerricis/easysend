@@ -2,7 +2,7 @@
 
 # easysend API contract
 
-92 endpoints. Source of truth: the Zod schemas and the endpoint registry in `packages/shared`; this file is generated from them (`pnpm api:docs`, checked in CI).
+94 endpoints. Source of truth: the Zod schemas and the endpoint registry in `packages/shared`; this file is generated from them (`pnpm api:docs`, checked in CI).
 
 ## Decisions to approve
 
@@ -146,6 +146,8 @@
 | POST | `/api/me/2fa/enable` | session | Confirm the first code and enable 2FA |
 | POST | `/api/me/2fa/disable` | session | Disable 2FA (not allowed for admins) |
 | POST | `/api/me/2fa/recovery-codes` | session | Regenerate the recovery codes |
+| GET | `/api/me/recipients` | session | Addresses the user sent files to, most recent first |
+| POST | `/api/me/recipients/forget` | session | Stop suggesting an address |
 | GET | `/api/config` | session | Upload limits and options for the transfer form |
 | GET | `/api/admin/users` | admin | List users |
 | POST | `/api/admin/users` | admin | Create a user |
@@ -1288,6 +1290,46 @@ Regenerate the recovery codes
 Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `429` `RATE_LIMITED`, `500` `INTERNAL_ERROR`.
 
 **Notes:** Replaces all the previous codes. `CONFLICT` when 2FA is not enabled.
+
+### `GET /api/me/recipients`
+
+Addresses the user sent files to, most recent first
+
+**Auth:** `session` · **CSRF:** no · **Success:** `200` json · **Id:** `me.recipients`
+
+**Response `200`**
+
+```ts
+{
+  items: string[]
+}
+```
+
+Also possible: `401` `UNAUTHENTICATED`, `500` `INTERNAL_ERROR`.
+
+**Notes:** At most 50. An address is added when a transfer is sent to it by email.
+
+### `POST /api/me/recipients/forget`
+
+Stop suggesting an address
+
+**Auth:** `session` · **CSRF:** required · **Success:** `204` empty · **Id:** `me.forgetRecipient`
+
+**Body** (`application/json`)
+
+```ts
+{
+  email: string (email, max 254)
+}
+```
+
+**Response `204`**
+
+No body.
+
+Also possible: `400` `VALIDATION_ERROR`, `401` `UNAUTHENTICATED`, `403` `CSRF_INVALID`, `500` `INTERNAL_ERROR`.
+
+**Notes:** Not an error when it is not in the list.
 
 ### `GET /api/config`
 

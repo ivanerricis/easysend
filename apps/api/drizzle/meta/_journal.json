@@ -50,6 +50,13 @@
       "when": 1798568101099,
       "tag": "0006_expiry_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798571750418,
+      "tag": "0007_recent_recipients",
+      "breakpoints": true
     }
   ]
 }

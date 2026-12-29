@@ -85,7 +85,9 @@
     "noText": "Nessuno",
     "noPassword": "Nessuna",
     "passwordSet": "Impostata",
-    "noLimit": "Illimitati"
+    "noLimit": "Illimitati",
+    "recentRecipients": "Destinatari recenti",
+    "forgetRecipient": "Non suggerire più {{email}}"
   },
   "progress": {
     "pickAgain": "Il browser non ha più questi file, inviati in una visita precedente. Selezionali di nuovo per rimandarli: {{files}}.",

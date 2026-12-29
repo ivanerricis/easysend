@@ -13,6 +13,10 @@ Con EasySend installata sul telefono puoi partire da qualsiasi app (galleria, fi
 
 Esiste anche un'[app Android](./android-app) nativa, che continua a caricare in background.
 
+## Destinatari recenti
+
+Quando invii per email, sotto il campo compaiono gli ultimi indirizzi che hai usato: un tocco li aggiunge, e scrivendo si cercano tra gli ultimi 50. La **X** accanto a un indirizzo lo toglie dai suggerimenti. L'elenco è solo tuo: gli altri utenti e gli amministratori non lo vedono.
+
 ## Cartelle
 
 Puoi inviare intere cartelle, non solo singoli file.

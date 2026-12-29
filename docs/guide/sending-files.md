@@ -13,6 +13,10 @@ With EasySend installed on the phone you can start from any app (gallery, files,
 
 There is also a native [Android app](./android-app), which goes on uploading in the background.
 
+## Recent recipients
+
+When you send by email, the last addresses you used appear under the field: one tap adds them, and typing searches the last 50. The **X** next to an address removes it from the suggestions. The list is yours only: other users and administrators do not see it.
+
 ## Folders
 
 You can send whole folders, not only single files.

@@ -1,4 +1,11 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 import { LOCALES, THEME_PREFERENCES, USER_ROLES } from '@easysend/shared';
 import { createdAtColumn, idColumn } from './_helpers.js';
 
@@ -26,6 +33,19 @@ export const users = sqliteTable(
     lastLoginAt: integer('last_login_at'),
   },
   (table) => [uniqueIndex('users_email_unique').on(table.email)],
+);
+
+/** Addresses a user sent files to, suggested in the send form. Capped: see `users/recipients.ts`. */
+export const recentRecipients = sqliteTable(
+  'recent_recipients',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    lastUsedAt: integer('last_used_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.email] })],
 );
 
 export const recoveryCodes = sqliteTable(

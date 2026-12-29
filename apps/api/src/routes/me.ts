@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { Router, type Request, type Response } from 'express';
 import {
   staticConfig,
+  type ForgetRecipientRequest,
   type ReauthRequest,
   type TwoFactorSetupRequest,
   type UpdateMeRequest,
@@ -18,7 +19,9 @@ import { assertNotLimited, limitedError, type Limiter } from '../http/rate-limit
 import { sendJson, validBody } from '../http/validate.js';
 import { chunkSizeBytes } from '../uploads/chunk-size.js';
 import { maxFilesPerTransfer } from '../uploads/limits.js';
+import { forgetRecipient, listRecentRecipients } from '../users/recipients.js';
 import {
+  normalizeEmail,
   cancelResetTokens,
   clearTwoFactor,
   consumeTotpCounter,
@@ -229,6 +232,20 @@ export function meRouter(ctx: AppContext): Router {
         return created;
       });
       sendJson(res, 'me.recoveryCodes', 200, { recoveryCodes: codes });
+    },
+  );
+
+  router.get('/me/recipients', ...endpointGuards(ctx.csrf, 'me.recipients'), (req, res) => {
+    sendJson(res, 'me.recipients', 200, { items: listRecentRecipients(db, sessionUser(req).id) });
+  });
+
+  router.post(
+    '/me/recipients/forget',
+    ...endpointGuards(ctx.csrf, 'me.forgetRecipient'),
+    (req, res) => {
+      const { email } = validBody<ForgetRecipientRequest>(req);
+      forgetRecipient(db, sessionUser(req).id, normalizeEmail(email));
+      res.status(204).end();
     },
   );
 
