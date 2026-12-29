@@ -12,6 +12,7 @@ export const SESSION_KEY_PURPOSES = [
   'ip-hash',
   'download-cookie',
   'setup-cookie',
+  'passkey',
   'recovery-code',
 ] as const;
 
@@ -42,6 +43,8 @@ export interface DerivedKeys {
   ipHash: Buffer;
   downloadCookie: Buffer;
   setupCookie: Buffer;
+  /** Challenges of the passkeys. */
+  passkey: Buffer;
 }
 
 export function deriveKeys(secrets: Secrets): DerivedKeys {
@@ -57,5 +60,6 @@ export function deriveKeys(secrets: Secrets): DerivedKeys {
     ipHash: session('ip-hash'),
     downloadCookie: session('download-cookie'),
     setupCookie: session('setup-cookie'),
+    passkey: session('passkey'),
   };
 }

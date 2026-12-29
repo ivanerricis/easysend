@@ -8,6 +8,7 @@ import { passwordResetTokens, users } from '../db/schema/index.js';
 import { cancelResetTokens, normalizeEmail } from '../users/service.js';
 import { AppError } from '../http/errors.js';
 import { accountIpKey } from './limiters.js';
+import { removePasskeys } from './passkeys.js';
 import { ipNetwork } from '../http/client-ip.js';
 import { assertNotLimited } from '../http/rate-limit.js';
 
@@ -96,6 +97,8 @@ export function createPasswordResetService(ctx: AppContext) {
         // Burns this token and every other pending one (older reset or welcome links).
         cancelResetTokens(tx, user.id, now);
         ctx.sessions.revokeAllForUser(user.id);
+        // Whoever had the old password could have added one: the reset must lock them out.
+        removePasskeys(tx, user.id);
         audit(tx, {
           actorId: user.id,
           action: 'auth.password_reset',

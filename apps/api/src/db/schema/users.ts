@@ -48,6 +48,32 @@ export const recentRecipients = sqliteTable(
   (table) => [primaryKey({ columns: [table.userId, table.email] })],
 );
 
+export const passkeys = sqliteTable(
+  'passkeys',
+  {
+    id: idColumn(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Chosen by the authenticator, base64url. */
+    credentialId: text('credential_id').notNull(),
+    /** COSE key, base64url. */
+    publicKey: text('public_key').notNull(),
+    /** Signature counter; always 0 for passkeys synced by a password manager. */
+    counter: integer('counter').notNull().default(0),
+    transports: text('transports', { mode: 'json' }).$type<string[]>().notNull(),
+    /** Domain it was created for: it works only there. */
+    rpId: text('rp_id').notNull(),
+    name: text('name').notNull(),
+    createdAt: createdAtColumn(),
+    lastUsedAt: integer('last_used_at'),
+  },
+  (table) => [
+    uniqueIndex('passkeys_credential_id_unique').on(table.credentialId),
+    index('passkeys_user_id_idx').on(table.userId),
+  ],
+);
+
 export const recoveryCodes = sqliteTable(
   'recovery_codes',
   {

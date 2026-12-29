@@ -1,5 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Request, Response } from 'express';
+import type { PasskeyLoginRequest } from '@easysend/shared';
 import { auditRequest, type AuditRequestOptions } from '../audit.js';
 import { nowSeconds } from '../clock.js';
 import type { AppContext } from '../context.js';
@@ -13,7 +14,12 @@ import {
 } from '../users/service.js';
 import { AppError } from '../http/errors.js';
 import { ipNetwork } from '../http/client-ip.js';
-import { limitedError, type LimitedCode, type Limiter } from '../http/rate-limit.js';
+import {
+  assertNotLimited,
+  limitedError,
+  type LimitedCode,
+  type Limiter,
+} from '../http/rate-limit.js';
 import { accountIpKey } from './limiters.js';
 import { findUnusedRecoveryCode } from './recovery-codes.js';
 import type { UserRow } from './session.js';
@@ -109,7 +115,12 @@ export function createLoginService(ctx: AppContext) {
   }
 
   /** Opens the full session (rotating the current one) and records the login. */
-  async function completeLogin(req: Request, res: Response, user: UserRow) {
+  async function completeLogin(
+    req: Request,
+    res: Response,
+    user: UserRow,
+    metadata?: Record<string, unknown>,
+  ) {
     db.update(users)
       .set({ lastLoginAt: nowSeconds(clock) })
       .where(eq(users.id, user.id))
@@ -120,7 +131,10 @@ export function createLoginService(ctx: AppContext) {
     for (const step of ['password', 'second-factor'] as const) {
       for (const [limiter, key] of accountLimits(req, user.email, step)) await limiter.reset(key);
     }
-    auditRequest(ctx, req, 'auth.login', userTarget(user.id));
+    auditRequest(ctx, req, 'auth.login', {
+      ...userTarget(user.id),
+      ...(metadata ? { metadata } : {}),
+    });
     return { user: toUser(ctx, fresh), csrfToken: ctx.csrf.sessionToken(session.id) };
   }
 
@@ -233,6 +247,35 @@ export function createLoginService(ctx: AppContext) {
       auditRequest(ctx, req, 'auth.recovery_used', userTarget(user.id));
       const left = rows.filter((row) => row.usedAt === null && row.id !== match.id).length;
       return { ...(await completeLogin(req, res, user)), recoveryCodesLeft: left };
+    },
+
+    /**
+     * A passkey is the possession of a device plus the fingerprint, face or PIN it asked for: no
+     * password and no code. It cannot be guessed, so only the IP has a limit, and a lockout of the
+     * password step does not stop it.
+     */
+    async loginPasskey(req: Request, res: Response, input: PasskeyLoginRequest) {
+      const network = clientNetwork(req);
+      assertNotLimited(res, await limiters.loginIp.attempt(network));
+      let user: UserRow;
+      try {
+        user = await ctx.passkeys.verifyLogin(req, res, input);
+      } catch (error) {
+        if (!(error instanceof AppError) || error.code !== 'PASSKEY_INVALID') {
+          await limiters.loginIp.reward(network);
+          throw error;
+        }
+        const ip = await limiters.loginIp.failed(network);
+        auditRequest(ctx, req, 'auth.login_failed', {
+          ...userTarget(undefined),
+          metadata: { reason: 'passkey' },
+        });
+        if (ip.limited) throw limitedError(res, ip.retryAfterSeconds, 'RATE_LIMITED');
+        throw error;
+      }
+      await limiters.loginIp.reward(network);
+      if (user.disabled) throw new AppError('ACCOUNT_DISABLED', 'Account disabled');
+      return completeLogin(req, res, user, { method: 'passkey' });
     },
 
     /** Forced enrolment, step 1: a pending secret (2FA stays disabled until it is confirmed). */

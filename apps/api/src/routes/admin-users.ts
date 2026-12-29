@@ -29,6 +29,7 @@ import {
 } from '../storage/deletions.js';
 import { tusPathList } from '../storage/paths.js';
 import { removeFileQuietly } from '../storage/remove.js';
+import { removePasskeys } from '../auth/passkeys.js';
 import { sendJson, validBody, validParams, validQuery } from '../http/validate.js';
 import {
   clearTwoFactor,
@@ -215,6 +216,8 @@ export function adminUsersRouter(ctx: AppContext): Router {
       db.transaction((tx) => {
         findUser(id);
         clearTwoFactor(tx, id);
+        // Asked for a lost or stolen device: a passkey on it would still open the account.
+        removePasskeys(tx, id);
         ctx.sessions.revokeAllForUser(id);
         auditRequest(
           ctx,

@@ -108,6 +108,15 @@ export const ENDPOINT_DOCS: Readonly<Record<string, EndpointDoc>> = {
     summary: 'Forced enrolment: confirm the first code and finish the login',
     notes: 'Enables 2FA, returns the recovery codes once and promotes the session to a full one.',
   },
+  'auth.passkeyOptions': {
+    summary: 'Start a login with a passkey',
+    notes: 'Challenge valid for 5 minutes, bound to the `es_passkey` cookie. Names no account.',
+  },
+  'auth.passkeyLogin': {
+    summary: 'Log in with a passkey',
+    notes:
+      'Replaces the password and the second factor: the device must verify the person (fingerprint, face, PIN).',
+  },
   'auth.logout': {
     summary: 'Log out and destroy the session',
     notes: 'Also ends a pending (mfa-pending) login.',
@@ -149,6 +158,16 @@ export const ENDPOINT_DOCS: Readonly<Record<string, EndpointDoc>> = {
     summary: 'Regenerate the recovery codes',
     notes: 'Replaces all the previous codes. `CONFLICT` when 2FA is not enabled.',
   },
+  'me.passkeys': { summary: 'List the own passkeys' },
+  'me.passkeyOptions': {
+    summary: 'Start adding a passkey',
+    notes: 'Requires the password, and a current TOTP code when 2FA is on.',
+  },
+  'me.createPasskey': {
+    summary: 'Add a passkey',
+    notes: 'At most 10 for each user. Same session and within 5 minutes of `me.passkeyOptions`.',
+  },
+  'me.deletePasskey': { summary: 'Remove a passkey' },
   'me.recipients': {
     summary: 'Addresses the user sent files to, most recent first',
     notes: 'At most 50. An address is added when a transfer is sent to it by email.',

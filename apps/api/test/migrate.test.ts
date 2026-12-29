@@ -8,6 +8,7 @@ import { makeTempDir, migratedMemoryDb, silentLogger, trackDb } from './helpers.
 const TABLES = [
   'audit_log',
   'download_logs',
+  'passkeys',
   'password_reset_tokens',
   'recent_recipients',
   'recovery_codes',
@@ -98,6 +99,7 @@ describe('migrations', () => {
       '0005_migration_lease',
       '0006_expiry_notice',
       '0007_recent_recipients',
+      '0008_passkeys',
     ]);
     expect(first.backupPath).toBeUndefined();
 
@@ -220,6 +222,7 @@ describe('migrations', () => {
       '0005_migration_lease',
       '0006_expiry_notice',
       '0007_recent_recipients',
+      '0008_passkeys',
     ]);
     expect(sqlite.prepare('SELECT last_seen_at, absolute_expires_at FROM sessions').get()).toEqual({
       last_seen_at: 0,
@@ -292,6 +295,7 @@ describe('migrations', () => {
       '0005_migration_lease',
       '0006_expiry_notice',
       '0007_recent_recipients',
+      '0008_passkeys',
     ]);
     expect(
       sqlite
@@ -367,6 +371,7 @@ describe('migrations', () => {
       '0005_migration_lease',
       '0006_expiry_notice',
       '0007_recent_recipients',
+      '0008_passkeys',
     ]);
     expect(result.backupPath).toBeDefined();
     expect(sqlite.prepare('SELECT original_name, path FROM transfer_files').get()).toEqual({
@@ -425,6 +430,7 @@ describe('migrations', () => {
       '0005_migration_lease',
       '0006_expiry_notice',
       '0007_recent_recipients',
+      '0008_passkeys',
     ]);
     expect(result.backupPath).toBeDefined();
     expect(sqlite.prepare('SELECT id, storage, storage_name FROM transfer_files').get()).toEqual({

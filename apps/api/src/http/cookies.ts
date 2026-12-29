@@ -45,8 +45,8 @@ export function setCookie(
   );
 }
 
-export function clearCookie(res: Response, name: string): void {
-  setCookie(res, name, '', 0);
+export function clearCookie(res: Response, name: string, options: CookieOptions = {}): void {
+  setCookie(res, name, '', 0, options);
 }
 
 /**

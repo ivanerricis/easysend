@@ -8,6 +8,7 @@ export * from './schemas/errors.js';
 export * from './schemas/health.js';
 export * from './schemas/users.js';
 export * from './schemas/auth.js';
+export * from './schemas/passkeys.js';
 export * from './schemas/transfers.js';
 export * from './schemas/uploads.js';
 export * from './schemas/requests.js';

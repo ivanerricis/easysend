@@ -17,6 +17,8 @@
   "ACCOUNT_LOCKED": "Troppi tentativi falliti: l'accesso è bloccato temporaneamente. Riprova più tardi.",
   "INVALID_TOTP_CODE": "Il codice non è corretto o è scaduto.",
   "INVALID_RECOVERY_CODE": "Il codice di recupero non è valido o è già stato usato.",
+  "PASSKEY_INVALID": "La passkey non è stata accettata. Riprova o accedi con la password.",
+  "PASSKEY_UNAVAILABLE": "Le passkey richiedono un indirizzo pubblico con un nome di dominio.",
   "TWO_FACTOR_REQUIRED": "Per continuare devi attivare la verifica in due passaggi.",
   "RESET_TOKEN_INVALID": "Il link non è valido o è scaduto. Richiedine uno nuovo.",
   "USER_NOT_FOUND": "Utente non trovato.",

@@ -69,6 +69,7 @@ catalog:
   '@types/better-sqlite3': 9.6.0
   '@node-rs/argon2': 2.2.2
   otpauth: 9.6.0
+  '@simplewebauthn/server': 14.2.1
   rate-limiter-flexible: 11.9.0
   cookie: 2.0.2
   nodemailer: 10.3.1
