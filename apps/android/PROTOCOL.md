@@ -57,16 +57,22 @@ interface AppError {
 | `{type:"logout"}`                                                                            | The session is over: stop the upload, delete everything the app keeps about it.                                                                                                   |
 | `{type:"changeServer"}`                                                                      | Opens the screen that asks for the address.                                                                                                                                       |
 | `{type:"saveText", name:string, text:string}`                                                | Writes a `text/plain` file in Downloads. `text` of at most 100 KB; a longer one is ignored.                                                                                       |
+| `{type:"passkeyCreate", request:string, options:object}`                                     | From 0.11.0. Makes a passkey in the app; `options` as in `PublicKeyCredentialCreationOptionsJSON`. Always answered with `passkey`.                                                |
+| `{type:"passkeyGet", request:string, options:object}`                                        | From 0.11.0. Signs in with a passkey of the app; `options` as in `PublicKeyCredentialRequestOptionsJSON`. Always answered with `passkey`.                                         |
+| `{type:"passkeyForget", credentialId:string}`                                                | From 0.11.0. The passkey was removed from the account, or the server refused to register it: delete its key. Never after a refused sign in, which has other causes too.           |
+| `{type:"lock", enable?:boolean}`                                                             | From 0.11.0. Asks for the state of the app lock; `enable` changes it first, after the app has checked who is holding the phone. Answered with `lock`.                             |
 
 ## App to page
 
-| Message                                                                 | Meaning                                                                                                                                                                                    |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `{type:"state", v:1, events:RunnerEvent[], shared:AppFile[]}`           | Answer to `hello`. `events`, applied to the initial state, give the upload as it is now; empty when there is none. `shared`: files that arrived from the Share menu, handed over once.     |
-| `busy` in `state`: `{request: string \| null}`                          | From 0.10.0. The upload that exists is of the other page (an upload request, or the send page when null): `events` is empty and `start` is ignored. A new `state` follows when it is over. |
-| `{type:"event", event:RunnerEvent}`                                     | Something happened. `progress` at most every 100 ms per file.                                                                                                                              |
-| `{type:"picked", request:string, files:AppFile[], unreadable:string[]}` | Answer to `pick`. Both empty when the person closed the picker.                                                                                                                            |
-| `{type:"shared", files:AppFile[]}`                                      | Files shared while the send page is on screen and no upload exists.                                                                                                                        |
+| Message                                                                 | Meaning                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{type:"state", v:1, events:RunnerEvent[], shared:AppFile[]}`           | Answer to `hello`. `events`, applied to the initial state, give the upload as it is now; empty when there is none. `shared`: files that arrived from the Share menu, handed over once.                                  |
+| `busy` in `state`: `{request: string \| null}`                          | From 0.10.0. The upload that exists is of the other page (an upload request, or the send page when null): `events` is empty and `start` is ignored. A new `state` follows when it is over.                              |
+| `{type:"event", event:RunnerEvent}`                                     | Something happened. `progress` at most every 100 ms per file.                                                                                                                                                           |
+| `{type:"picked", request:string, files:AppFile[], unreadable:string[]}` | Answer to `pick`. Both empty when the person closed the picker.                                                                                                                                                         |
+| `{type:"shared", files:AppFile[]}`                                      | Files shared while the send page is on screen and no upload exists.                                                                                                                                                     |
+| `{type:"passkey", request:string, credential?:object, error?:string}`   | Answer to `passkeyCreate` and `passkeyGet`: the credential in the JSON form of WebAuthn, or `error`: `cancelled`, `duplicate`, `address`, `none` (no passkey for this server), `unavailable` (no screen lock), `other`. |
+| `{type:"lock", available:boolean, enabled:boolean}`                     | State of the app lock. Not `available` without a screen lock on the phone.                                                                                                                                              |
 
 ## Upload requests
 
@@ -80,6 +86,13 @@ There is one upload at a time, of the account or for an upload request (`/r/<tok
 - `done.result` is the answer of `submissions.finalize`: `{transferId, fileCount, totalBytes}`.
 - `pause`, `resume`, `retry`, `cancel`, `dismiss` and `bye` only touch the upload of the page that
   sends them. `hello` of another user and `logout` do not touch an upload for a request.
+
+## Passkeys
+
+The WebView has no WebAuthn, and the one Android can add needs every server to be public and known to Google. So the app is the authenticator of its own pages: an ES256 key in the Android Keystore, unlocked by fingerprint, face or PIN for each signature, and answers in the format of WebAuthn (no attestation, counter 0). The server treats them as any other passkey.
+
+- The origin in the signed data is the one the app has loaded, never one sent by the page; an `rp.id` other than its host is refused with `address`.
+- One passkey for each account of a server. The logout keeps them, a change of server deletes them.
 
 ## Links
 

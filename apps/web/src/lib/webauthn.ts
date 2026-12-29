@@ -1,11 +1,14 @@
-import type {
-  CreatePasskeyRequest,
-  Passkey,
-  PasskeyCreateOptionsResponse,
-  PasskeyLoginOptionsResponse,
-  PasskeyLoginRequest,
+import {
+  createPasskeyRequestSchema,
+  passkeyLoginRequestSchema,
+  type CreatePasskeyRequest,
+  type Passkey,
+  type PasskeyCreateOptionsResponse,
+  type PasskeyLoginOptionsResponse,
+  type PasskeyLoginRequest,
 } from '@easysend/shared';
-import { nativeApp } from './native-app';
+import type { z } from 'zod';
+import { nativeApp, nativeAppForPasskeys, type NativeApp } from './native-app';
 
 // `parseCreationOptionsFromJSON()` and `toJSON()` do the same, but Safari has them only from 18.4.
 
@@ -21,17 +24,22 @@ function toBase64url(value: ArrayBuffer | null): string {
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
-/** False without WebAuthn (or over plain HTTP) and in the Android app, whose web view lacks it. */
+/**
+ * False without WebAuthn (or over plain HTTP). The web view of the Android app lacks it: there the
+ * app itself keeps the passkeys, from 0.11.0.
+ */
 export function passkeysSupported(): boolean {
-  return 'PublicKeyCredential' in window && nativeApp() === null;
+  return nativeApp() ? nativeAppForPasskeys() !== null : 'PublicKeyCredential' in window;
 }
 
 /**
  * What went wrong in the browser: `cancelled` also when the time is over or no passkey was chosen
  * (the browser does not say which), `duplicate` when the device has one for this account already,
- * `address` when the page is not open at the public address of the instance.
+ * `address` when the page is not open at the public address of the instance. Only the app says
+ * `none` (it has no passkey yet) and `unavailable` (the phone has no screen lock).
  */
-export type PasskeyFailure = 'cancelled' | 'duplicate' | 'address' | 'other';
+export type PasskeyFailure =
+  'cancelled' | 'duplicate' | 'address' | 'none' | 'unavailable' | 'other';
 
 export class PasskeyError extends Error {
   readonly failure: PasskeyFailure;
@@ -63,10 +71,26 @@ async function ask<R extends AuthenticatorResponse>(
   return { credential: key, response: key.response as R };
 }
 
-/** Asks the browser for a new passkey. */
+async function askApp<T extends z.ZodType>(
+  app: NativeApp,
+  type: 'passkeyCreate' | 'passkeyGet',
+  options: unknown,
+  schema: T,
+): Promise<z.infer<T>> {
+  const { credential, error } = await app.passkey(type, options);
+  const parsed = schema.safeParse(credential);
+  if (error || !parsed.success) throw new PasskeyError(error ?? 'other');
+  return parsed.data;
+}
+
+/** Asks the browser, or the app, for a new passkey. */
 export async function createPasskeyOnDevice(
   options: PasskeyCreateOptionsResponse,
 ): Promise<CreatePasskeyRequest['credential']> {
+  const app = nativeAppForPasskeys();
+  if (app) {
+    return askApp(app, 'passkeyCreate', options, createPasskeyRequestSchema.shape.credential);
+  }
   const { credential, response } = await ask<AuthenticatorAttestationResponse>(() =>
     navigator.credentials.create({
       publicKey: {
@@ -93,10 +117,12 @@ export async function createPasskeyOnDevice(
   };
 }
 
-/** Asks the browser for one of the passkeys of this site. */
+/** Asks the browser, or the app, for one of the passkeys of this site. */
 export async function getPasskeyFromDevice(
   options: PasskeyLoginOptionsResponse,
 ): Promise<PasskeyLoginRequest> {
+  const app = nativeAppForPasskeys();
+  if (app) return askApp(app, 'passkeyGet', options, passkeyLoginRequestSchema);
   const { credential, response } = await ask<AuthenticatorAssertionResponse>(() =>
     navigator.credentials.get({
       publicKey: { ...options, challenge: toBytes(options.challenge) },
@@ -123,6 +149,7 @@ export function forgetPasskeyOnDevice({
   rpId,
   credentialId,
 }: Pick<Passkey, 'rpId' | 'credentialId'>) {
+  nativeAppForPasskeys()?.send({ type: 'passkeyForget', credentialId });
   const api = window.PublicKeyCredential as unknown as {
     signalUnknownCredential?: (options: { rpId: string; credentialId: string }) => Promise<void>;
   };
@@ -131,6 +158,8 @@ export function forgetPasskeyOnDevice({
 
 /** Name proposed for a passkey made on this device. */
 export function deviceName(): string {
+  // Not the same passkey as the one of a browser on this phone.
+  if (nativeApp()) return 'EasySend (Android)';
   const agent = navigator.userAgent;
   const names = ['iPhone', 'iPad', 'Android', 'Windows', 'Mac', 'Linux'];
   return names.find((name) => agent.includes(name)) ?? '';

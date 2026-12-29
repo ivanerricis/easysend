@@ -17,6 +17,11 @@ class Prefs(context: Context) {
         get() = preferences.getString("user", null)
         set(value) = preferences.edit { putString("user", value) }
 
+    /** Asks for the fingerprint or the PIN of the phone before showing the pages. */
+    var lock: Boolean
+        get() = preferences.getBoolean("lock", false)
+        set(value) = preferences.edit { putBoolean("lock", value) }
+
     var notificationsAsked: Boolean
         get() = preferences.getBoolean("notificationsAsked", false)
         set(value) = preferences.edit { putBoolean("notificationsAsked", value) }

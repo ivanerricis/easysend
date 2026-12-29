@@ -1,6 +1,9 @@
 package io.github.ivanerricis.easysend
 
 import android.app.Application
+import android.os.SystemClock
+import io.github.ivanerricis.easysend.auth.AppLock
+import io.github.ivanerricis.easysend.auth.PasskeyStore
 import io.github.ivanerricis.easysend.files.FileRegistry
 import io.github.ivanerricis.easysend.files.PendingShares
 import io.github.ivanerricis.easysend.server.Prefs
@@ -10,6 +13,8 @@ import io.github.ivanerricis.easysend.work.Uploads
 class App : Application() {
     val prefs by lazy { Prefs(this) }
     val uploads by lazy { Uploads(this) }
+    val passkeys by lazy { PasskeyStore(this) }
+    val lock by lazy { AppLock({ prefs.lock }, SystemClock::elapsedRealtime) }
     val files = FileRegistry()
     val shares = PendingShares()
 

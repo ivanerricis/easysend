@@ -98,6 +98,14 @@
     "errors": {
       "nameRequired": "Enter a name.",
       "nameTooLong": "The name is too long."
-    }
+    },
+    "addHelpApp": "Confirm it is you, then use your fingerprint. This passkey only works in the app on this phone: the browser needs another one.",
+    "unsupportedApp": "To add a passkey update the app, or open EasySend in a recent browser at its public address."
+  },
+  "appLock": {
+    "title": "App lock",
+    "description": "Asks for the fingerprint, face or PIN of the phone when you open the app or come back after a minute. Uploads in progress go on.",
+    "label": "Ask when the app opens",
+    "unavailable": "Set a screen lock in the settings of the phone first."
   }
 }

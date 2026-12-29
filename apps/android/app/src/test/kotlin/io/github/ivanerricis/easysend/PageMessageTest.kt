@@ -22,6 +22,16 @@ class PageMessageTest {
     }
 
     @Test
+    fun readsThePasskeysAndTheLock() {
+        val create = PageMessage.parse("""{"type":"passkeyCreate","request":"1","options":{"challenge":"YQ"}}""")
+        assertEquals("YQ", (create as PageMessage.PasskeyCreate).options.getString("challenge"))
+        assertEquals(PageMessage.PasskeyForget("a"), PageMessage.parse("""{"type":"passkeyForget","credentialId":"a"}"""))
+        assertNull(PageMessage.parse("""{"type":"passkeyGet","request":"1"}"""))
+        assertEquals(PageMessage.Lock(null), PageMessage.parse("""{"type":"lock"}"""))
+        assertEquals(PageMessage.Lock(true), PageMessage.parse("""{"type":"lock","enable":true}"""))
+    }
+
+    @Test
     fun readsTheMessagesOfAnUploadRequest() {
         assertEquals(PageMessage.HelloRequest("a_B-1"), PageMessage.parse("""{"type":"hello","v":2,"request":"a_B-1"}"""))
         val start = PageMessage.parse(

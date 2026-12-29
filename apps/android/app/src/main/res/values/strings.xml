@@ -39,6 +39,13 @@
     <string name="link_other_server">This link belongs to another server.</string>
     <string name="share_unsupported">EasySend can only send files.</string>
     <string name="share_waiting">The files will be added when you close the current upload.</string>
+    <string name="passkey_create">Add a passkey</string>
+    <string name="passkey_sign_in">Sign in to EasySend</string>
+    <string name="passkey_choose">Choose the account</string>
+    <string name="lock_title">EasySend is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_turn_on">Turn on the lock</string>
+    <string name="lock_turn_off">Turn off the lock</string>
     <plurals name="files">
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>

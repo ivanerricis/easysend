@@ -98,6 +98,14 @@
     "errors": {
       "nameRequired": "Inserisci un nome.",
       "nameTooLong": "Il nome è troppo lungo."
-    }
+    },
+    "addHelpApp": "Conferma che sei tu, poi usa l'impronta. Questa passkey varrà solo nell'app su questo telefono: nel browser ne serve un'altra.",
+    "unsupportedApp": "Per aggiungere una passkey aggiorna l'app, oppure apri EasySend in un browser recente all'indirizzo pubblico."
+  },
+  "appLock": {
+    "title": "Blocco dell'app",
+    "description": "Chiede l'impronta, il volto o il PIN del telefono quando apri l'app o ci torni dopo un minuto. Gli upload in corso continuano.",
+    "label": "Chiedi all'apertura",
+    "unavailable": "Imposta prima un blocco schermo nelle impostazioni del telefono."
   }
 }

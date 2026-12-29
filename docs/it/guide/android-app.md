@@ -35,6 +35,18 @@ Da qualsiasi app (galleria, file, registratore) seleziona i file, tocca **Condiv
 
 Potresti avere anche EasySend [installata da Chrome](./sending-files#dal-menu-condividi-di-android). Quella è l'app web, un'altra cosa: durante l'upload la sua pagina deve restare aperta, e nel menu Condividi compaiono due voci di nome EasySend. Tienine una sola.
 
+## Impronta
+
+Servono server e app alla versione 0.11.0 o successiva e un blocco schermo sul telefono.
+
+**Accesso.** Dopo il primo accesso con la password apri **Altro → Profilo → Passkey** e aggiungine una. Da quel momento "Accedi con una passkey" chiede solo l'impronta, il volto o il PIN del telefono (su Android 10 solo impronta o volto). Il server può essere privato, ma gli serve un nome di dominio (non un indirizzo IP) e l'app deve essere collegata al suo indirizzo pubblico. La passkey:
+
+- resta nell'app su quel telefono: non è condivisa con il browser né con altri telefoni, che ne vogliono una propria;
+- si conserva quando esci dall'account e si elimina se disinstalli l'app o cambi server. In quel caso rimuovila dal profilo e aggiungine una nuova;
+- può essere annullata da Android quando aggiungi una nuova impronta o togli il blocco schermo: accedi con la password e aggiungila di nuovo.
+
+**Blocco dell'app.** Attiva **Altro → Profilo → Blocco dell'app** per farti chiedere impronta, volto o PIN del telefono quando apri l'app o ci torni dopo un minuto. Gli upload in corso continuano e la pagina è nascosta nelle app recenti. Su Android 12 e precedenti, con il blocco attivo, non si possono fare screenshot dell'app. Senza un blocco schermo sul telefono l'app si apre normalmente.
+
 ## Cambiare server
 
 In uno di questi modi:
@@ -55,4 +67,4 @@ Con un server precedente alla 0.9.0 l'app si comporta come un browser: puoi cari
 
 ## Cosa non c'è
 
-Niente Play Store, niente app per iOS, nessun aggiornamento automatico. Le [passkey](./security#passkey) funzionano solo nel browser: nell'app si accede con la password.
+Niente Play Store, niente app per iOS, nessun aggiornamento automatico.

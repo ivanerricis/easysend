@@ -11,6 +11,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.github.ivanerricis.easysend.App
 import io.github.ivanerricis.easysend.BuildConfig
+import io.github.ivanerricis.easysend.auth.PasskeyAnswer
 import io.github.ivanerricis.easysend.engine.UploadManager
 import io.github.ivanerricis.easysend.engine.UploadRequest
 import io.github.ivanerricis.easysend.web.PagePolicy
@@ -30,6 +31,15 @@ interface BridgeHost {
     fun uploadStarted()
 
     fun saveText(name: String, text: String)
+
+    fun createPasskey(options: JSONObject, origin: String, onAnswer: (PasskeyAnswer) -> Unit)
+
+    fun getPasskey(options: JSONObject, origin: String, onAnswer: (PasskeyAnswer) -> Unit)
+
+    fun forgetPasskey(credentialId: String, origin: String)
+
+    /** Null only asks. [onState] tells whether the phone can lock the app and whether it does. */
+    fun lock(enable: Boolean?, onState: (available: Boolean, enabled: Boolean) -> Unit)
 }
 
 /** The messages of PROTOCOL.md. Everything here runs on the main thread. */
@@ -108,6 +118,15 @@ class Bridge(private val app: App, private val host: BridgeHost) {
             is PageMessage.Theme -> host.applyTheme(message.background, message.dark)
             PageMessage.ChangeServer -> host.changeServer()
             is PageMessage.SaveText -> host.saveText(message.name, message.text)
+            is PageMessage.PasskeyCreate -> host.createPasskey(message.options, origin, answer(message.request, reply))
+            is PageMessage.PasskeyGet -> host.getPasskey(message.options, origin, answer(message.request, reply))
+            is PageMessage.PasskeyForget -> host.forgetPasskey(message.credentialId, origin)
+            is PageMessage.Lock -> {
+                val current = page
+                host.lock(message.enable) { available, enabled ->
+                    if (current == page) reply.send(message("lock").put("available", available).put("enabled", enabled))
+                }
+            }
         }
     }
 
@@ -184,6 +203,18 @@ class Bridge(private val app: App, private val host: BridgeHost) {
         if (listener == null) return
         listener = null
         uploads.manager.setSink(null)
+    }
+
+    private fun answer(request: String, reply: JavaScriptReplyProxy): (PasskeyAnswer) -> Unit {
+        val current = page
+        return { answer ->
+            val message = message("passkey").put("request", request)
+            when (answer) {
+                is PasskeyAnswer.Credential -> message.put("credential", answer.json)
+                is PasskeyAnswer.Failed -> message.put("error", answer.failure.code)
+            }
+            if (current == page) reply.send(message)
+        }
     }
 
     private fun pick(message: PageMessage.Pick, reply: JavaScriptReplyProxy) {

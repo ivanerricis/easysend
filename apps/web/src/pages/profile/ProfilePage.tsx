@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { QuotaMeter } from '@/components/common/QuotaMeter';
 import { useMe } from '@/hooks/use-me';
 import { AccountSection } from './AccountSection';
+import { AppLockSection } from './AppLockSection';
 import { PasskeysSection } from './PasskeysSection';
 import { PasswordSection } from './PasswordSection';
 import { PreferencesSection } from './PreferencesSection';
@@ -30,6 +31,7 @@ export default function ProfilePage() {
         <PasswordSection />
         <TwoFactorSection />
         <PasskeysSection />
+        <AppLockSection />
       </div>
     </>
   );
