@@ -74,6 +74,14 @@ internal class Harness : ExternalResource() {
         chunk,
     )
 
+    fun submission(vararg files: UploadFile) = UploadRequest(
+        origin,
+        JSONObject().put("name", "Ada"),
+        files.toList(),
+        1000,
+        server.request,
+    )
+
     /** `type` or `type:detail` of every event. */
     fun summary(): List<String> = synchronized(events) { events.map(::describe) }
 

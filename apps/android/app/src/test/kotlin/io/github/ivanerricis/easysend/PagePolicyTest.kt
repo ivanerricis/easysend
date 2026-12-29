@@ -59,6 +59,25 @@ class PagePolicyTest {
     }
 
     @Test
+    fun opensOnlyPagesFromOutside() {
+        for (path in listOf("", "/", "/d/a_B-1", "/r/abc", "/login?returnTo=%2Ftransfers%2F1", "/transfers/1", "/admin/storage")) {
+            assertTrue(path, PagePolicy.isLinkable(origin + path, origin))
+        }
+        for (url in listOf(
+            "$origin/api/downloads/abc/zip",
+            "$origin/API/downloads/abc/zip",
+            "$origin/%61pi/downloads/abc/zip",
+            "$origin//api/downloads/abc/zip",
+            "$origin/d/../api/downloads/abc/zip",
+            "$origin/d\\..\\api",
+            "https://other.test/d/abc",
+            "javascript:alert(1)",
+        )) {
+            assertFalse(url, PagePolicy.isLinkable(url, origin))
+        }
+    }
+
+    @Test
     fun knowsTheSendPage() {
         assertTrue(PagePolicy.isSendPage("$origin/", origin))
         assertTrue(PagePolicy.isSendPage("$origin/?shared=1", origin))

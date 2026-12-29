@@ -127,5 +127,5 @@ function useWebUploadSession<C>(options: Options<C>) {
     return () => window.removeEventListener('beforeunload', handler);
   }, [active]);
 
-  return { state, start, pause, resume, cancel, retry, reset };
+  return { state, busy: null, start, pause, resume, cancel, retry, reset };
 }

@@ -23,6 +23,11 @@ internal class FileState(var file: UploadFile) {
 internal class Session(request: UploadRequest) {
     val origin = request.origin
     val create: JSONObject = request.create
+    val request: String? = request.request
+    val paths = DraftPaths(request.request)
+
+    /** Authorizes everything about a submission, which has no account. */
+    var submissionToken: String? = null
     val chunkSize = if (request.chunkSize > 0) request.chunkSize else 25L * 1024 * 1024
     val files = request.files.map { FileState(it) }
     var transferId: String? = null
@@ -52,7 +57,10 @@ internal class Session(request: UploadRequest) {
         val state = files.getOrNull(entry.optInt("i", -1))
         when (entry.optString("t")) {
             "phase" -> phase = entry.optString("p")
-            "transfer" -> transferId = entry.optString("id")
+            "transfer" -> {
+                transferId = entry.optString("id")
+                submissionToken = entry.optString("token").ifEmpty { null }
+            }
             "url" -> state?.let {
                 it.url = if (entry.isNull("url")) null else entry.optString("url")
                 setSent(it, 0)

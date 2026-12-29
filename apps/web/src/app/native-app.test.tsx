@@ -89,6 +89,38 @@ describe('new version of the app', () => {
   });
 });
 
+describe('open in the app', () => {
+  const android = () =>
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 16)');
+  const link = () => screen.queryByRole('link', { name: 'Open in the EasySend app' });
+
+  it('keeps the address of the page', async () => {
+    android();
+    renderApp({ route: '/login?returnTo=%2Ftransfers%2F1' });
+    await screen.findByRole('button', { name: 'Sign in' });
+    const href = link()?.getAttribute('href') ?? '';
+    const address = new URL(href.replace(/^intent:/, 'https:')).searchParams.get('u');
+    expect(address).toBe(`${window.location.origin}/login?returnTo=%2Ftransfers%2F1`);
+    expect(href).toContain('package=io.github.ivanerricis.easysend;');
+  });
+
+  it('is not there in the app, on a computer or on other pages', async () => {
+    const computer = renderApp({ route: '/login' });
+    await screen.findByRole('button', { name: 'Sign in' });
+    expect(link()).toBeNull();
+    computer.unmount();
+    android();
+    const other = renderApp({ route: '/forgot-password' });
+    await screen.findByRole('heading', { level: 1, name: /password/i });
+    expect(link()).toBeNull();
+    other.unmount();
+    emulateApp();
+    renderApp({ route: '/login' });
+    await screen.findAllByRole('button', { name: 'Change server' });
+    expect(link()).toBeNull();
+  });
+});
+
 describe('logout', () => {
   it('tells the app once the server confirmed', async () => {
     const app = emulateApp();

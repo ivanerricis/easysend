@@ -8,9 +8,18 @@ import org.json.JSONObject
 /** A message from the page, see PROTOCOL.md. */
 sealed interface PageMessage {
     data class Hello(val user: String) : PageMessage
+
+    /** The page of the upload request [request] is on screen. */
+    data class HelloRequest(val request: String) : PageMessage
     data object Bye : PageMessage
     data class Pick(val request: String, val folder: Boolean) : PageMessage
-    data class Start(val create: JSONObject, val files: List<String>, val chunkSize: Long) : PageMessage
+    data class Start(
+        val create: JSONObject,
+        val files: List<String>,
+        val chunkSize: Long,
+        /** Token of the upload request, or null for a transfer. */
+        val request: String? = null,
+    ) : PageMessage
     data object Pause : PageMessage
     data object Resume : PageMessage
     data class Retry(val files: List<String>) : PageMessage
@@ -28,6 +37,7 @@ sealed interface PageMessage {
 
     companion object {
         private const val MAX_TEXT_BYTES = 100 * 1024
+        private val requestToken = Regex("^[A-Za-z0-9_-]{1,200}$")
         private val colour = Regex("^#[0-9a-fA-F]{6}$")
 
         /** Null for anything unknown or malformed. */
@@ -56,10 +66,15 @@ sealed interface PageMessage {
             }
         }
 
-        private fun hello(json: JSONObject): Hello? {
-            if ((json.opt("v") as? Number)?.toInt() != 1) return null
-            return (json.opt("user") as? String)?.let(::Hello)
+        private fun hello(json: JSONObject): PageMessage? = when ((json.opt("v") as? Number)?.toInt()) {
+            1 -> (json.opt("user") as? String)?.let(::Hello)
+            2 -> request(json)?.let(::HelloRequest)
+            else -> null
         }
+
+        /** It becomes part of an address. */
+        private fun request(json: JSONObject): String? =
+            (json.opt("request") as? String)?.takeIf(requestToken::matches)
 
         private fun pick(json: JSONObject): Pick? {
             val request = json.opt("request") as? String ?: return null
@@ -71,11 +86,13 @@ sealed interface PageMessage {
         }
 
         private fun start(json: JSONObject): Start? {
-            val create = json.opt("create") as? JSONObject ?: return null
+            val submission = json.opt("submission") as? JSONObject
+            val request = submission?.let { request(it) ?: return null }
+            val create = (submission?.opt("body") ?: json.opt("create")) as? JSONObject ?: return null
             val files = ids(json.opt("files")) ?: return null
             val chunkSize = (json.opt("chunkSize") as? Number)?.toLong() ?: return null
             if (files.isEmpty() || chunkSize <= 0) return null
-            return Start(create, files, chunkSize)
+            return Start(create, files, chunkSize, request)
         }
 
         private fun retry(json: JSONObject): Retry? {

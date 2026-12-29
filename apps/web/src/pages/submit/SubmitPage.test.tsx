@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryKeys } from '@/app/query';
 import { clearSubmissionDraft, loadSubmissionDraft } from '@/features/upload/submission';
 import type { FileUploadOptions } from '@/features/upload/tus-file';
-import { emulateApp } from '@/test/native-app';
+import { appFile, emulateApp } from '@/test/native-app';
 import { apiError, makePublicSettings, renderWithProviders } from '@/test/render';
 import SubmitPage from './SubmitPage';
 
@@ -376,7 +376,7 @@ describe('SubmitPage', () => {
   }, 15000);
 });
 
-describe('SubmitPage inside the Android app', () => {
+describe('SubmitPage inside the Android app 0.9.0', () => {
   it('keeps picking and uploading in the page, with its warnings', async () => {
     const app = emulateApp();
     renderPage(
@@ -402,5 +402,76 @@ describe('SubmitPage inside the Android app', () => {
       expect(leave.defaultPrevented).toBe(true);
     });
     expect(app.upload()).toEqual([]);
+  });
+});
+
+describe('SubmitPage inside the Android app', () => {
+  const state = (events: unknown[], extra: object = {}) => ({
+    type: 'state',
+    v: 1,
+    events,
+    shared: [],
+    ...extra,
+  });
+  const file = { name: 'photo.jpg', size: 100, path: '' };
+  const running = [
+    { type: 'files', files: [file] },
+    { type: 'transfer', transferId: 'tr1' },
+    { type: 'phase', phase: 'uploading' },
+  ];
+  const done = { type: 'done', result: { transferId: 'tr1', fileCount: 3, totalBytes: 2048 } };
+
+  it('lets the app send the files, and shows how it ends', async () => {
+    const app = emulateApp({ version: '0.10.0' });
+    const { api } = renderPage(happyRoutes());
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose files' }));
+    expect(app.sentOf('hello')).toEqual([{ type: 'hello', v: 2, request: TOKEN }]);
+    app.emit(state([]));
+    const request = app.sentOf('pick')[0]?.request;
+    app.emit({ type: 'picked', request, files: [appFile('a', 'photo.jpg')], unreadable: [] });
+    fireEvent.change(await screen.findByLabelText(/^Your name/), { target: { value: 'Ada' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send files' }));
+    await waitFor(() => expect(app.sentOf('start')).toHaveLength(1));
+    // No `create`: an app that does not know submissions must refuse the message.
+    expect(app.sentOf('start')[0]).toEqual({
+      type: 'start',
+      submission: { request: TOKEN, body: { name: 'Ada' } },
+      files: ['a'],
+      chunkSize: 26_214_400,
+    });
+    expect(uploads.calls).toHaveLength(0);
+    expect(api.callsTo(`POST ${BASE}/submissions`)).toHaveLength(0);
+
+    for (const event of [...running, done]) app.emit({ type: 'event', event });
+    expect(screen.getByText(/3 files/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Send more files' }));
+    expect(app.sentOf('dismiss')).toHaveLength(1);
+    expect(await screen.findByRole('button', { name: 'Choose files' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['locked again', { locked: true, expiresAt: future }],
+    ['full', apiError(410, 'REQUEST_FULL')],
+  ])('shows the upload of the app even when the link is %s', async (_name, info) => {
+    const app = emulateApp({ version: '0.10.0' });
+    renderPage({ [INFO]: info });
+    app.emit(state(running));
+    expect(await screen.findByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    app.emit({ type: 'event', event: done });
+    expect(screen.getByText(/3 files/)).toBeInTheDocument();
+  });
+
+  it('waits for the upload of the other page', async () => {
+    const app = emulateApp({ version: '0.10.0' });
+    renderPage(happyRoutes());
+    await screen.findByRole('button', { name: 'Choose files' });
+    app.emit(state([], { busy: { request: null } }));
+    expect(screen.getByRole('link', { name: 'Show the current upload' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+    expect(screen.getByRole('button', { name: 'Send files' })).toBeDisabled();
+    app.emit(state([]));
+    expect(screen.getByRole('button', { name: 'Send files' })).toBeEnabled();
   });
 });

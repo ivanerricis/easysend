@@ -19,11 +19,23 @@ data class UploadFile(
 data class UploadRequest(
     /** `https://host[:port]`, without a final slash. */
     val origin: String,
-    /** Body of `POST /api/transfers`, sent as it is. */
+    /** Body of `POST /api/transfers`, or of the submission, sent as it is. */
     val create: JSONObject,
     val files: List<UploadFile>,
     val chunkSize: Long,
+    /** Token of the upload request (`/r/<token>`) the files are for; null for a transfer of the account. */
+    val request: String? = null,
 )
+
+/** The calls about the draft of an upload: a transfer, or a submission to an upload request. */
+internal class DraftPaths(private val request: String?) {
+    val create = if (request == null) "/api/transfers" else "/api/r/$request/submissions"
+    val idField = if (request == null) "id" else "transferId"
+
+    fun draft(id: String) = "$create/$id"
+
+    fun finalize(id: String) = "$create/$id/finalize"
+}
 
 /** Reads the files of the phone. */
 fun interface FileSource {

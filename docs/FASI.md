@@ -82,7 +82,7 @@ Permetti di inviare intere cartelle mantenendo la struttura, sia nei trasferimen
 Test API e unitari (`folders.test.ts`), frontend (Vitest) ed E2E. Nessuna dipendenza nuova.
 Apri la pull request collegata all'issue della fase (#56).
 
-## Fase 11 — App Android (in corso)
+## Fase 11 — App Android
 Controlla le skill disponibili e usa quelle pertinenti. Lavora sul branch `feat/fase-11-android-app`.
 Crea un'app Android nativa in `apps/android` che mostra in una WebView le pagine del server dell'utente e si occupa dell'upload in background. Pacchetti di lavoro: (1) motore di upload (`:engine`, Kotlin senza Android): bozza, tus, attesa della cifratura, `finalize`, ripresa dopo la chiusura del processo; (2) app (`:app`): scelta del server, ponte con la pagina (`apps/android/PROTOCOL.md`), job e servizio in background, notifiche, menu Condividi, download; (3) lato web del ponte; (4) CI (`android.yml`), APK firmato allegato alla release, Dependabot; (5) guida IT/EN "App Android", SPEC e regole in `.claude/rules/android.md`.
 Test JVM del motore e dell'app, lint Android, test frontend (Vitest) del ponte; prova manuale su un telefono. Nessun Play Store, niente iOS né aggiornamento automatico.

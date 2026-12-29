@@ -9,6 +9,8 @@ object PagePolicy {
     private val web = Regex("^(https?)://([^/?#\\\\]*)(.*)$", RegexOption.IGNORE_CASE)
     private val download = Regex("^/api/downloads/[^/]+/(files/[^/]+|zip)$")
 
+    private val page = Regex("^(/[A-Za-z0-9_-]+)*/?$")
+
     /** `scheme://host[:port]` in lower case without the default port, or null. */
     fun originOf(url: String): String? {
         val match = web.find(url) ?: return null
@@ -25,6 +27,16 @@ object PagePolicy {
             "http", "https", "mailto", "tel" -> Target.OUTSIDE
             else -> Target.REFUSE
         }
+    }
+
+    /**
+     * True for a page of the server that a link from outside may open. Any site can send one, so no
+     * address that does something when it is asked for, and no path the server could read differently.
+     */
+    fun isLinkable(url: String, origin: String): Boolean {
+        if (originOf(url) != origin) return false
+        val path = web.find(url)?.groupValues?.get(3).orEmpty().substringBefore('?').substringBefore('#')
+        return page.matches(path) && !path.startsWith("/api", ignoreCase = true)
     }
 
     /** True for the page that uploads, the root of the site. */

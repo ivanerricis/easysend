@@ -23,6 +23,12 @@ Scrivi l'indirizzo del tuo server, lo stesso che usi nel browser (per esempio `s
 
 In **Invia file** scegli i file o una cartella e crea il link. L'upload procede in background con una notifica che ne mostra l'avanzamento; da Android 13 l'app chiede di mostrare le notifiche al primo upload, e carica anche se rifiuti. Senza rete aspetta e poi riprende. Se Android chiude l'app, l'upload riparte da solo. Dopo un riavvio del telefono, o se forzi l'arresto dell'app, riaprila: l'upload riprende dal punto in cui era. I file arrivati dal menu Condividi vanno però scelti di nuovo, perché Android ritira il permesso di leggerli.
 
+Vale anche per chi apre nell'app il link di una [richiesta di file](./receiving-files): l'invio prosegue in background, ma va finito entro 12 ore. L'app fa un invio alla volta.
+
+## Aprire i link nell'app
+
+I link del server si aprono nel browser. In fondo alle pagine di download, di «Ricevi file» e di accesso c'è **Apri nell'app EasySend**: tocca lì per continuare nell'app. Funziona solo con i link del server a cui l'app è collegata. Android non permette di farlo in automatico, perché ognuno ha il proprio server.
+
 ## Menu Condividi
 
 Da qualsiasi app (galleria, file, registratore) seleziona i file, tocca **Condividi** e scegli **EasySend**: si apre **Invia file** con i file già in elenco. Se non hai effettuato l'accesso, fallo prima.

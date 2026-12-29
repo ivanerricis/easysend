@@ -22,6 +22,23 @@ class PageMessageTest {
     }
 
     @Test
+    fun readsTheMessagesOfAnUploadRequest() {
+        assertEquals(PageMessage.HelloRequest("a_B-1"), PageMessage.parse("""{"type":"hello","v":2,"request":"a_B-1"}"""))
+        val start = PageMessage.parse(
+            """{"type":"start","submission":{"request":"a_B-1","body":{"name":"Ada"}},"files":["a"],"chunkSize":1}""",
+        ) as PageMessage.Start
+        assertEquals("a_B-1", start.request)
+        assertEquals("Ada", start.create.getString("name"))
+        for (data in listOf(
+            """{"type":"hello","v":2,"request":"../transfers"}""",
+            """{"type":"start","submission":{"request":"a/b","body":{}},"files":["a"],"chunkSize":1}""",
+            """{"type":"start","submission":{"request":"a"},"files":["a"],"chunkSize":1}""",
+        )) {
+            assertNull(data, PageMessage.parse(data))
+        }
+    }
+
+    @Test
     fun readsATextToSave() {
         val message = PageMessage.parse("""{"type":"saveText","name":"../codes.txt","text":"a\nb"}""")
         assertEquals("_codes.txt", (message as PageMessage.SaveText).name)

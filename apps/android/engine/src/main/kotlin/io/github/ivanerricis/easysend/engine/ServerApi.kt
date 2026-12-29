@@ -98,6 +98,10 @@ internal class ServerApi(
     private val client = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
     private val base by lazy { origin.toHttpUrl() }
 
+    /** `X-Submission-Token` of every request, for a submission. */
+    @Volatile
+    var submissionToken: String? = null
+
     /** One request for the token at a time, shared by the lanes. Guards [csrf]. */
     private val csrfLock = ReentrantLock()
 
@@ -137,6 +141,7 @@ internal class ServerApi(
             val request = Request.Builder().url(url).header("Accept", "application/json")
             headers.forEach { (name, value) -> request.header(name, value) }
             if (csrfToken != null) request.header("X-CSRF-Token", csrfToken)
+            submissionToken?.let { request.header("X-Submission-Token", it) }
             request.method(method, body?.invoke())
             val answer = execute(token, request.build(), keep)
             if (answer.status == 401) drop(csrfToken)

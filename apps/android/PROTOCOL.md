@@ -40,30 +40,53 @@ interface AppError {
 
 ## Page to app
 
-| Message                                                           | Meaning                                                                                                                                                                           |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{type:"hello", v:1, user:string}`                                | The send page is on screen. `user` is the id of who is signed in: an upload of someone else is forgotten. Answered with `state`. From now on this page gets `event` and `shared`. |
-| `{type:"bye"}`                                                    | The send page is gone: no more `event` or `shared` until the next `hello`. A finished upload is forgotten.                                                                        |
-| `{type:"pick", request:string, kind:"files"\|"folder"}`           | Opens the system picker. Always answered with `picked`.                                                                                                                           |
-| `{type:"start", create:object, files:string[], chunkSize:number}` | Starts an upload. `create` is the body of `POST /api/transfers`, `files` are ids, in order. Ignored while another upload exists.                                                  |
-| `{type:"pause"}` `{type:"resume"}`                                | As in the web runner.                                                                                                                                                             |
-| `{type:"retry", files?:string[]}`                                 | After an error: sends what is missing. `files` replace, in order, the files with `needsPick` that are not uploaded.                                                               |
-| `{type:"cancel"}`                                                 | Stops, deletes the draft from the server, forgets the upload.                                                                                                                     |
-| `{type:"dismiss"}`                                                | The result (or an error without a draft) was seen: forget the upload. Pending shared files follow.                                                                                |
-| `{type:"share", url:string, title?:string}`                       | Opens the system share sheet.                                                                                                                                                     |
-| `{type:"theme", background:string, dark:boolean}`                 | `background` is `#rrggbb`: colours of the system bars.                                                                                                                            |
-| `{type:"logout"}`                                                 | The session is over: stop the upload, delete everything the app keeps about it.                                                                                                   |
-| `{type:"changeServer"}`                                           | Opens the screen that asks for the address.                                                                                                                                       |
-| `{type:"saveText", name:string, text:string}`                     | Writes a `text/plain` file in Downloads. `text` of at most 100 KB; a longer one is ignored.                                                                                       |
+| Message                                                                                      | Meaning                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{type:"hello", v:1, user:string}`                                                           | The send page is on screen. `user` is the id of who is signed in: an upload of someone else is forgotten. Answered with `state`. From now on this page gets `event` and `shared`. |
+| `{type:"hello", v:2, request:string}`                                                        | From 0.10.0. The page of the upload request `/r/<request>` is on screen; no account is involved. Then as above, without `shared`.                                                 |
+| `{type:"bye"}`                                                                               | The send page is gone: no more `event` or `shared` until the next `hello`. A finished upload is forgotten.                                                                        |
+| `{type:"pick", request:string, kind:"files"\|"folder"}`                                      | Opens the system picker. Always answered with `picked`.                                                                                                                           |
+| `{type:"start", create:object, files:string[], chunkSize:number}`                            | Starts an upload. `create` is the body of `POST /api/transfers`, `files` are ids, in order. Ignored while another upload exists.                                                  |
+| `{type:"start", submission:{request:string, body:object}, files:string[], chunkSize:number}` | From 0.10.0, after `hello` v 2. `body` is the one of `POST /api/r/<request>/submissions`.                                                                                         |
+| `{type:"pause"}` `{type:"resume"}`                                                           | As in the web runner.                                                                                                                                                             |
+| `{type:"retry", files?:string[]}`                                                            | After an error: sends what is missing. `files` replace, in order, the files with `needsPick` that are not uploaded.                                                               |
+| `{type:"cancel"}`                                                                            | Stops, deletes the draft from the server, forgets the upload.                                                                                                                     |
+| `{type:"dismiss"}`                                                                           | The result (or an error without a draft) was seen: forget the upload. Pending shared files follow.                                                                                |
+| `{type:"share", url:string, title?:string}`                                                  | Opens the system share sheet.                                                                                                                                                     |
+| `{type:"theme", background:string, dark:boolean}`                                            | `background` is `#rrggbb`: colours of the system bars.                                                                                                                            |
+| `{type:"logout"}`                                                                            | The session is over: stop the upload, delete everything the app keeps about it.                                                                                                   |
+| `{type:"changeServer"}`                                                                      | Opens the screen that asks for the address.                                                                                                                                       |
+| `{type:"saveText", name:string, text:string}`                                                | Writes a `text/plain` file in Downloads. `text` of at most 100 KB; a longer one is ignored.                                                                                       |
 
 ## App to page
 
-| Message                                                                 | Meaning                                                                                                                                                                                |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{type:"state", v:1, events:RunnerEvent[], shared:AppFile[]}`           | Answer to `hello`. `events`, applied to the initial state, give the upload as it is now; empty when there is none. `shared`: files that arrived from the Share menu, handed over once. |
-| `{type:"event", event:RunnerEvent}`                                     | Something happened. `progress` at most every 100 ms per file.                                                                                                                          |
-| `{type:"picked", request:string, files:AppFile[], unreadable:string[]}` | Answer to `pick`. Both empty when the person closed the picker.                                                                                                                        |
-| `{type:"shared", files:AppFile[]}`                                      | Files shared while the send page is on screen and no upload exists.                                                                                                                    |
+| Message                                                                 | Meaning                                                                                                                                                                                    |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `{type:"state", v:1, events:RunnerEvent[], shared:AppFile[]}`           | Answer to `hello`. `events`, applied to the initial state, give the upload as it is now; empty when there is none. `shared`: files that arrived from the Share menu, handed over once.     |
+| `busy` in `state`: `{request: string \| null}`                          | From 0.10.0. The upload that exists is of the other page (an upload request, or the send page when null): `events` is empty and `start` is ignored. A new `state` follows when it is over. |
+| `{type:"event", event:RunnerEvent}`                                     | Something happened. `progress` at most every 100 ms per file.                                                                                                                              |
+| `{type:"picked", request:string, files:AppFile[], unreadable:string[]}` | Answer to `pick`. Both empty when the person closed the picker.                                                                                                                            |
+| `{type:"shared", files:AppFile[]}`                                      | Files shared while the send page is on screen and no upload exists.                                                                                                                        |
+
+## Upload requests
+
+There is one upload at a time, of the account or for an upload request (`/r/<token>`).
+
+- 0.9.0 does not know these messages and would clear the upload of the account, so the page uses them
+  only when the user agent has the version. They are made to be refused by 0.9.0: another `v`, no
+  `create`. Without them the page uploads by itself.
+- `submissions.create` answers a token good for 12 hours, sent as `X-Submission-Token` on every call,
+  tus included. When it is over the upload ends with `TRANSFER_NOT_FOUND` and has to start again.
+- `done.result` is the answer of `submissions.finalize`: `{transferId, fileCount, totalBytes}`.
+- `pause`, `resume`, `retry`, `cancel`, `dismiss` and `bye` only touch the upload of the page that
+  sends them. `hello` of another user and `logout` do not touch an upload for a request.
+
+## Links
+
+`easysend://open?u=<address>` opens a page of the server in the app. Pages reached from a link show it
+in the browsers of Android as an `intent:` address with the package of the app, and the release page
+as a fallback. The app opens only addresses of its own server, never under `/api`. Android App Links
+cannot do this: they need the host in the manifest, and every person has their own server.
 
 ## Rules
 

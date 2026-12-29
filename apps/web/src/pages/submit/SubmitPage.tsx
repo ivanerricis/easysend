@@ -1,5 +1,7 @@
+import type { CreateSubmissionRequest } from '@easysend/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
 import { useParams } from 'react-router';
 import { queryKeys } from '@/app/query';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -8,10 +10,12 @@ import { LoadingState } from '@/components/common/States';
 import { UnlockCard } from '@/components/common/UnlockCard';
 import { PublicCard } from '@/components/layout/PublicLayout';
 import { Button } from '@/components/ui/button';
+import { useNativeUploadSession } from '@/features/upload/useNativeUploadSession';
+import { nativeAppForRequests } from '@/lib/native-app';
 import { isApiError } from '@/lib/api/client';
 import { getRequestInfo, unlockRequest } from '@/lib/api/submissions';
 import { formatDateTime, formatRelative } from '@/lib/format';
-import { SubmitView } from './SubmitView';
+import { SubmitUpload, SubmitView } from './SubmitView';
 
 function errorStateKey(error: unknown): string {
   if (!isApiError(error)) return 'generic';
@@ -77,9 +81,30 @@ export default function SubmitPage() {
 
   const refetch = () => queryClient.invalidateQueries({ queryKey: queryKeys.submitRequest(token) });
 
+  // Here and not in the form: the upload of the app outlives the page, and the link may be locked,
+  // full or closed when the person comes back to see how it went.
+  const [app] = useState(nativeAppForRequests);
+  const native = useNativeUploadSession<CreateSubmissionRequest>(app, {
+    request: token,
+    // The link may be closed: the page says it once the error is dismissed.
+    onEvent: (event) => {
+      if (event.type === 'error') void refetch();
+    },
+  });
+  const uploading = native.state.phase !== 'idle';
+
+  if (uploading && query.data?.locked !== false) {
+    return (
+      <PublicCard width="wide">
+        <PageHeader title={t('submit.title')} className="mb-4" />
+        <SubmitUpload session={native} app={app} onMore={() => void refetch()} />
+      </PublicCard>
+    );
+  }
+
   // Reading an open request again can fail for a moment: the upload on the page must stay visible.
   const isOpen = query.data?.locked === false;
-  if (query.isError && !(isOpen && isTemporary(query.error))) {
+  if (query.isError && !uploading && !(isOpen && isTemporary(query.error))) {
     return <ErrorView error={query.error} onRetry={() => void query.refetch()} />;
   }
   if (!query.data) {
@@ -109,5 +134,5 @@ export default function SubmitPage() {
       />
     );
   }
-  return <SubmitView token={token} info={query.data} />;
+  return <SubmitView token={token} info={query.data} app={app} native={native} />;
 }

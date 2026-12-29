@@ -42,6 +42,7 @@ internal class UploadStore(private val directory: File) {
             .put("create", request.create)
             .put("chunkSize", request.chunkSize)
             .put("files", files)
+        request.request?.let { json.put("request", it) }
         val temp = File(directory, "upload.json.tmp")
         FileOutputStream(temp).use {
             it.write(json.toString().toByteArray())
@@ -61,6 +62,8 @@ internal class UploadStore(private val directory: File) {
                 create = json.optJSONObject("create")!!,
                 files = (0 until files.length()).map { uploadFileFrom(files.optJSONObject(it)) },
                 chunkSize = json.optString("chunkSize").toLong(),
+                // Not there in the uploads saved by 0.9.0.
+                request = json.optString("request").ifEmpty { null },
             )
             request to readLog()
         } catch (e: Exception) {

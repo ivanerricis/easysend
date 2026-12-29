@@ -64,6 +64,9 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     private var web: WebView? = null
     private var origin: String? = null
     private var lastUrl: String? = null
+
+    /** Address of a link to open, until the server is known. */
+    private var pendingLink: String? = null
     private var errorMessage = R.string.error_unreachable
 
     /** Background and darkness the page asked for. */
@@ -94,12 +97,14 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         }
         val saved = app.prefs.origin
         if (saved != null) {
+            // An upload for an upload request goes on without its page: the send page cannot show it.
+            val request = app.uploads.manager.status()?.request
             // The state belongs to the server it was saved for.
             val state = savedInstanceState?.takeIf { it.getString(STATE_ORIGIN) == saved }
-            showServer(saved, state)
+            showServer(saved, state, request?.let { "$saved/r/$it" })
         }
         // A recreated activity has the intent it already handled.
-        if (savedInstanceState == null) handleShare(intent)
+        if (savedInstanceState == null) handle(intent)
     }
 
     // The system turning dark or light does not recreate the activity: a half-filled form stays.
@@ -119,7 +124,7 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleShare(intent)
+        handle(intent)
     }
 
     override fun onStart() {
@@ -135,6 +140,7 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
             saved == null -> changeServer()
             saved != origin -> showServer(saved, null)
         }
+        if (saved != null) openLink()
     }
 
     override fun onPause() {
@@ -164,10 +170,10 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         super.onDestroy()
     }
 
-    private fun showServer(server: String, state: Bundle?) {
+    private fun showServer(server: String, state: Bundle?, start: String? = null) {
         destroyWebView()
         origin = server
-        lastUrl = state?.getString(STATE_URL)
+        lastUrl = state?.getString(STATE_URL) ?: start
         val view = createWebView(server)
         if (state == null || view.restoreState(state) == null) view.loadUrl(lastUrl ?: "$server/")
     }
@@ -218,12 +224,25 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         if (view.url == null) view.loadUrl("$origin/") else view.reload()
     }
 
-    private fun handleShare(intent: Intent) {
-        if (!ShareIntent.isShare(intent)) return
-        // Opened again from the recent apps: the files were already taken.
+    private fun handle(intent: Intent) {
+        val link = intent.action == Intent.ACTION_VIEW
+        if (!link && !ShareIntent.isShare(intent)) return
+        // Opened again from the recent apps: it was already done.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         if (intent.getBooleanExtra(EXTRA_HANDLED, false)) return
         intent.putExtra(EXTRA_HANDLED, true)
+        if (link) pendingLink = intent.data?.getQueryParameter("u") else takeShared(intent)
+    }
+
+    /** Opens the page of "Open in the app", once there is a server. */
+    private fun openLink() {
+        val url = pendingLink ?: return
+        val server = origin ?: return
+        pendingLink = null
+        if (PagePolicy.isLinkable(url, server)) web?.loadUrl(url) else toast(R.string.link_other_server)
+    }
+
+    private fun takeShared(intent: Intent) {
         val uris = ShareIntent.uris(intent, packageName)
         if (uris.isEmpty()) {
             toast(R.string.share_unsupported)

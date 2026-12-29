@@ -158,6 +158,11 @@
     "download": "Scarica l’app",
     "dismiss": "Non ora"
   },
+  "appBusy": {
+    "title": "C’è già un invio in corso",
+    "text": "L’app ne fa uno alla volta: potrai inviare da qui quando sarà finito.",
+    "show": "Vedi l’invio in corso"
+  },
   "filters": {
     "title": "Filtri",
     "active_one": "attivo",
@@ -165,5 +170,6 @@
     "clear": "Azzera i filtri",
     "show": "Mostra i risultati"
   },
-  "opensInNewTab": "si apre in una nuova scheda"
+  "opensInNewTab": "si apre in una nuova scheda",
+  "openInApp": "Apri nell’app EasySend"
 }

@@ -66,6 +66,16 @@ describe('NewTransferPage in the app', () => {
     expect(api.callsTo('POST /api/transfers')).toHaveLength(0);
   });
 
+  it('links to the upload request that is being answered', async () => {
+    const { app } = await renderPage();
+    app.emit({ type: 'state', v: 1, events: [], shared: [], busy: { request: 'tok' } });
+    expect(screen.getByRole('link', { name: 'Show the current upload' })).toHaveAttribute(
+      'href',
+      '/r/tok',
+    );
+    expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
+  });
+
   it('shows the upload of the app without draft, warnings or questions', async () => {
     saveDraft({
       userId: 'user-1',
