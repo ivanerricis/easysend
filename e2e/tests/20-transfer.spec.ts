@@ -260,6 +260,7 @@ test('revoke: the link stops working', async ({ page, newSession }) => {
   await page.getByRole('link', { name: 'Documenti E2E' }).first().click();
   await expect(page.getByRole('heading', { name: 'Documenti E2E' }).first()).toBeVisible();
   await chooseDetailAction(page, 'Revoca');
+  await expect(page.getByRole('alertdialog')).toBeVisible();
   await checkA11y(page, 'revoke-dialog');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Revoca' }).click();
   await expect(page.getByText('Trasferimento revocato').first()).toBeVisible();
