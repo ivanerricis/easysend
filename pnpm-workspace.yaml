@@ -99,7 +99,7 @@ catalog:
   react-i18next: 17.1.10
   '@fontsource/ibm-plex-sans': 5.3.1
   '@fontsource-variable/plus-jakarta-sans': 5.3.1
-  '@fontsource-variable/jetbrains-mono': 5.3.1
+  '@fontsource-variable/jetbrains-mono': 6.0.0
   jsdom: 31.3.0
   '@testing-library/react': 16.3.3
   '@testing-library/jest-dom': 7.0.1
