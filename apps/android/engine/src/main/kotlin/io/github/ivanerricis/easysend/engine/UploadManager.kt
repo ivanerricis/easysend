@@ -17,6 +17,8 @@ data class UploadStatus(
     val waitingForNetwork: Boolean,
     /** `ErrorCode` of the error, in the phase `error`. */
     val errorCode: String?,
+    /** See [UploadRequest.request]. */
+    val request: String? = null,
 )
 
 /**
@@ -86,6 +88,7 @@ class UploadManager internal constructor(
             }
             val (session, token) = run ?: return@withLock outcome
             val api = ServerApi(client, session.origin, timing) { hub.locked { hub.setWaiting(false) } }
+            api.submissionToken = session.submissionToken
             UploadRun(hub, session, token, api, source, timing).execute()
         }
     }
@@ -143,7 +146,8 @@ class UploadManager internal constructor(
         val id = cancelled.transferId ?: return
         if (cancelled.phase == "done") return
         val api = ServerApi(client, cancelled.origin, timing.copy(maxRetryAfter = 0)) {}
-        deleteTransfer(api, RunToken(), id)
+        api.submissionToken = cancelled.submissionToken
+        deleteDraft(api, RunToken(), cancelled.paths.draft(id))
     }
 
     /** Forgets an upload that is over, or whose error was seen. Does nothing while it runs. */

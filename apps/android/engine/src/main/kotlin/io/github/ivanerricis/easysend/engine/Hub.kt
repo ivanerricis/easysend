@@ -177,6 +177,7 @@ internal class Hub(directory: File, private val timing: Timing) {
             totalBytes = session.totalBytes,
             waitingForNetwork = waiting,
             errorCode = session.error?.takeIf { session.phase == "error" }?.optString("code"),
+            request = session.request,
         )
     }
 

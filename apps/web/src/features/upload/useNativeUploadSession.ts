@@ -2,8 +2,14 @@
  * The upload session inside the Android app: the app owns the upload, which goes on without the
  * page, and the page only shows it (see `apps/android/PROTOCOL.md`).
  */
-import { useCallback, useEffect, useReducer, useRef } from 'react';
-import { NativeFile, toApiError, type AppRunnerEvent, type NativeApp } from '@/lib/native-app';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import {
+  NativeFile,
+  toApiError,
+  type AppBusy,
+  type AppRunnerEvent,
+  type NativeApp,
+} from '@/lib/native-app';
 import { isApiError } from '@/lib/api/client';
 import { pickedFromApp } from './folders';
 import type { RunParams } from './runner';
@@ -22,6 +28,8 @@ export interface NativeSessionOptions {
   onShared?: ((files: PickedFile[]) => void) | undefined;
   /** Signed-in user: the app shows an upload only to the one who started it. */
   user?: string | undefined;
+  /** Token of the upload request the page is about; the app then sends without an account. */
+  request?: string | undefined;
   /** The page can take shared files (it knows its limits). */
   ready?: boolean | undefined;
 }
@@ -50,6 +58,7 @@ const nativeIds = (files: readonly (File | null)[]): string[] =>
 /** Does nothing without an `app`. Same interface as the web session. */
 export function useNativeUploadSession<C>(app: NativeApp | null, options: NativeSessionOptions) {
   const [state, dispatch] = useReducer(nativeReducer, initialSessionState);
+  const [busy, setBusy] = useState<AppBusy | null>(null);
   const stateRef = useRef(state);
   const optionsRef = useRef(options);
   /** The upload was cancelled or dismissed: what is still on its way about it is dropped. */
@@ -68,7 +77,7 @@ export function useNativeUploadSession<C>(app: NativeApp | null, options: Native
     waiting.current = [];
     onShared?.(files);
   }, []);
-  const ready = options.ready;
+  const { ready, request } = options;
   useEffect(handOverShared, [ready, handOverShared]);
 
   useEffect(() => {
@@ -88,28 +97,38 @@ export function useNativeUploadSession<C>(app: NativeApp | null, options: Native
       if (message.type === 'state') {
         forgotten.current = false;
         dispatch({ type: 'reset' });
+        setBusy(message.busy ?? null);
         for (const event of message.events) apply(event, true);
       }
       const shared = message.type === 'state' ? message.shared : message.files;
       waiting.current.push(...pickedFromApp(shared));
       handOverShared();
     });
-    app.send({ type: 'hello', v: 1, user: optionsRef.current.user ?? '' });
+    app.send(
+      request === undefined
+        ? { type: 'hello', v: 1, user: optionsRef.current.user ?? '' }
+        : { type: 'hello', v: 2, request },
+    );
     return () => {
       unsubscribe();
       app.send({ type: 'bye' });
     };
-  }, [app, handOverShared]);
+  }, [app, request, handOverShared]);
 
   const start = useCallback(
     ({ create, files, chunkSize }: RunParams<C>) => {
       const ids = nativeIds(files.map((item) => item.file));
       // Never a transfer with some files silently missing.
       if (ids.length === files.length) {
-        app?.send({ type: 'start', create, files: ids, chunkSize });
+        app?.send({
+          type: 'start',
+          ...(request === undefined ? { create } : { submission: { request, body: create } }),
+          files: ids,
+          chunkSize,
+        });
       }
     },
-    [app],
+    [app, request],
   );
 
   const pause = useCallback(() => app?.send({ type: 'pause' }), [app]);
@@ -140,5 +159,5 @@ export function useNativeUploadSession<C>(app: NativeApp | null, options: Native
     [app],
   );
 
-  return { state, start, pause, resume, cancel, retry, reset };
+  return { state, busy, start, pause, resume, cancel, retry, reset };
 }

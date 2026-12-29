@@ -97,9 +97,11 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         }
         val saved = app.prefs.origin
         if (saved != null) {
+            // An upload for an upload request goes on without its page: the send page cannot show it.
+            val request = app.uploads.manager.status()?.request
             // The state belongs to the server it was saved for.
             val state = savedInstanceState?.takeIf { it.getString(STATE_ORIGIN) == saved }
-            showServer(saved, state)
+            showServer(saved, state, request?.let { "$saved/r/$it" })
         }
         // A recreated activity has the intent it already handled.
         if (savedInstanceState == null) handle(intent)
@@ -168,10 +170,10 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         super.onDestroy()
     }
 
-    private fun showServer(server: String, state: Bundle?) {
+    private fun showServer(server: String, state: Bundle?, start: String? = null) {
         destroyWebView()
         origin = server
-        lastUrl = state?.getString(STATE_URL)
+        lastUrl = state?.getString(STATE_URL) ?: start
         val view = createWebView(server)
         if (state == null || view.restoreState(state) == null) view.loadUrl(lastUrl ?: "$server/")
     }

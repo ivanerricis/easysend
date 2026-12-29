@@ -32,6 +32,10 @@ internal class FakeServer : Dispatcher() {
     var csrf = "token-1"
     var loggedIn = true
 
+    /** Token of the upload request served, and the code it answers when it is closed. */
+    val request = "req-1"
+    var requestClosed: String? = null
+
     /** Reads of the draft an upload stays `processing` for. */
     var processingPolls = 0
     private val polls = HashMap<String, Int>()
@@ -70,10 +74,17 @@ internal class FakeServer : Dispatcher() {
         val method = request.method
         if (request.headers["Origin"] != null) return error(403, "CSRF_INVALID")
         if (path == "/api/auth/csrf") return answer(200, """{"csrfToken":"$csrf"}""")
-        if (!loggedIn) return error(401, "UNAUTHENTICATED")
+        val submission = request.headers["X-Submission-Token"]
+        if (!loggedIn && submission == null && !path.startsWith("/api/r/")) return error(401, "UNAUTHENTICATED")
         if (method != "GET" && request.headers["X-CSRF-Token"] != csrf) return error(403, "CSRF_INVALID")
         val parts = path.removePrefix("/api/").split("/")
         when {
+            parts[0] == "r" -> submission(method, parts, submission)
+            // As the real server: a token is good for its own draft only.
+            submission != null && parts[0] == "uploads" && submission !in transfers.keys.map { "sub-$it" } ->
+                error(404, "TRANSFER_NOT_FOUND")
+            submission != null && parts[0] == "uploads" && requestClosed != null -> error(410, requestClosed!!)
+            submission == null && parts[0] == "uploads" && !loggedIn -> error(401, "UNAUTHENTICATED")
             parts[0] == "transfers" && parts.size == 1 && method == "POST" -> {
                 val transfer = FakeTransfer("t${++next}")
                 transfers[transfer.id] = transfer
@@ -84,6 +95,28 @@ internal class FakeServer : Dispatcher() {
             parts[0] == "uploads" -> upload(method, parts[1], request)
             else -> error(404, "NOT_FOUND")
         }
+    }
+
+    private fun submission(method: String, parts: List<String>, token: String?): MockResponse {
+        if (parts[1] != request) return error(404, "REQUEST_NOT_FOUND")
+        if (parts.size == 3) {
+            requestClosed?.let { return error(410, it) }
+            val transfer = FakeTransfer("t${++next}")
+            transfers[transfer.id] = transfer
+            val body = JSONObject().put("transferId", transfer.id).put("submissionToken", "sub-${transfer.id}")
+            return answer(201, body.toString())
+        }
+        val id = parts[3]
+        val transfer = transfers[id]
+        if (transfer == null || token != "sub-$id") return error(404, "TRANSFER_NOT_FOUND")
+        if (parts.size == 4) return draft(method, listOf("transfers", id))
+        requestClosed?.let { return error(410, it) }
+        if (transfer.status != "uploading") return error(409, "TRANSFER_NOT_UPLOADABLE")
+        val answer = draft(method, listOf("transfers", id, "finalize"))
+        if (transfer.status != "active") return answer
+        val result = JSONObject().put("transferId", id).put("fileCount", transfer.files.size)
+            .put("totalBytes", transfer.files.sumOf { it.size })
+        return answer(200, result.toString())
     }
 
     private fun draft(method: String, parts: List<String>): MockResponse {

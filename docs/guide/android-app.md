@@ -23,6 +23,12 @@ Type the address of your server, the same you use in the browser (for example `s
 
 Choose the files or a folder on **Send files** and create the link. The upload runs in the background with a notification that shows its progress; on Android 13 or later the app asks to show notifications at the first upload, and uploads even if you say no. Without a network it waits and then carries on. If Android stops the app, the upload starts again on its own. After a restart of the phone, or if you force the app to stop, open it again: the upload goes on from where it was. Files that came from the Share menu must then be picked once more, because Android withdraws the permission to read them.
 
+This also goes for whoever opens the link of a [file request](./receiving-files) in the app: the upload goes on in the background, but it has to end within 12 hours. The app does one upload at a time.
+
+## Opening links in the app
+
+The links of the server open in the browser. At the bottom of the download, file request and login pages there is **Open in the EasySend app**: tap it to go on in the app. It only works with the links of the server the app is connected to. Android does not allow doing it automatically, because everyone has their own server.
+
 ## Share menu
 
 In any app (gallery, files, recorder) select the files, tap **Share** and choose **EasySend**: **Send files** opens with the files already listed. If you are not signed in, sign in first.

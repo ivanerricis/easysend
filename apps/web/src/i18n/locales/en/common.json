@@ -158,6 +158,11 @@
     "download": "Download the app",
     "dismiss": "Not now"
   },
+  "appBusy": {
+    "title": "An upload is already going on",
+    "text": "The app does one at a time: you can send from here when it is over.",
+    "show": "Show the current upload"
+  },
   "filters": {
     "title": "Filters",
     "active_one": "active",

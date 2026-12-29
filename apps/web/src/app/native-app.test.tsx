@@ -1,7 +1,7 @@
 /** What the rest of the pages do inside the Android app, and not in a browser. */
 import { staticConfig } from '@easysend/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useSession } from '@/app/providers/SessionProvider';
 import { RecoveryCodes } from '@/components/common/RecoveryCodes';
 import { APP_CHANGED_IN } from '@/lib/native-app';
@@ -11,8 +11,6 @@ import { makeUser, renderApp, renderWithProviders } from '@/test/render';
 import { useTheme } from '@/theme/theme-context';
 
 const signedOut = { 'POST /api/auth/logout': { status: 204 } };
-
-afterEach(() => vi.restoreAllMocks());
 
 async function openMore() {
   emulatePhone();

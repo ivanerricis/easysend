@@ -8,7 +8,7 @@ type Listener = (event: { data: unknown }) => void;
  * Makes the page believe the Android app shows it; undone after each test. `sent` holds what the
  * page told the app, `emit` delivers a message of the app.
  */
-export function emulateApp() {
+export function emulateApp({ version }: { version?: string } = {}) {
   const listeners = new Set<Listener>();
   const sent: PageMessage[] = [];
   vi.stubGlobal('easysendApp', {
@@ -16,6 +16,9 @@ export function emulateApp() {
     addEventListener: (_type: string, listener: Listener) => listeners.add(listener),
     removeEventListener: (_type: string, listener: Listener) => listeners.delete(listener),
   });
+  if (version) {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Chrome/140 EasySendApp/${version}`);
+  }
   // jsdom has no canvas and complains when asked for one.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 

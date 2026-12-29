@@ -164,27 +164,31 @@ internal class UploadRun(
         val id = online {
             token.check()
             val body = session.create.toString().toByteArray()
-            val answer = api.send(token, "POST", api.url("/api/transfers"), keep = Keep.TRANSFER_CREATION) {
+            val answer = api.send(token, "POST", api.url(session.paths.create), keep = Keep.TRANSFER_CREATION) {
                 OneShotBody(JSON_TYPE, body.size.toLong()) { it.write(body) }
             }
             if (answer.status != 201) throw answer.error()
-            answer.json().optString("id").ifEmpty {
+            val created = answer.json()
+            api.submissionToken = created.optString("submissionToken").ifEmpty { null }
+            created.optString(session.paths.idField).ifEmpty {
                 throw ApiException(answer.status, "INTERNAL_ERROR", "Missing transfer id")
             }
         }
+        // In one line: a draft without its token could not be used.
+        val entry = JSONObject().put("t", "transfer").put("id", id).putOpt("token", api.submissionToken)
         hub.locked {
-            if (hub.record(session, JSONObject().put("t", "transfer").put("id", id), sync = true)) {
+            if (hub.record(session, entry, sync = true)) {
                 hub.emit(transferEvent(id))
             }
         }
         // Cancelled while the answer was on its way: the draft is nobody's.
-        if (token.stop == Stop.CANCEL) deleteTransfer(api, RunToken(), id)
+        if (token.stop == Stop.CANCEL) deleteDraft(api, RunToken(), session.paths.draft(id))
         token.check()
         return id
     }
 
     private fun readTransfer(id: String): JSONObject {
-        val answer = api.send(token, "GET", api.url("/api/transfers/$id"))
+        val answer = api.send(token, "GET", api.url(session.paths.draft(id)))
         if (!answer.ok) throw answer.error()
         return answer.json()
     }
@@ -445,7 +449,7 @@ internal class UploadRun(
                 // As tus-file.ts: 4xx are final, but not a wrong offset, a lock or a lost upload.
                 val retry = when (e.status) {
                     507 -> failures < 2
-                    404, 409, 410, 423 -> e.code.let { it != "TRANSFER_NOT_FOUND" && it != "TRANSFER_NOT_UPLOADABLE" } &&
+                    404, 409, 410, 423 -> !isFinal(e.code) &&
                         failures < timing.retryDelays.size
                     in 400..499 -> false
                     else -> failures < timing.retryDelays.size
@@ -457,6 +461,10 @@ internal class UploadRun(
             }
         }
     }
+
+    /** The draft, or the upload request it is for, does not take files any more. */
+    private fun isFinal(code: String) =
+        code == "TRANSFER_NOT_FOUND" || code == "TRANSFER_NOT_UPLOADABLE" || code.startsWith("REQUEST_")
 
     private fun urlEntry(index: Int, url: String?): JSONObject =
         JSONObject().put("t", "url").put("i", index).put("url", url ?: JSONObject.NULL)
@@ -564,6 +572,19 @@ internal class UploadRun(
         throw Failure(ApiException(409, "UPLOAD_FAILED", "Some files could not be stored").toJson(), null)
     }
 
+    /**
+     * A submission is finalized only once: when the first answer was lost, the second is an error
+     * although the files arrived. Null when they did not.
+     */
+    private fun submissionResult(transferId: String, error: ApiException): JSONObject? {
+        if (session.request == null || error.code != "TRANSFER_NOT_UPLOADABLE") return null
+        if (readTransfer(transferId).optString("status") != "active") return null
+        return JSONObject()
+            .put("transferId", transferId)
+            .put("fileCount", session.files.size)
+            .put("totalBytes", hub.locked { session.totalBytes })
+    }
+
     private fun finalize(transferId: String, interval: Long) {
         hub.locked { if (!token.isStopped) hub.setPhase(session, "finalizing") }
         token.check()
@@ -571,11 +592,12 @@ internal class UploadRun(
         while (true) {
             try {
                 val result = online {
-                    val answer = api.send(token, "POST", api.url("/api/transfers/$transferId/finalize")) {
+                    val answer = api.send(token, "POST", api.url(session.paths.finalize(transferId))) {
                         OneShotBody(null, 0) {}
                     }
-                    if (!answer.ok) throw answer.error()
-                    answer.json()
+                    if (answer.ok) return@online answer.json()
+                    val error = answer.error()
+                    submissionResult(transferId, error) ?: throw error
                 }
                 hub.locked {
                     if (hub.record(session, JSONObject().put("t", "done").put("result", result), sync = true)) {
@@ -595,9 +617,9 @@ internal class UploadRun(
 }
 
 /** Best effort: the cleanup job of the server removes abandoned drafts. */
-internal fun deleteTransfer(api: ServerApi, token: RunToken, id: String) {
+internal fun deleteDraft(api: ServerApi, token: RunToken, path: String) {
     try {
-        api.send(token, "DELETE", api.url("/api/transfers/$id"))
+        api.send(token, "DELETE", api.url(path))
     } catch (e: Exception) {
         // Left to the server.
     }

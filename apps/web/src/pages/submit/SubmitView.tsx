@@ -25,7 +25,7 @@ import { ActionBar } from '@/components/layout/ActionBar';
 import { PublicCard } from '@/components/layout/PublicLayout';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { pickedKey, topFolder } from '@/features/upload/folders';
+import { nativePicker, pickedKey, topFolder } from '@/features/upload/folders';
 import type { UploadItem } from '@/features/upload/runner';
 import {
   clearSubmissionDraft,
@@ -35,7 +35,10 @@ import {
   type SubmissionDraft,
 } from '@/features/upload/submission';
 import type { PickedFile, RunnerEvent } from '@/features/upload/types';
+import type { useNativeUploadSession } from '@/features/upload/useNativeUploadSession';
 import { useUploadSession } from '@/features/upload/useUploadSession';
+import type { NativeApp } from '@/lib/native-app';
+import { AppBusyNotice } from '@/components/common/AppBusyNotice';
 import { isApiError } from '@/lib/api/client';
 import { cancelSubmission, getSubmission } from '@/lib/api/submissions';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
@@ -110,13 +113,18 @@ function toSubmissionRequest(values: SubmitFormValues): CreateSubmissionRequest 
   return body;
 }
 
+type UploadSession = ReturnType<typeof useNativeUploadSession<CreateSubmissionRequest>>;
+
 interface SubmitViewProps {
   token: string;
   info: OpenRequest;
+  /** Set when the Android app sends the files, with its session. */
+  app: NativeApp | null;
+  native: UploadSession;
 }
 
 /** The open upload request: form, upload progress and the final confirmation. */
-export function SubmitView({ token, info }: SubmitViewProps) {
+export function SubmitView({ token, info, app, native }: SubmitViewProps) {
   const { t, i18n } = useTranslation();
   const { instanceName } = useAppearance();
   const queryClient = useQueryClient();
@@ -125,7 +133,9 @@ export function SubmitView({ token, info }: SubmitViewProps) {
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [filesError, setFilesError] = useState<string | null>(null);
   const [fileNotice, setFileNotice] = useState('');
-  const [draft, setDraft] = useState<SubmissionDraft | null>(() => loadSubmissionDraft(token));
+  const [draft, setDraft] = useState<SubmissionDraft | null>(() =>
+    app ? null : loadSubmissionDraft(token),
+  );
   const filesRef = useRef<PickedFile[]>(files);
   useEffect(() => {
     filesRef.current = files;
@@ -180,7 +190,9 @@ export function SubmitView({ token, info }: SubmitViewProps) {
     }
   };
 
-  const session = useUploadSession<CreateSubmissionRequest>({ onEvent: handleEvent, deps });
+  const web = useUploadSession<CreateSubmissionRequest>({ onEvent: handleEvent, deps });
+  const session = app ? native : web;
+  const pickNative = useMemo(() => (app ? nativePicker(app) : undefined), [app]);
   const { state } = session;
   const idle = state.phase === 'idle';
 
@@ -189,6 +201,8 @@ export function SubmitView({ token, info }: SubmitViewProps) {
   const overLimit = remaining !== null && total > remaining;
 
   const addFiles = (incoming: PickedFile[]) => {
+    // Not the `files` of a render: the picker of the app answers long after it was opened.
+    const files = filesRef.current;
     const known = new Set(files.map(pickedKey));
     const accepted: PickedFile[] = [];
     let duplicates = 0;
@@ -230,17 +244,12 @@ export function SubmitView({ token, info }: SubmitViewProps) {
     setFilesError(null);
   };
 
-  const resetAll = () => {
-    session.reset();
+  const sendMore = () => {
     tokenRef.current = null;
     form.reset({ name: '', email: '', message: '' });
     setFiles([]);
     setFilesError(null);
     setFileNotice('');
-  };
-
-  const sendMore = () => {
-    resetAll();
     void refreshInfo(); // the space left changed, or the request is full now
   };
 
@@ -250,7 +259,7 @@ export function SubmitView({ token, info }: SubmitViewProps) {
       document.getElementById(CHOOSE_BUTTON_ID)?.focus();
       return;
     }
-    if (overLimit) return;
+    if (overLimit || session.busy) return;
     // A previous interrupted submission is replaced: cancel it on the server too (best effort).
     if (draft) {
       void cancelSubmission(token, draft.transferId, draft.submissionToken).catch(() => undefined);
@@ -291,32 +300,17 @@ export function SubmitView({ token, info }: SubmitViewProps) {
   };
 
   const sender = info.ownerName ?? instanceName;
-  const result =
-    state.phase === 'done' && state.result && 'fileCount' in state.result ? state.result : null;
 
   return (
     <PublicCard width="wide">
       <p className="text-muted-foreground mb-2 text-sm">{t('submit.askedBy', { name: sender })}</p>
       <PageHeader title={info.title} className="mb-4" />
 
-      {result ? (
-        <SuccessView
-          fileCount={result.fileCount}
-          totalBytes={result.totalBytes}
-          onMore={sendMore}
-        />
-      ) : !idle ? (
-        <UploadProgressPanel
-          state={state}
-          onPause={session.pause}
-          onResume={session.resume}
-          onCancel={handleCancel}
-          onRetry={session.retry}
-          onBack={() => session.reset()}
-          focusOnMount
-        />
+      {!idle ? (
+        <SubmitUpload session={session} app={app} onCancel={handleCancel} onMore={sendMore} />
       ) : (
         <>
+          {session.busy ? <AppBusyNotice busy={session.busy} /> : null}
           {info.message ? (
             <section
               aria-label={t('submit.instructionsLabel')}
@@ -408,6 +402,7 @@ export function SubmitView({ token, info }: SubmitViewProps) {
                 hasFiles={files.length > 0}
                 invalid={filesError !== null}
                 describedBy="submit-files-limits"
+                nativePick={pickNative}
               />
               <p id="submit-files-limits" className="text-muted-foreground text-xs">
                 {t('submit.form.limits', { max: info.maxFilesPerTransfer })}
@@ -434,7 +429,7 @@ export function SubmitView({ token, info }: SubmitViewProps) {
             </section>
 
             <ActionBar>
-              <Button type="submit" disabled={overLimit}>
+              <Button type="submit" disabled={overLimit || session.busy !== null}>
                 {t('submit.form.submit')}
               </Button>
             </ActionBar>
@@ -442,6 +437,50 @@ export function SubmitView({ token, info }: SubmitViewProps) {
         </>
       )}
     </PublicCard>
+  );
+}
+
+/** The upload on screen, then its confirmation. */
+export function SubmitUpload({
+  session,
+  app,
+  onCancel = session.cancel,
+  onMore,
+}: {
+  session: UploadSession;
+  app: NativeApp | null;
+  onCancel?: () => Promise<void>;
+  /** After the result was dismissed. */
+  onMore: () => void;
+}) {
+  const { state } = session;
+  const pickNative = useMemo(() => (app ? nativePicker(app) : undefined), [app]);
+  const result =
+    state.phase === 'done' && state.result && 'fileCount' in state.result ? state.result : null;
+  if (result) {
+    return (
+      <SuccessView
+        fileCount={result.fileCount}
+        totalBytes={result.totalBytes}
+        onMore={() => {
+          session.reset();
+          onMore();
+        }}
+      />
+    );
+  }
+  return (
+    <UploadProgressPanel
+      state={state}
+      onPause={session.pause}
+      onResume={session.resume}
+      onCancel={onCancel}
+      onRetry={session.retry}
+      onBack={() => session.reset()}
+      focusOnMount
+      background={app !== null}
+      nativePick={pickNative}
+    />
   );
 }
 

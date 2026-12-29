@@ -2,7 +2,11 @@
  * The bridge with the Android app, which shows these pages in a WebView and injects `easysendApp`
  * before any script runs. The contract is `apps/android/PROTOCOL.md`; in a browser there is no app.
  */
-import { errorCodeSchema, transferDetailSchema } from '@easysend/shared';
+import {
+  errorCodeSchema,
+  finalizeSubmissionResponseSchema,
+  transferDetailSchema,
+} from '@easysend/shared';
 import { z } from 'zod';
 import { ApiError } from '@/lib/api/client';
 
@@ -87,10 +91,16 @@ const runnerEventSchema = z.discriminatedUnion('type', [
     status: z.enum(['queued', 'uploading', 'uploaded', 'ready', 'error']),
   }),
   z.object({ type: z.literal('progress'), index: count, sent: count, speed: z.number() }),
-  z.object({ type: z.literal('done'), result: transferDetailSchema }),
+  z.object({
+    type: z.literal('done'),
+    result: z.union([transferDetailSchema, finalizeSubmissionResponseSchema]),
+  }),
   z.object({ type: z.literal('error'), error: appErrorSchema, index: optional(count) }),
   z.object({ type: z.literal('reset') }),
 ]);
+
+/** `request`: the upload request the current upload is for, null for a transfer of the account. */
+const busySchema = z.object({ request: optional(z.string()).transform((value) => value ?? null) });
 
 const appMessageSchema = z.discriminatedUnion('type', [
   z.object({
@@ -98,6 +108,7 @@ const appMessageSchema = z.discriminatedUnion('type', [
     v: z.literal(1),
     events: listOf(runnerEventSchema),
     shared: listOf(appFileSchema),
+    busy: optional(busySchema),
   }),
   z.object({ type: z.literal('event'), event: runnerEventSchema }),
   z.object({
@@ -113,13 +124,21 @@ export type AppFile = z.infer<typeof appFileSchema>;
 export type AppError = z.infer<typeof appErrorSchema>;
 export type AppMessage = z.infer<typeof appMessageSchema>;
 export type AppRunnerEvent = z.infer<typeof runnerEventSchema>;
+export type AppBusy = z.infer<typeof busySchema>;
 export type PickKind = 'files' | 'folder';
 
 export type PageMessage =
   | { type: 'hello'; v: 1; user: string }
+  | { type: 'hello'; v: 2; request: string }
   | { type: 'bye' | 'pause' | 'resume' | 'cancel' | 'dismiss' | 'logout' | 'changeServer' }
   | { type: 'pick'; request: string; kind: PickKind }
   | { type: 'start'; create: unknown; files: string[]; chunkSize: number }
+  | {
+      type: 'start';
+      submission: { request: string; body: unknown };
+      files: string[];
+      chunkSize: number;
+    }
   | { type: 'retry'; files?: string[] | undefined }
   | { type: 'share'; url: string; title?: string | undefined }
   | { type: 'saveText'; name: string; text: string }
@@ -203,14 +222,20 @@ export const APP_CHANGED_IN = '0.10.0';
 export const APP_DOWNLOAD_URL = 'https://github.com/ivanerricis/easysend/releases/latest';
 
 /** Version of the app that shows this page. 0.9.0 was the only one that did not say it. */
-function appVersion(): string {
-  return /\bEasySendApp\/(\d+\.\d+\.\d+)/.exec(navigator.userAgent)?.[1] ?? '0.9.0';
+function appVersion(): string | undefined {
+  return /\bEasySendApp\/(\d+\.\d+\.\d+)/.exec(navigator.userAgent)?.[1];
+}
+
+/** The app, when it can also send the files of an upload request: every one that says its version. */
+export function nativeAppForRequests(): NativeApp | null {
+  return appVersion() ? nativeApp() : null;
 }
 
 /** True inside an app older than `APP_CHANGED_IN`. */
 export function appUpdateAvailable(): boolean {
   return (
-    nativeApp() !== null && appVersion().localeCompare(APP_CHANGED_IN, 'en', { numeric: true }) < 0
+    nativeApp() !== null &&
+    (appVersion() ?? '0.9.0').localeCompare(APP_CHANGED_IN, 'en', { numeric: true }) < 0
   );
 }
 

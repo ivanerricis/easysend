@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Notice } from '@/components/common/Notice';
 import { useSession } from '@/app/providers/SessionProvider';
 import { invalidateTransferData, queryKeys } from '@/app/query';
+import { AppBusyNotice } from '@/components/common/AppBusyNotice';
 import { AppUpdateNotice } from '@/components/common/AppUpdateNotice';
 import { FormErrorSummary } from '@/components/common/FormErrorSummary';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -209,7 +210,7 @@ export default function NewTransferPage() {
       document.getElementById(CHOOSE_BUTTON_ID)?.focus();
       return;
     }
-    if (overQuota) return;
+    if (overQuota || session.busy) return;
     // A previous interrupted draft is replaced: drop it from the server too (best effort).
     if (draft) {
       void deleteTransfer(draft.transferId).catch(() => undefined);
@@ -344,6 +345,7 @@ export default function NewTransferPage() {
       ) : config.data ? (
         <>
           <AppUpdateNotice />
+          {session.busy ? <AppBusyNotice busy={session.busy} /> : null}
           {draft ? (
             <ResumeBanner
               draft={draft}
@@ -394,7 +396,7 @@ export default function NewTransferPage() {
                   </Notice>
                 ) : null}
                 <ActionBar>
-                  <Button type="submit" disabled={overQuota}>
+                  <Button type="submit" disabled={overQuota || session.busy !== null}>
                     {mode === 'email'
                       ? t('transfers.new.submitEmail')
                       : t('transfers.new.submitLink')}

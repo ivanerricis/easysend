@@ -44,6 +44,12 @@ class Bridge(private val app: App, private val host: BridgeHost) {
     private var listener: JavaScriptReplyProxy? = null
     private var origin = ""
 
+    /** The upload request of the page, or null for the send page. There is one upload for both. */
+    private var scope: String? = null
+
+    /** The upload that exists is of the other page: this one only waits for it to be over. */
+    private var busy = false
+
     /** Before the first load. Without the feature the pages work as in a browser. */
     fun attach(webView: WebView, serverOrigin: String) {
         origin = serverOrigin
@@ -66,9 +72,10 @@ class Bridge(private val app: App, private val host: BridgeHost) {
     /** Hands the files of the Share menu to the send page, if it is waiting and nothing is going on. */
     fun flushShares() {
         val reply = listener ?: return
+        if (scope != null || busy) return
         val status = uploads.manager.status()
-        if (status?.phase == "done") return sendState(reply)
-        if (status != null) return
+        if (status?.phase == "done" && status.request == null) return sendState(reply)
+        if (status != null && status.phase != "done") return
         val files = app.shares.take()
         if (files.isNotEmpty()) reply.send(message("shared").put("files", app.files.add(files)))
     }
@@ -76,26 +83,26 @@ class Bridge(private val app: App, private val host: BridgeHost) {
     private fun handle(message: PageMessage, reply: JavaScriptReplyProxy) {
         when (message) {
             is PageMessage.Hello -> hello(message.user, reply)
+            is PageMessage.HelloRequest -> {
+                scope = message.request
+                sendState(reply)
+            }
             PageMessage.Bye -> {
                 detach()
                 // As in the browser: once seen, a result is gone with the page.
-                uploads.command { forgetDone() }
+                own { forgetDone() }
             }
             is PageMessage.Pick -> pick(message, reply)
             is PageMessage.Start -> start(message)
-            PageMessage.Pause -> uploads.command { pause() }
-            PageMessage.Resume -> uploads.command { if (resume()) uploads.start() }
+            PageMessage.Pause -> own { pause() }
+            PageMessage.Resume -> own { if (resume()) uploads.start() }
             is PageMessage.Retry -> retry(message)
             PageMessage.Cancel -> forget { cancel() }
             PageMessage.Dismiss -> forget { dismiss() }
             PageMessage.Logout -> {
                 app.shares.clear()
                 app.files.clear()
-                uploads.command {
-                    clear()
-                    uploads.forgetIfGone()
-                    uploads.notifications.cancelAll()
-                }
+                uploads.command { if (clearTransfer()) uploads.notifications.cancelAll() }
             }
             is PageMessage.Share -> if (PagePolicy.isWebUrl(message.url)) host.share(message.url, message.title)
             is PageMessage.Theme -> host.applyTheme(message.background, message.dark)
@@ -104,13 +111,28 @@ class Bridge(private val app: App, private val host: BridgeHost) {
         }
     }
 
+    /** A command of the page about its own upload, never about the one of the other page. */
+    private fun own(block: UploadManager.() -> Unit) {
+        val scope = scope
+        uploads.command {
+            val status = status()
+            if (status == null || status.request == scope) block()
+        }
+    }
+
+    /** Forgets the upload of the account; one for an upload request belongs to nobody. False when there is one. */
+    private fun UploadManager.clearTransfer(): Boolean {
+        if (status()?.request != null) return false
+        clear()
+        uploads.forgetIfGone()
+        return true
+    }
+
     private fun hello(user: String, reply: JavaScriptReplyProxy) {
+        scope = null
         // Someone else signed in after the session ended: the upload is not theirs to see.
         if (app.prefs.user != user) {
-            uploads.command {
-                clear()
-                uploads.forgetIfGone()
-            }
+            uploads.command { clearTransfer() }
             app.prefs.user = user
         }
         sendState(reply)
@@ -118,25 +140,38 @@ class Bridge(private val app: App, private val host: BridgeHost) {
 
     private fun sendState(reply: JavaScriptReplyProxy) {
         val current = page
+        val scope = scope
         // After the commands already queued, so that the state includes them.
         uploads.command {
             // New files to send: the last result makes room for them.
-            if (!app.shares.isEmpty()) forgetDone()
+            if (scope == null && !app.shares.isEmpty() && status()?.request == null) forgetDone()
             main.post {
                 if (current != page) return@post
                 listener = reply
+                val status = uploads.manager.status()
+                val other = status != null && status.request != scope
+                // A finished upload of the other page makes room for a new one.
+                busy = other && status.phase != "done"
                 // Before `setSink`: `events` drops the sink and keeps what happens until the next one.
-                val events = uploads.manager.events()
+                val events = if (other) JSONArray() else uploads.manager.events()
                 // Events are posted: those emitted from now on arrive after `state`.
-                uploads.manager.setSink { event ->
-                    main.post {
-                        if (current == page) listener?.send(message("event").put("event", event))
-                    }
-                }
-                val shared = if (uploads.manager.status() == null) app.shares.take() else emptyList()
-                reply.send(message("state").put("v", 1).put("events", events).put("shared", app.files.add(shared)))
+                uploads.manager.setSink { event -> main.post { if (current == page) deliver(event) } }
+                // Over just before the sink was there: nothing else would tell.
+                if (busy && uploads.manager.status().let { it == null || it.phase == "done" }) return@post sendState(reply)
+                val free = scope == null && !busy && (other || uploads.manager.status() == null)
+                val shared = if (free) app.shares.take() else emptyList()
+                val state = message("state").put("v", 1).put("events", events).put("shared", app.files.add(shared))
+                if (busy) state.put("busy", JSONObject().put("request", status?.request ?: JSONObject.NULL))
+                reply.send(state)
             }
         }
+    }
+
+    private fun deliver(event: JSONObject) {
+        val reply = listener ?: return
+        if (!busy) return reply.send(message("event").put("event", event))
+        val type = event.optString("type")
+        if (type == "done" || type == "reset") sendState(reply)
     }
 
     private fun UploadManager.forgetDone() {
@@ -165,9 +200,11 @@ class Bridge(private val app: App, private val host: BridgeHost) {
     }
 
     private fun start(message: PageMessage.Start) {
+        if (message.request != scope || busy) return
         val files = app.files.resolve(message.files) ?: return unknownFiles()
-        val request = UploadRequest(origin, message.create, files, message.chunkSize)
+        val request = UploadRequest(origin, message.create, files, message.chunkSize, message.request)
         uploads.command {
+            if (status()?.request != request.request) forgetDone()
             if (create(request)) {
                 uploads.start()
                 main.post { host.uploadStarted() }
@@ -177,11 +214,11 @@ class Bridge(private val app: App, private val host: BridgeHost) {
 
     private fun retry(message: PageMessage.Retry) {
         val files = app.files.resolve(message.files) ?: return unknownFiles()
-        uploads.command { if (retry(files)) uploads.start() }
+        own { if (retry(files)) uploads.start() }
     }
 
     private fun forget(stop: UploadManager.() -> Unit) {
-        uploads.command {
+        own {
             stop()
             uploads.forgetIfGone()
             main.post(::flushShares)
