@@ -5,7 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_APPEARANCE, type Locale } from '@easysend/shared';
 import {
+  expiringEmail,
   firstDownloadEmail,
+  lowSpaceEmail,
   submissionReceivedEmail,
   passwordResetEmail,
   smtpTestEmail,
@@ -50,6 +52,19 @@ function emails(locale: Locale): Record<string, EmailContent> {
       link: `${base}/transfers/sample-id`,
       downloadedAt: Math.floor(Date.now() / 1000),
       timezone: 'Europe/Rome',
+    }),
+    expiring: expiringEmail({
+      ...common,
+      title: 'Holiday photos',
+      link: `${base}/transfers/sample-id`,
+      expiresAt: Math.floor(Date.now() / 1000) + 86_400,
+      timezone: 'Europe/Rome',
+    }),
+    'low-space': lowSpaceEmail({
+      ...common,
+      availableBytes: 3 * 1024 ** 3,
+      totalBytes: 64 * 1024 ** 3,
+      link: `${base}/admin/storage`,
     }),
     'submission-received': submissionReceivedEmail({
       ...common,

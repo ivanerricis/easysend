@@ -8,7 +8,9 @@ import { opaqueEmailLogo } from '../branding/images.js';
 import { readEmailLogo } from '../branding/store.js';
 import { LOGO_CID } from './components.js';
 import {
+  expiringEmail,
   firstDownloadEmail,
+  lowSpaceEmail,
   submissionReceivedEmail,
   passwordResetEmail,
   smtpTestEmail,
@@ -82,6 +84,22 @@ export interface Mailer {
     title: string | null;
     /** Unix seconds. */
     downloadedAt: number;
+  }): Promise<boolean>;
+  /** Tells the owner (in their language) that the transfer expires soon and nobody downloaded it. */
+  sendExpiring(input: {
+    to: string;
+    locale: Locale | null;
+    transferId: string;
+    title: string | null;
+    /** Unix seconds. */
+    expiresAt: number;
+  }): Promise<boolean>;
+  /** Tells an admin (in their language) that the disk is almost full. */
+  sendLowSpace(input: {
+    to: string;
+    locale: Locale | null;
+    availableBytes: number;
+    totalBytes: number;
   }): Promise<boolean>;
   /** Tells the owner (in their language, null = instance default) that an upload request received files. */
   sendSubmissionReceived(input: {
@@ -359,6 +377,35 @@ export function createMailer(deps: {
             link,
             downloadedAt,
             timezone: config.timezone,
+          }),
+        );
+      },
+
+      async sendExpiring({ to, locale, transferId, title, expiresAt }) {
+        const link = buildUrl(`/transfers/${transferId}`);
+        if (!link) return false;
+        return sendContent(
+          to,
+          expiringEmail({
+            ...(await brandInput(localeOf(locale))),
+            title,
+            link,
+            expiresAt,
+            timezone: config.timezone,
+          }),
+        );
+      },
+
+      async sendLowSpace({ to, locale, availableBytes, totalBytes }) {
+        const link = buildUrl('/admin/storage');
+        if (!link) return false;
+        return sendContent(
+          to,
+          lowSpaceEmail({
+            ...(await brandInput(localeOf(locale))),
+            link,
+            availableBytes,
+            totalBytes,
           }),
         );
       },

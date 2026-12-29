@@ -152,6 +152,12 @@
   "updateNotice": {
     "label": "Aggiornamento disponibile"
   },
+  "appUpdate": {
+    "title": "Nuova versione dell’app",
+    "text": "Scarica il file APK dalla pagina che si apre e installalo sopra questa: indirizzo e accesso restano.",
+    "download": "Scarica l’app",
+    "dismiss": "Non ora"
+  },
   "filters": {
     "title": "Filtri",
     "active_one": "attivo",

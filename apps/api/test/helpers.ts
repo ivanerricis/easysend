@@ -264,6 +264,8 @@ export async function createTestApp(overrides: TestAppOverrides = {}): Promise<T
     clock,
     passwordHasher: fastPasswordHasher(),
     mailTransport: mailbox,
+    // Not the disk of this machine: when it is almost full the cleanup emails the admins.
+    diskSpace: () => Promise.resolve({ totalBytes: 100 * 1024 ** 3, freeBytes: 50 * 1024 ** 3 }),
     ...overrides.deps,
   });
   if (overrides.setupCompleted ?? true) ctx.settings.set('setup_completed', true);

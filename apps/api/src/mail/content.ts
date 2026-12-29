@@ -343,6 +343,137 @@ export function firstDownloadEmail(input: FirstDownloadInput) {
   return build(copy, brand);
 }
 
+// ---- Expiring transfer -------------------------------------------------------------------
+
+export interface ExpiringInput extends BaseInput {
+  title: string | null;
+  /** Link to the owner's page of the transfer: `PUBLIC_URL/transfers/<id>`. */
+  link: string;
+  /** Unix seconds. */
+  expiresAt: number;
+  timezone: string;
+}
+
+/** Notice to the owner that a transfer nobody downloaded is about to expire. */
+export function expiringEmail(input: ExpiringInput) {
+  const brand = brandOf(input);
+  const { locale, link } = input;
+  const name = nameOf(input.appearance);
+  const heading = input.title ? oneLine(input.title) : '';
+  const when = formatDateTime(input.expiresAt, locale, input.timezone);
+
+  const copy: EmailCopy =
+    locale === 'en'
+      ? {
+          subject: heading
+            ? `${name}: "${heading}" expires soon`
+            : `${name}: your transfer expires soon`,
+          preheader: `Nobody has downloaded it yet. It expires on ${when}.`,
+          heading: 'Your transfer expires soon',
+          greeting: 'Hello,',
+          lead: [
+            `nobody has downloaded your transfer${heading ? ` "${heading}"` : ''} yet, and it expires on ${when}. Its files are then deleted.`,
+          ],
+          details: [
+            ...(heading ? [{ label: 'Title', value: heading }] : []),
+            { label: 'Expires', value: when },
+          ],
+          cta: {
+            intro: 'Open the transfer here:',
+            label: 'View transfer',
+            url: link,
+            fallback: 'If the button does not work, copy this link into your browser:',
+          },
+          after: ['To give it more time, open it and choose "Edit".'],
+        }
+      : {
+          subject: heading
+            ? `${name}: "${heading}" sta per scadere`
+            : `${name}: il tuo trasferimento sta per scadere`,
+          preheader: `Nessuno l’ha ancora scaricato. Scade il ${when}.`,
+          heading: 'Il tuo trasferimento sta per scadere',
+          greeting: 'Ciao,',
+          lead: [
+            `nessuno ha ancora scaricato il tuo trasferimento${heading ? ` "${heading}"` : ''}, che scade il ${when}. Dopo, i file vengono eliminati.`,
+          ],
+          details: [
+            ...(heading ? [{ label: 'Titolo', value: heading }] : []),
+            { label: 'Scadenza', value: when },
+          ],
+          cta: {
+            intro: 'Apri il trasferimento qui:',
+            label: 'Apri il trasferimento',
+            url: link,
+            fallback: 'Se il pulsante non funziona, copia questo link nel browser:',
+          },
+          after: ['Per dargli più tempo, aprilo e scegli «Modifica».'],
+        };
+  return build(copy, brand);
+}
+
+// ---- Low disk space ----------------------------------------------------------------------
+
+export interface LowSpaceInput extends BaseInput {
+  /** Space that uploads can still use (the reserve is already taken off). */
+  availableBytes: number;
+  totalBytes: number;
+  /** Link to the storage page of the admin panel. */
+  link: string;
+}
+
+/** Notice to an admin that uploads are about to be refused for lack of space. */
+export function lowSpaceEmail(input: LowSpaceInput) {
+  const brand = brandOf(input);
+  const { locale, link } = input;
+  const name = nameOf(input.appearance);
+  const available = formatBytes(input.availableBytes, locale);
+  const total = formatBytes(input.totalBytes, locale);
+
+  const copy: EmailCopy =
+    locale === 'en'
+      ? {
+          subject: `${name}: the disk is almost full`,
+          preheader: `${available} left for new uploads.`,
+          heading: 'The disk is almost full',
+          greeting: 'Hello,',
+          lead: [
+            `the server of ${name} has ${available} left for new uploads. When it runs out, uploads are refused.`,
+          ],
+          details: [
+            { label: 'Left for uploads', value: available },
+            { label: 'Disk size', value: total },
+          ],
+          cta: {
+            intro: 'See what takes up the space here:',
+            label: 'View storage',
+            url: link,
+            fallback: 'If the button does not work, copy this link into your browser:',
+          },
+          after: ['You can delete old transfers or make the disk larger.'],
+        }
+      : {
+          subject: `${name}: il disco è quasi pieno`,
+          preheader: `Restano ${available} per i nuovi invii.`,
+          heading: 'Il disco è quasi pieno',
+          greeting: 'Ciao,',
+          lead: [
+            `sul server di ${name} restano ${available} per i nuovi invii. Quando finiscono, gli invii vengono rifiutati.`,
+          ],
+          details: [
+            { label: 'Spazio per gli invii', value: available },
+            { label: 'Dimensione del disco', value: total },
+          ],
+          cta: {
+            intro: 'Vedi che cosa occupa lo spazio qui:',
+            label: 'Vedi lo spazio',
+            url: link,
+            fallback: 'Se il pulsante non funziona, copia questo link nel browser:',
+          },
+          after: ['Puoi eliminare i trasferimenti vecchi o ingrandire il disco.'],
+        };
+  return build(copy, brand);
+}
+
 // ---- Submission received -----------------------------------------------------------------
 
 export interface SubmissionReceivedInput extends BaseInput {

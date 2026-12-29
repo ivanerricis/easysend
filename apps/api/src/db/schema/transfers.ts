@@ -70,6 +70,8 @@ export const transfers = sqliteTable(
     createdAt: createdAtColumn(),
     firstDownloadedAt: integer('first_downloaded_at'),
     notifiedAt: integer('notified_at'),
+    /** When the owner was told that the transfer expires soon and nobody downloaded it. */
+    expiryNotifiedAt: integer('expiry_notified_at'),
     /** `received` when the files were uploaded by someone else through an upload request. */
     source: text('source', { enum: TRANSFER_SOURCES }).notNull().default('sent'),
     /** Set null when the request is deleted: received transfers outlive it. */

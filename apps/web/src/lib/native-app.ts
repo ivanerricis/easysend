@@ -195,6 +195,25 @@ export function nativeApp(): NativeApp | null {
   return { send, subscribe, pick };
 }
 
+/**
+ * The last version whose Android app differs from the one before: older apps are told to update.
+ * Raise it to the next release together with every change to the app that people should get.
+ */
+export const APP_CHANGED_IN = '0.10.0';
+export const APP_DOWNLOAD_URL = 'https://github.com/ivanerricis/easysend/releases/latest';
+
+/** Version of the app that shows this page. 0.9.0 was the only one that did not say it. */
+function appVersion(): string {
+  return /\bEasySendApp\/(\d+\.\d+\.\d+)/.exec(navigator.userAgent)?.[1] ?? '0.9.0';
+}
+
+/** True inside an app older than `APP_CHANGED_IN`. */
+export function appUpdateAvailable(): boolean {
+  return (
+    nativeApp() !== null && appVersion().localeCompare(APP_CHANGED_IN, 'en', { numeric: true }) < 0
+  );
+}
+
 /** The page background as `#rrggbb`, or null when it cannot be read. */
 function pageBackground(): string | null {
   const color = getComputedStyle(document.body).backgroundColor;

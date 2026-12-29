@@ -91,6 +91,12 @@ export const storageSettingSchema = z.object({
 });
 export type StorageSetting = z.infer<typeof storageSettingSchema>;
 
+/** Present while the admins know that the disk is almost full. */
+const diskAlertSchema = z.object({
+  /** Unix seconds. */
+  sentAt: z.number().int(),
+});
+
 /** Known setting keys with their value schema. Values are stored as JSON. */
 const SETTING_SCHEMAS = {
   smtp: smtpSettingsSchema,
@@ -102,6 +108,7 @@ const SETTING_SCHEMAS = {
   setup_admin_pending: setupAdminPendingSchema,
   branding_assets: brandingAssetsSettingSchema,
   storage: storageSettingSchema,
+  disk_alert: diskAlertSchema,
 } as const;
 
 export interface SettingValues {
@@ -114,6 +121,7 @@ export interface SettingValues {
   setup_admin_pending: SetupAdminPending;
   branding_assets: BrandingAssetsSetting;
   storage: StorageSetting;
+  disk_alert: z.infer<typeof diskAlertSchema>;
 }
 /** What `set` accepts: `general` may omit fields that have a default (e.g. `updateCheck`). */
 export type SettingInputs = Omit<SettingValues, 'general'> & {

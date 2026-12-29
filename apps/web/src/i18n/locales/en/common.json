@@ -152,6 +152,12 @@
   "updateNotice": {
     "label": "Update available"
   },
+  "appUpdate": {
+    "title": "New version of the app",
+    "text": "Download the APK file from the page that opens and install it over this one: address and login stay.",
+    "download": "Download the app",
+    "dismiss": "Not now"
+  },
   "filters": {
     "title": "Filters",
     "active_one": "active",

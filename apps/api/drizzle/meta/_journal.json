@@ -43,6 +43,13 @@
       "when": 1798100552713,
       "tag": "0005_migration_lease",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798568101099,
+      "tag": "0006_expiry_notice",
+      "breakpoints": true
     }
   ]
 }

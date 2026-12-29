@@ -224,6 +224,7 @@ export function transfersRouter(ctx: AppContext): Router {
       // A draft keeps counting from its creation: `finalize` restarts the clock.
       const start = row.status === 'uploading' ? row.createdAt : now;
       changes.expiresAt = expiresAtFor(start, body.expiresIn);
+      changes.expiryNotifiedAt = null;
       fields.push('expiresIn');
     }
     if (body.maxDownloads !== undefined) {
