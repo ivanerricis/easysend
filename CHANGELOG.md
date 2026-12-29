@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.10.0](https://github.com/ivanerricis/easysend/compare/v0.9.0...v0.10.0) (2026-12-29)
+
+
+### Features
+
+* open links and send to upload requests from the android app ([#171](https://github.com/ivanerricis/easysend/issues/171)) ([e29d1e7](https://github.com/ivanerricis/easysend/commit/e29d1e717b4a919f25494d2061888127de2b3543))
+* sign in with a passkey ([#173](https://github.com/ivanerricis/easysend/issues/173)) ([5e23f74](https://github.com/ivanerricis/easysend/commit/5e23f74d8045626e77947847dfb9b121d66b2ba4))
+* suggest the recipients used before ([#172](https://github.com/ivanerricis/easysend/issues/172)) ([6a80970](https://github.com/ivanerricis/easysend/commit/6a80970c336508eb5f2428fbc928bc6a347e5da9))
+* tell people about expiring transfers, a full disk and a new app ([#170](https://github.com/ivanerricis/easysend/issues/170)) ([c0eb95c](https://github.com/ivanerricis/easysend/commit/c0eb95c93a135c3e4660170352c6261d35166889))
+
+
+### Bug Fixes
+
+* **api:** keep the logo and the button of the emails readable in dark mode ([#168](https://github.com/ivanerricis/easysend/issues/168)) ([2a892c2](https://github.com/ivanerricis/easysend/commit/2a892c2f03d4c311dfc83a02c83caa092e1b8b49))
+
 ## [0.9.0](https://github.com/ivanerricis/easysend/compare/v0.8.0...v0.9.0) (2026-12-28)
 
 
