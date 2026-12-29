@@ -149,6 +149,14 @@ export const ENDPOINT_DOCS: Readonly<Record<string, EndpointDoc>> = {
     summary: 'Regenerate the recovery codes',
     notes: 'Replaces all the previous codes. `CONFLICT` when 2FA is not enabled.',
   },
+  'me.recipients': {
+    summary: 'Addresses the user sent files to, most recent first',
+    notes: 'At most 50. An address is added when a transfer is sent to it by email.',
+  },
+  'me.forgetRecipient': {
+    summary: 'Stop suggesting an address',
+    notes: 'Not an error when it is not in the list.',
+  },
   'me.config': { summary: 'Upload limits and options for the transfer form' },
   'users.list': {
     summary: 'List users',

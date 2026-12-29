@@ -61,7 +61,7 @@ I file cifrati stanno di default sul disco locale (`STORAGE_DIR`). In alternativ
 ## 5. Condivisione
 Due modalità, entrambe con scadenza obbligatoria a scelta tra 3 giorni, 1 settimana, 1 mese:
 1. Link: URL condivisibile con token lungo e casuale (non indovinabile).
-2. Email: il mittente inserisce uno o più destinatari e un messaggio opzionale. Nodemailer invia il link.
+2. Email: il mittente inserisce uno o più destinatari e un messaggio opzionale. Nodemailer invia il link. Gli ultimi indirizzi usati (al massimo 50 per utente, visibili solo a lui e rimovibili) sono suggeriti sotto il campo.
 Opzioni per ogni trasferimento: password opzionale sul link (hash forte, mai in chiaro), limite massimo di download opzionale, revoca in qualsiasi momento da parte del proprietario.
 Notifica sempre attiva: il mittente riceve un'email al primo download di ogni trasferimento, senza possibilità di disattivarla. SMTP è quindi obbligatorio nel setup.
 I destinatari NON hanno bisogno di un account. La pagina di download mostra nome, dimensione, scadenza e conteggio dei download.

@@ -9,6 +9,7 @@ const TABLES = [
   'audit_log',
   'download_logs',
   'password_reset_tokens',
+  'recent_recipients',
   'recovery_codes',
   'sessions',
   'settings',
@@ -96,6 +97,7 @@ describe('migrations', () => {
       '0004_folders',
       '0005_migration_lease',
       '0006_expiry_notice',
+      '0007_recent_recipients',
     ]);
     expect(first.backupPath).toBeUndefined();
 
@@ -217,6 +219,7 @@ describe('migrations', () => {
       '0004_folders',
       '0005_migration_lease',
       '0006_expiry_notice',
+      '0007_recent_recipients',
     ]);
     expect(sqlite.prepare('SELECT last_seen_at, absolute_expires_at FROM sessions').get()).toEqual({
       last_seen_at: 0,
@@ -288,6 +291,7 @@ describe('migrations', () => {
       '0004_folders',
       '0005_migration_lease',
       '0006_expiry_notice',
+      '0007_recent_recipients',
     ]);
     expect(
       sqlite
@@ -346,17 +350,33 @@ describe('migrations', () => {
       )
       .run();
 
+    sqlite.exec(`
+      INSERT INTO transfers (id, owner_id, token, mode, expires_at, status, created_at) VALUES
+        ('t2', 'u1', 'tok2', 'email', 100, 'expired', 7), ('t3', 'u1', 'tok3', 'email', 100, 'uploading', 9);
+      INSERT INTO transfer_recipients (id, transfer_id, email) VALUES
+        ('r1', 't1', 'x@y.z'), ('r2', 't2', 'x@y.z'), ('r3', 't3', 'draft@y.z');
+    `);
+
     const result = await runMigrations(sqlite, {
       migrationsFolder: full,
       backupDir,
       logger: silentLogger,
     });
-    expect(result.applied).toEqual(['0004_folders', '0005_migration_lease', '0006_expiry_notice']);
+    expect(result.applied).toEqual([
+      '0004_folders',
+      '0005_migration_lease',
+      '0006_expiry_notice',
+      '0007_recent_recipients',
+    ]);
     expect(result.backupPath).toBeDefined();
     expect(sqlite.prepare('SELECT original_name, path FROM transfer_files').get()).toEqual({
       original_name: 'a.txt',
       path: '',
     });
+    // 0007 starts from the addresses of the transfers already sent.
+    expect(sqlite.prepare('SELECT * FROM recent_recipients').all()).toEqual([
+      { user_id: 'u1', email: 'x@y.z', last_used_at: 7 },
+    ]);
     expect(sqlite.prepare('SELECT file_name, path FROM uploads').get()).toEqual({
       file_name: 'b.txt',
       path: '',
@@ -404,6 +424,7 @@ describe('migrations', () => {
       '0004_folders',
       '0005_migration_lease',
       '0006_expiry_notice',
+      '0007_recent_recipients',
     ]);
     expect(result.backupPath).toBeDefined();
     expect(sqlite.prepare('SELECT id, storage, storage_name FROM transfer_files').get()).toEqual({

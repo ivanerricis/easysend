@@ -64,6 +64,12 @@ export const userSchema = z.object({
 export type User = z.infer<typeof userSchema>;
 
 // ---- /me ---------------------------------------------------------------------
+export const recentRecipientsResponseSchema = z.object({ items: z.array(z.string()) });
+export type RecentRecipientsResponse = z.infer<typeof recentRecipientsResponseSchema>;
+
+export const forgetRecipientRequestSchema = z.object({ email: emailSchema });
+export type ForgetRecipientRequest = z.infer<typeof forgetRecipientRequestSchema>;
+
 export const meResponseSchema = z.object({
   user: userSchema,
   usedBytes: byteSizeSchema,

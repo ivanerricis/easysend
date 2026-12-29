@@ -3,6 +3,7 @@ import type {
   ConfigResponse,
   MeResponse,
   ReauthRequest,
+  RecentRecipientsResponse,
   RecoveryCodesResponse,
   TwoFactorEnableRequest,
   TwoFactorSetupRequest,
@@ -19,6 +20,8 @@ const api = createApi([
   'me.2faEnable',
   'me.2faDisable',
   'me.recoveryCodes',
+  'me.recipients',
+  'me.forgetRecipient',
   'me.config',
 ] as const);
 
@@ -55,6 +58,15 @@ export function disable2fa(body: ReauthRequest): Promise<void> {
 /** Regenerates the recovery codes (the old ones stop working). */
 export function regenerateRecoveryCodes(body: ReauthRequest): Promise<RecoveryCodesResponse> {
   return api.call('me.recoveryCodes', { body });
+}
+
+/** Addresses the user sent files to, most recent first. */
+export function getRecentRecipients(): Promise<RecentRecipientsResponse> {
+  return api.call('me.recipients');
+}
+
+export function forgetRecipient(email: string): Promise<void> {
+  return api.call('me.forgetRecipient', { body: { email } });
 }
 
 /** Upload limits, chunk size and expiry options. */

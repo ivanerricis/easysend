@@ -39,6 +39,7 @@ export const queryKeys = {
   publicSettings: ['public-settings'] as const,
   me: ['me'] as const,
   config: ['config'] as const,
+  recipients: ['recipients'] as const,
   transfers: {
     all: ['transfers'] as const,
     list: (query?: object) => ['transfers', 'list', query ?? {}] as const,
@@ -83,6 +84,7 @@ export function invalidateTransferData(queryClient: QueryClient): void {
   for (const queryKey of [
     queryKeys.transfers.all,
     queryKeys.me,
+    queryKeys.recipients,
     queryKeys.admin.transfersAll,
     queryKeys.admin.usersAll,
     queryKeys.admin.storage,

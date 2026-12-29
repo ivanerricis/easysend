@@ -85,7 +85,9 @@
     "noText": "None",
     "noPassword": "None",
     "passwordSet": "Set",
-    "noLimit": "Unlimited"
+    "noLimit": "Unlimited",
+    "recentRecipients": "Recent recipients",
+    "forgetRecipient": "Stop suggesting {{email}}"
   },
   "progress": {
     "pickAgain": "The browser no longer has these files, sent in an earlier visit. Select them again to resend them: {{files}}.",

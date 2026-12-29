@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { RecentRecipients } from './RecentRecipients';
 import { addAddresses, type TransferFormValues } from './form';
 
 interface OptionsFieldsProps {
@@ -109,6 +110,7 @@ function Recipients({
         {t(phone ? 'transfers.new.recipientsHintShort' : 'transfers.new.recipientsHint')}
       </FieldDescription>
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+      <RecentRecipients form={form} disabled={disabled} />
       {recipients.length > 0 ? (
         <ul className="flex flex-wrap gap-2" aria-label={t('transfers.new.recipientsList')}>
           {recipients.map((email) => (
@@ -232,7 +234,7 @@ export function OptionsFields({ form, config, disabled }: OptionsFieldsProps) {
           control={control}
           name="mode"
           render={({ field }) => (
-            <FieldSet>
+            <FieldSet className="min-w-0">
               <FieldLegend className={HEADING}>{t('transfers.new.mode')}</FieldLegend>
               <SegmentedField
                 id="mode"
@@ -267,7 +269,7 @@ export function OptionsFields({ form, config, disabled }: OptionsFieldsProps) {
         control={control}
         name="expiresIn"
         render={({ field }) => (
-          <FieldSet>
+          <FieldSet className="min-w-0">
             <FieldLegend className={HEADING}>{t('transfers.new.expiry')}</FieldLegend>
             <SegmentedField
               id="expiry"

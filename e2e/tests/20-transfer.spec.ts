@@ -231,6 +231,14 @@ test('email mode: recipient gets the link, sender is told about the first downlo
   expect(notice.Subject).toContain('Per Chiara');
   // Only one notification, whatever the number of downloads.
   expect(extractUrl(notice, /\/transfers\//)).toContain('/transfers/');
+
+  // The address is one tap away the next time.
+  await page.goto('/');
+  await page.getByRole('radio', { name: /Invia per email/ }).click();
+  await expect(page.getByRole('button', { name: `Non suggerire più ${recipient}` })).toBeVisible();
+  await checkA11y(page, 'new-transfer-recent-recipients');
+  await page.getByRole('button', { name: recipient, exact: true }).click();
+  await expect(page.getByRole('button', { name: `Rimuovi ${recipient}` })).toBeVisible();
 });
 
 test('download limit: the second download is refused', async ({ page, newSession }) => {

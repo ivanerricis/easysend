@@ -9,6 +9,7 @@ import {
   type UpdateTransferRequest,
 } from '@easysend/shared';
 import { auditRequest, type AuditAction } from '../audit.js';
+import { rememberRecipients } from '../users/recipients.js';
 import { normalizeEmail } from '../users/service.js';
 import { nowSeconds } from '../clock.js';
 import type { AppContext } from '../context.js';
@@ -137,6 +138,7 @@ export function transfersRouter(ctx: AppContext): Router {
         .where(eq(transfers.id, row.id))
         .returning()
         .get();
+      rememberRecipients(tx, row, now);
       auditTransfer(req, 'transfer.finalized', row, { mode: row.mode, files: fileCount }, tx);
       return updated;
     });
