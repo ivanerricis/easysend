@@ -15,7 +15,7 @@ Ogni utente può aggiungere una o più passkey dal proprio profilo (sezione Pass
 
 - Per aggiungerne una servono la password e, se la verifica in due passaggi è attiva, un codice.
 - Una passkey vale solo per l'indirizzo pubblico con cui è stata creata: se cambi dominio le passkey esistenti smettono di funzionare. Si accede con la password e se ne aggiungono di nuove.
-- Serve un nome di dominio: con un indirizzo IP non sono disponibili. Non lo sono nemmeno nell'app Android, dove si accede con la password.
+- Serve un nome di dominio: con un indirizzo IP non sono disponibili. L'app Android ha [passkey proprie](./android-app#impronta).
 - Vengono eliminate quando la password viene reimpostata dal link via email e quando un admin azzera la verifica in due passaggi dell'utente. Il cambio della password dal profilo le conserva.
 - Se perdi un dispositivo, rimuovi la sua passkey dal profilo.
 

@@ -102,6 +102,11 @@ const runnerEventSchema = z.discriminatedUnion('type', [
 /** `request`: the upload request the current upload is for, null for a transfer of the account. */
 const busySchema = z.object({ request: optional(z.string()).transform((value) => value ?? null) });
 
+/** Why the app has no passkey to answer with. */
+const passkeyErrorSchema = z
+  .enum(['cancelled', 'duplicate', 'address', 'none', 'unavailable', 'other'])
+  .catch('other');
+
 const appMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('state'),
@@ -118,6 +123,13 @@ const appMessageSchema = z.discriminatedUnion('type', [
     unreadable: z.array(z.string()),
   }),
   z.object({ type: z.literal('shared'), files: listOf(appFileSchema) }),
+  z.object({
+    type: z.literal('passkey'),
+    request: z.string(),
+    credential: optional(z.unknown()),
+    error: optional(passkeyErrorSchema),
+  }),
+  z.object({ type: z.literal('lock'), available: z.boolean(), enabled: z.boolean() }),
 ]);
 
 export type AppFile = z.infer<typeof appFileSchema>;
@@ -125,6 +137,7 @@ export type AppError = z.infer<typeof appErrorSchema>;
 export type AppMessage = z.infer<typeof appMessageSchema>;
 export type AppRunnerEvent = z.infer<typeof runnerEventSchema>;
 export type AppBusy = z.infer<typeof busySchema>;
+export type AppLockState = Pick<Extract<AppMessage, { type: 'lock' }>, 'available' | 'enabled'>;
 export type PickKind = 'files' | 'folder';
 
 export type PageMessage =
@@ -142,6 +155,10 @@ export type PageMessage =
   | { type: 'retry'; files?: string[] | undefined }
   | { type: 'share'; url: string; title?: string | undefined }
   | { type: 'saveText'; name: string; text: string }
+  | { type: 'passkeyCreate'; request: string; options: unknown }
+  | { type: 'passkeyGet'; request: string; options: unknown }
+  | { type: 'passkeyForget'; credentialId: string }
+  | { type: 'lock'; enable?: boolean }
   | { type: 'theme'; background: string; dark: boolean };
 
 /** The message the app sent, or null when it is malformed or unknown. */
@@ -182,9 +199,16 @@ export interface NativeApp {
   subscribe: (listener: (message: AppMessage) => void) => () => void;
   /** Opens the system picker. */
   pick: (kind: PickKind) => Promise<{ files: AppFile[]; unreadable: string[] }>;
+  /** Asks for a passkey of this phone, with the options of WebAuthn in their JSON form. */
+  passkey: (
+    type: 'passkeyCreate' | 'passkeyGet',
+    options: unknown,
+  ) => Promise<Extract<AppMessage, { type: 'passkey' }>>;
 }
 
-let picks = 0;
+let requests = 0;
+// Not `randomUUID`: a server can be reached over plain HTTP. The time tells reloads apart.
+const nextRequest = () => `${Date.now()}-${(requests += 1)}`;
 
 /** The app that shows this page, or null in a browser. */
 export function nativeApp(): NativeApp | null {
@@ -202,8 +226,7 @@ export function nativeApp(): NativeApp | null {
   };
   const pick: NativeApp['pick'] = (kind) =>
     new Promise((resolve) => {
-      // Not `randomUUID`: a server can be reached over plain HTTP. The time tells reloads apart.
-      const request = `${Date.now()}-${(picks += 1)}`;
+      const request = nextRequest();
       const unsubscribe = subscribe((message) => {
         if (message.type !== 'picked' || message.request !== request) return;
         unsubscribe();
@@ -211,14 +234,24 @@ export function nativeApp(): NativeApp | null {
       });
       send({ type: 'pick', request, kind });
     });
-  return { send, subscribe, pick };
+  const passkey: NativeApp['passkey'] = (type, options) =>
+    new Promise((resolve) => {
+      const request = nextRequest();
+      const unsubscribe = subscribe((message) => {
+        if (message.type !== 'passkey' || message.request !== request) return;
+        unsubscribe();
+        resolve(message);
+      });
+      send({ type, request, options });
+    });
+  return { send, subscribe, pick, passkey };
 }
 
 /**
  * The last version whose Android app differs from the one before: older apps are told to update.
  * Raise it to the next release together with every change to the app that people should get.
  */
-export const APP_CHANGED_IN = '0.10.0';
+export const APP_CHANGED_IN = '0.11.0';
 export const APP_DOWNLOAD_URL = 'https://github.com/ivanerricis/easysend/releases/latest';
 
 /** Version of the app that shows this page. 0.9.0 was the only one that did not say it. */
@@ -231,12 +264,17 @@ export function nativeAppForRequests(): NativeApp | null {
   return appVersion() ? nativeApp() : null;
 }
 
+const olderThan = (version: string) =>
+  (appVersion() ?? '0.9.0').localeCompare(version, 'en', { numeric: true }) < 0;
+
+/** The app, when it has its own passkeys and can lock itself. */
+export function nativeAppForPasskeys(): NativeApp | null {
+  return olderThan('0.11.0') ? null : nativeApp();
+}
+
 /** True inside an app older than `APP_CHANGED_IN`. */
 export function appUpdateAvailable(): boolean {
-  return (
-    nativeApp() !== null &&
-    (appVersion() ?? '0.9.0').localeCompare(APP_CHANGED_IN, 'en', { numeric: true }) < 0
-  );
+  return nativeApp() !== null && olderThan(APP_CHANGED_IN);
 }
 
 /** The page background as `#rrggbb`, or null when it cannot be read. */

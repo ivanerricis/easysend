@@ -35,6 +35,14 @@ sealed interface PageMessage {
     /** A text to save as a file; [name] is safe. Not a data class: the text must never be printed. */
     class SaveText(val name: String, val text: String) : PageMessage
 
+    /** `options` of WebAuthn, in their JSON form. */
+    class PasskeyCreate(val request: String, val options: JSONObject) : PageMessage
+    class PasskeyGet(val request: String, val options: JSONObject) : PageMessage
+    data class PasskeyForget(val credentialId: String) : PageMessage
+
+    /** Asks for the state of the lock; [enable] changes it first. */
+    data class Lock(val enable: Boolean?) : PageMessage
+
     companion object {
         private const val MAX_TEXT_BYTES = 100 * 1024
         private val requestToken = Regex("^[A-Za-z0-9_-]{1,200}$")
@@ -62,6 +70,10 @@ sealed interface PageMessage {
                 "logout" -> Logout
                 "changeServer" -> ChangeServer
                 "saveText" -> saveText(json)
+                "passkeyCreate" -> passkey(json, ::PasskeyCreate)
+                "passkeyGet" -> passkey(json, ::PasskeyGet)
+                "passkeyForget" -> (json.opt("credentialId") as? String)?.let(::PasskeyForget)
+                "lock" -> Lock(json.opt("enable") as? Boolean)
                 else -> null
             }
         }
@@ -111,6 +123,11 @@ sealed interface PageMessage {
             val text = json.opt("text") as? String ?: return null
             if (text.length > MAX_TEXT_BYTES || text.toByteArray().size > MAX_TEXT_BYTES) return null
             return SaveText(name, text)
+        }
+
+        private fun passkey(json: JSONObject, create: (String, JSONObject) -> PageMessage): PageMessage? {
+            val request = json.opt("request") as? String ?: return null
+            return create(request, json.optJSONObject("options") ?: return null)
         }
 
         private fun ids(value: Any?): List<String>? {

@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -24,6 +25,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
+import androidx.core.view.isVisible
+import io.github.ivanerricis.easysend.auth.Answer
+import io.github.ivanerricis.easysend.auth.PasskeyAnswer
+import io.github.ivanerricis.easysend.auth.Passkeys
+import io.github.ivanerricis.easysend.auth.Prompt
+import io.github.ivanerricis.easysend.auth.hasScreenLock
 import io.github.ivanerricis.easysend.bridge.Bridge
 import io.github.ivanerricis.easysend.bridge.BridgeHost
 import io.github.ivanerricis.easysend.files.Documents
@@ -43,6 +50,7 @@ import io.github.ivanerricis.easysend.web.PageEvents
 import io.github.ivanerricis.easysend.web.PagePolicy
 import io.github.ivanerricis.easysend.web.Target
 import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /** The pages of the server in a WebView. */
@@ -60,6 +68,7 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     private lateinit var root: ViewGroup
     private lateinit var container: FrameLayout
     private lateinit var errorPanel: View
+    private lateinit var lockPanel: View
 
     private var web: WebView? = null
     private var origin: String? = null
@@ -67,7 +76,14 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
 
     /** Address of a link to open, until the server is known. */
     private var pendingLink: String? = null
+    private var errorShown = false
     private var errorMessage = R.string.error_unreachable
+
+    /** The lock asks by itself once each time the app comes back; then it takes the button. */
+    private var unlockAsked = false
+    private var unlocking = false
+    private val prompt = Prompt(this)
+    private val passkeys by lazy { Passkeys(this, app.passkeys) }
 
     /** Background and darkness the page asked for. */
     private var pageTheme: Pair<Int, Boolean>? = null
@@ -85,9 +101,10 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         setContentView(R.layout.activity_main)
         root = findViewById(android.R.id.content)
         container = findViewById(R.id.web_container)
-        addErrorPanel()
+        addPanels()
         padForSystemBars(root)
-        showTheme()
+        hideFromRecents()
+        showPanels()
         bridge = Bridge(app, this)
         onBackPressedDispatcher.addCallback(this, back)
 
@@ -114,11 +131,10 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         theme.applyStyle(R.style.Theme_EasySend, true)
         window.setBackgroundDrawableResource(R.color.background)
         web?.setBackgroundColor(getColor(R.color.background))
-        val visibility = errorPanel.visibility
         root.removeView(errorPanel)
-        addErrorPanel()
-        errorPanel.visibility = visibility
-        showTheme()
+        root.removeView(lockPanel)
+        addPanels()
+        showPanels()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -130,6 +146,8 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     override fun onStart() {
         super.onStart()
         app.isOnScreen = true
+        app.lock.returned()
+        showPanels()
         app.uploads.onVisible()
     }
 
@@ -141,6 +159,7 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
             saved != origin -> showServer(saved, null)
         }
         if (saved != null) openLink()
+        if (saved != null && isLocked() && !unlockAsked) unlock()
     }
 
     override fun onPause() {
@@ -151,6 +170,9 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
 
     override fun onStop() {
         app.isOnScreen = false
+        app.lock.left()
+        // The PIN screen of the system stops the activity too: closing it must not ask again.
+        if (!unlocking) unlockAsked = false
         super.onStop()
     }
 
@@ -335,6 +357,63 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     override fun chooseFiles(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams) =
         chooser.show(callback, params)
 
+    override fun createPasskey(options: JSONObject, origin: String, onAnswer: (PasskeyAnswer) -> Unit) =
+        passkeys.create(options, origin, onAnswer)
+
+    override fun getPasskey(options: JSONObject, origin: String, onAnswer: (PasskeyAnswer) -> Unit) =
+        passkeys.get(options, origin, onAnswer)
+
+    override fun forgetPasskey(credentialId: String, origin: String) = passkeys.forget(credentialId, origin)
+
+    // The page only asks: whoever holds the phone has to prove who they are, also to turn it off.
+    override fun lock(enable: Boolean?, onState: (available: Boolean, enabled: Boolean) -> Unit) {
+        fun tell() = onState(hasScreenLock(), app.prefs.lock && hasScreenLock())
+        if (enable == null || enable == app.prefs.lock || !hasScreenLock()) return tell()
+        val title = getText(if (enable) R.string.lock_turn_on else R.string.lock_turn_off)
+        prompt.ask(title, null, null) { answer ->
+            if (answer is Answer.Yes) {
+                app.lock.unlock()
+                app.prefs.lock = enable
+                hideFromRecents()
+            }
+            tell()
+        }
+    }
+
+    /** Without a screen lock on the phone there is nothing to ask for: nobody is kept out. */
+    private fun isLocked() = app.lock.isLocked && hasScreenLock()
+
+    private fun unlock() {
+        unlockAsked = true
+        unlocking = true
+        prompt.ask(getText(R.string.lock_unlock), null, null) { answer ->
+            unlocking = false
+            // Closed because the app was left: it asks again on the way back.
+            if (!app.isOnScreen) unlockAsked = false
+            if (answer !is Answer.Yes) return@ask
+            app.lock.unlock()
+            showPanels()
+        }
+    }
+
+    /** With the lock on, the recent apps do not show the page. */
+    private fun hideFromRecents() {
+        val hidden = app.prefs.lock
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> setRecentsScreenshotEnabled(!hidden)
+            // It also forbids the screenshots, but nothing else exists.
+            hidden -> window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            else -> window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    private fun addPanels() {
+        addErrorPanel()
+        lockPanel = layoutInflater.inflate(R.layout.view_lock, root, false)
+        lockPanel.findViewById<View>(R.id.lock_unlock).setOnClickListener { unlock() }
+        root.addView(lockPanel)
+    }
+
     private fun addErrorPanel() {
         errorPanel = layoutInflater.inflate(R.layout.view_error, root, false)
         errorPanel.findViewById<TextView>(R.id.error_message).setText(errorMessage)
@@ -343,16 +422,23 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         root.addView(errorPanel)
     }
 
-    /** The panel takes the place of the page, which is not drawn under it. */
     private fun showError(shown: Boolean) {
-        errorPanel.visibility = if (shown) View.VISIBLE else View.GONE
-        container.visibility = if (shown) View.INVISIBLE else View.VISIBLE
+        errorShown = shown
+        showPanels()
+    }
+
+    /** A panel takes the place of the page, which is not drawn under it. The lock comes first. */
+    private fun showPanels() {
+        val locked = isLocked()
+        lockPanel.visibility = if (locked) View.VISIBLE else View.GONE
+        errorPanel.visibility = if (errorShown && !locked) View.VISIBLE else View.GONE
+        container.visibility = if (errorShown || locked) View.INVISIBLE else View.VISIBLE
         showTheme()
     }
 
-    /** The colours of the page; those of the system until it says them and under the error panel. */
+    /** The colours of the page; those of the system until it says them and under a panel. */
     private fun showTheme() {
-        val page = pageTheme?.takeIf { errorPanel.visibility != View.VISIBLE }
+        val page = pageTheme?.takeIf { container.isVisible }
         root.setBackgroundColor(page?.first ?: getColor(R.color.background))
         styleSystemBars(page?.second ?: isNight())
     }

@@ -93,7 +93,7 @@ export function useNativeUploadSession<C>(app: NativeApp | null, options: Native
         if (!forgotten.current) apply(message.event, false);
         return;
       }
-      if (message.type === 'picked') return;
+      if (message.type !== 'state' && message.type !== 'shared') return;
       if (message.type === 'state') {
         forgotten.current = false;
         dispatch({ type: 'reset' });

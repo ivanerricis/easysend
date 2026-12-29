@@ -35,6 +35,18 @@ In any app (gallery, files, recorder) select the files, tap **Share** and choose
 
 You may also have EasySend [installed from Chrome](./sending-files#from-the-android-share-menu). That is the web app, a different thing: it needs its page open while it uploads, and the Share menu then shows two entries named EasySend. Keep only one of the two.
 
+## Fingerprint
+
+Both need the server and the app at version 0.11.0 or later, and a screen lock on the phone.
+
+**Signing in.** After the first sign in with your password, open **More → Profile → Passkeys** and add one. From then on "Sign in with a passkey" only asks for your fingerprint, face or phone PIN (on Android 10 fingerprint or face only). The server can be private, but it needs a domain name (not an IP address), and the app must be connected to its public address. The passkey:
+
+- stays in the app on that phone: it is not shared with the browser or with other phones, which need their own;
+- is kept when you sign out, and deleted when you uninstall the app or change server. Remove it from your profile then, and add a new one;
+- can be cancelled by Android when you add a new fingerprint or remove the screen lock: sign in with the password and add it again.
+
+**App lock.** Turn on **More → Profile → App lock** to be asked for fingerprint, face or phone PIN when you open the app, or come back to it after a minute. Uploads in progress go on, and the page is hidden in the recent apps. On Android 12 and earlier you cannot take screenshots of the app while the lock is on. Without a screen lock on the phone the app opens normally.
+
 ## Change server
 
 Any of these:
@@ -55,4 +67,4 @@ With a server older than 0.9.0 the app works as a browser would: you can upload,
 
 ## What is not there
 
-No Play Store, no iOS app, no automatic update. [Passkeys](./security#passkeys) only work in the browser: in the app you sign in with the password.
+No Play Store, no iOS app, no automatic update.

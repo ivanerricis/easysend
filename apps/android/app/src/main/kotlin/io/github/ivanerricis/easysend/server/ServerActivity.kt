@@ -117,6 +117,7 @@ class ServerActivity : ComponentActivity() {
         busy(true)
         app.files.clear()
         app.shares.clear()
+        app.passkeys.clear()
         app.uploads.command {
             clear()
             app.uploads.forgetIfGone()

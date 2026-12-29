@@ -15,7 +15,7 @@ Every user can add one or more passkeys in their profile (Passkeys section, 10 a
 
 - Adding one takes the password and, when two-factor authentication is on, a code.
 - A passkey only works at the public address it was created for: if you change the domain, the existing passkeys stop working. Sign in with the password and add new ones.
-- A domain name is required: with an IP address passkeys are not available. They are not available in the Android app either, where you sign in with the password.
+- A domain name is required: with an IP address passkeys are not available. The Android app keeps [its own passkeys](./android-app#fingerprint).
 - They are deleted when the password is reset through the email link and when an admin resets the two-factor authentication of the user. Changing the password in the profile keeps them.
 - If you lose a device, remove its passkey from your profile.
 

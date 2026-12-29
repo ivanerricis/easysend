@@ -24,6 +24,8 @@ export function PasskeyLogin({ onDone }: { onDone: (user: User) => void }) {
       setPending(false);
       if (!(e instanceof PasskeyError)) setError(apiErrorText(t, e));
       else if (e.failure === 'address') setError(t('common.passkeys.wrongAddress'));
+      else if (e.failure === 'none') setError(t('auth.passkeyNone'));
+      else if (e.failure === 'unavailable') setError(t('common.passkeys.noScreenLock'));
       else if (e.failure !== 'cancelled') setError(t('common.passkeys.failed'));
     }
   };

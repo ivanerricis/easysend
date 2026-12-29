@@ -38,6 +38,13 @@
     <string name="link_other_server">Questo link è di un altro server.</string>
     <string name="share_unsupported">EasySend può inviare solo file.</string>
     <string name="share_waiting">I file verranno aggiunti quando chiudi l\'invio in corso.</string>
+    <string name="passkey_create">Aggiungi una passkey</string>
+    <string name="passkey_sign_in">Accedi a EasySend</string>
+    <string name="passkey_choose">Scegli l\'account</string>
+    <string name="lock_title">EasySend è bloccato</string>
+    <string name="lock_unlock">Sblocca</string>
+    <string name="lock_turn_on">Attiva il blocco</string>
+    <string name="lock_turn_off">Disattiva il blocco</string>
     <plurals name="files">
         <item quantity="one">%d file</item>
         <item quantity="many">%d file</item>

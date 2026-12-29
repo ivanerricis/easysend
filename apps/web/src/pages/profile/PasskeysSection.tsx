@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { createPasskey, deletePasskey, getPasskeys, startPasskey } from '@/lib/api/me';
 import { errorMessage, hasErrorCode } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
+import { nativeApp } from '@/lib/native-app';
 import { notifyError, notifySuccess } from '@/lib/toast';
 import {
   PasskeyError,
@@ -93,6 +94,8 @@ function AddPanel({ onAdded, onCancel }: { onAdded: () => void; onCancel: () => 
             cancelled: t('profile.passkeys.cancelled'),
             duplicate: t('profile.passkeys.duplicate'),
             address: t('common.passkeys.wrongAddress'),
+            none: t('common.passkeys.failed'),
+            unavailable: t('common.passkeys.noScreenLock'),
             other: t('common.passkeys.failed'),
           }[error.failure],
         );
@@ -111,7 +114,9 @@ function AddPanel({ onAdded, onCancel }: { onAdded: () => void; onCancel: () => 
 
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-4">
-      <p className="text-muted-foreground text-sm">{t('profile.passkeys.addHelp')}</p>
+      <p className="text-muted-foreground text-sm">
+        {t(nativeApp() ? 'profile.passkeys.addHelpApp' : 'profile.passkeys.addHelp')}
+      </p>
       <FormErrorSummary errors={errors} submitCount={submitCount} idPrefix="passkey" />
       <TextField
         control={control}
@@ -238,7 +243,9 @@ export function PasskeysSection() {
         {query.data && !query.data.available ? (
           <p className="text-muted-foreground text-sm">{t('errors.PASSKEY_UNAVAILABLE')}</p>
         ) : !passkeysSupported() ? (
-          <p className="text-muted-foreground text-sm">{t('profile.passkeys.unsupported')}</p>
+          <p className="text-muted-foreground text-sm">
+            {t(nativeApp() ? 'profile.passkeys.unsupportedApp' : 'profile.passkeys.unsupported')}
+          </p>
         ) : query.data && !adding ? (
           <Button type="button" variant="outline" onClick={() => setAdding(true)}>
             <Plus aria-hidden="true" />
