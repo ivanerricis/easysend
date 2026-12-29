@@ -42,7 +42,11 @@ export function RecentRecipients({
   // The button that had the focus goes away: the field is where the person goes on.
   const focusInput = () => document.getElementById(fieldId('recipients'))?.focus();
   return (
-    <ul className="flex flex-wrap gap-2" aria-label={t('transfers.new.recentRecipients')}>
+    // Contained: a long address is cut short instead of making the form wider than the phone.
+    <ul
+      className="flex flex-wrap gap-2 contain-inline-size"
+      aria-label={t('transfers.new.recentRecipients')}
+    >
       {shown.map((email) => (
         <li key={email} className="flex max-w-full items-center rounded-md border">
           <Button

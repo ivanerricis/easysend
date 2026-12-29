@@ -234,7 +234,7 @@ export function OptionsFields({ form, config, disabled }: OptionsFieldsProps) {
           control={control}
           name="mode"
           render={({ field }) => (
-            <FieldSet className="min-w-0">
+            <FieldSet>
               <FieldLegend className={HEADING}>{t('transfers.new.mode')}</FieldLegend>
               <SegmentedField
                 id="mode"
@@ -269,7 +269,7 @@ export function OptionsFields({ form, config, disabled }: OptionsFieldsProps) {
         control={control}
         name="expiresIn"
         render={({ field }) => (
-          <FieldSet className="min-w-0">
+          <FieldSet>
             <FieldLegend className={HEADING}>{t('transfers.new.expiry')}</FieldLegend>
             <SegmentedField
               id="expiry"
