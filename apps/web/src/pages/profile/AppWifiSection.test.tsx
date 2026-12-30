@@ -26,6 +26,24 @@ describe('upload only over Wi-Fi', () => {
     expect(app.sentOf('wifi')).toHaveLength(0);
   });
 
+  it('tells it also after the files are sent, when nothing can be paused', () => {
+    const app = emulateApp({ version: '0.12.0' });
+    renderWithProviders(
+      <UploadProgressPanel
+        state={{ ...initialSessionState, phase: 'processing' }}
+        onPause={vi.fn()}
+        onResume={vi.fn()}
+        onCancel={vi.fn()}
+        onRetry={vi.fn()}
+        onBack={vi.fn()}
+        background
+      />,
+    );
+    app.emit({ type: 'wifi', enabled: true, waiting: true });
+    expect(screen.getByRole('button', { name: 'Use mobile data too' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+  });
+
   it('tells why an upload waits, and lets it go on', () => {
     const app = emulateApp({ version: '0.12.0' });
     renderWithProviders(

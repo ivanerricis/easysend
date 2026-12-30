@@ -613,6 +613,23 @@ class UploadManagerTest {
     }
 
     @Test
+    fun `pause and cancel work before the first run`() {
+        val manager = harness.manager()
+        val a = phone.add("a.bin", 1500)
+        manager.create(harness.request(a))
+        manager.pause()
+        assertEquals("paused", manager.status()!!.phase)
+        assertEquals(RunOutcome.IDLE, manager.run())
+        assertTrue(manager.resume())
+        assertEquals(RunOutcome.DONE, manager.run())
+        harness.assertStored(a)
+        manager.dismiss()
+        manager.create(harness.request(a))
+        manager.cancel()
+        assertNull(manager.status())
+    }
+
+    @Test
     fun `pause during a creation waits for its answer and keeps the address`() {
         val manager = harness.manager()
         val a = phone.add("a.bin", 1500)

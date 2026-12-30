@@ -291,9 +291,8 @@ export function UploadProgressPanel({
   const busy =
     state.phase === 'processing' || state.phase === 'finalizing' || state.phase === 'creating';
   const canControl = state.phase === 'uploading' || state.phase === 'paused';
-  // The app holds the files back on mobile data, before the draft too.
-  const waitingForWifi =
-    wifi?.waiting === true && (state.phase === 'creating' || state.phase === 'uploading');
+  // On mobile data the app may not run at all, whatever is left to do.
+  const waitingForWifi = wifi?.waiting === true && (busy || uploading);
   const hasDraft = state.transferId !== null;
   const toPick =
     state.phase === 'error' ? state.files.filter((f) => f.status === 'error' && f.needsPick) : [];
@@ -408,7 +407,7 @@ export function UploadProgressPanel({
             )}
           </>
         ) : null}
-        {canControl || waitingForWifi ? (
+        {canControl || (waitingForWifi && state.phase === 'creating') ? (
           <>
             {state.phase === 'paused' ? (
               <Button type="button" onClick={onResume}>
