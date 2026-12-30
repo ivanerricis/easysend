@@ -52,10 +52,10 @@ class UploadJobService : JobService() {
     companion object {
         const val ID = 1
 
-        fun schedule(context: Context, jobs: JobScheduler, uris: List<Uri>, bytesLeft: Long) {
+        fun schedule(context: Context, jobs: JobScheduler, uris: List<Uri>, bytesLeft: Long, wifiOnly: Boolean) {
             val builder = JobInfo.Builder(ID, ComponentName(context, UploadJobService::class.java))
                 .setUserInitiated(true)
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setRequiredNetworkType(if (wifiOnly) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
                 .setEstimatedNetworkBytes(JobInfo.NETWORK_BYTES_UNKNOWN.toLong(), bytesLeft.coerceAtLeast(1))
             val clip = GrantedFiles.clip(uris)
             if (clip != null) builder.setClipData(clip, Intent.FLAG_GRANT_READ_URI_PERMISSION)

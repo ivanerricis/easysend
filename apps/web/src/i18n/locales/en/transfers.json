@@ -138,6 +138,11 @@
       "error": "The transfer was interrupted.",
       "fileDone": "{{name}} uploaded.",
       "percent": "{{percent}}% uploaded."
+    },
+    "wifi": {
+      "title": "Waiting for Wi-Fi",
+      "text": "You are on a metered network and chose to send only over Wi-Fi. The upload goes on by itself.",
+      "useMobile": "Use mobile data too"
     }
   },
   "success": {

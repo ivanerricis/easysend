@@ -107,5 +107,10 @@
     "description": "Asks for the fingerprint, face or PIN of the phone when you open the app or come back after a minute. Uploads in progress go on.",
     "label": "Ask when the app opens",
     "unavailable": "Set a screen lock in the settings of the phone first."
+  },
+  "appWifi": {
+    "title": "Upload only over Wi-Fi",
+    "description": "On mobile data the uploads wait, and go on by themselves when Wi-Fi is back. A hotspot marked as metered counts as mobile data.",
+    "label": "Send only over Wi-Fi"
   }
 }

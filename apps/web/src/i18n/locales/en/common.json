@@ -156,7 +156,17 @@
     "title": "New version of the app",
     "text": "Download the APK file from the page that opens and install it over this one: address and login stay.",
     "download": "Download the app",
-    "dismiss": "Not now"
+    "dismiss": "Not now",
+    "textInApp": "The app downloads it and Android asks you to confirm. Then open it again: address and sign in stay.",
+    "update": "Update the app",
+    "updating": "Downloading…",
+    "problem": {
+      "busy": "An upload is not over: update when it is finished.",
+      "permission": "Allow EasySend to install apps in the screen that has opened, then press \"Update the app\" again.",
+      "current": "The app is already the latest version available.",
+      "network": "The download failed. Try again in a while, or download the file from the release page.",
+      "failed": "The update failed. You can download the file from the release page."
+    }
   },
   "appBusy": {
     "title": "An upload is already going on",

@@ -23,7 +23,13 @@ Type the address of your server, the same you use in the browser (for example `s
 
 Choose the files or a folder on **Send files** and create the link. The upload runs in the background with a notification that shows its progress; on Android 13 or later the app asks to show notifications at the first upload, and uploads even if you say no. Without a network it waits and then carries on. If Android stops the app, the upload starts again on its own. After a restart of the phone, or if you force the app to stop, open it again: the upload goes on from where it was. Files that came from the Share menu must then be picked once more, because Android withdraws the permission to read them.
 
-This also goes for whoever opens the link of a [file request](./receiving-files) in the app: the upload goes on in the background, but it has to end within 12 hours. The app does one upload at a time.
+### Only over Wi-Fi
+
+Turn on **More → Profile → Upload only over Wi-Fi** to save mobile data (server and app from version 0.12.0). On mobile data the upload waits, the notification and the page say so, and it goes on by itself when Wi-Fi is back. If you do not want to wait, tap **Use mobile data too** on the upload page: it turns the option off. A hotspot that Android treats as metered counts as mobile data. Downloads and pages are not limited.
+
+### File requests
+
+Background upload also works for whoever opens the link of a [file request](./receiving-files) in the app: the upload goes on in the background, but it has to end within 12 hours. The app does one upload at a time.
 
 ## Opening links in the app
 
@@ -34,6 +40,10 @@ The links of the server open in the browser. At the bottom of the download, file
 In any app (gallery, files, recorder) select the files, tap **Share** and choose **EasySend**: **Send files** opens with the files already listed. If you are not signed in, sign in first.
 
 You may also have EasySend [installed from Chrome](./sending-files#from-the-android-share-menu). That is the web app, a different thing: it needs its page open while it uploads, and the Share menu then shows two entries named EasySend. Keep only one of the two.
+
+## Icon shortcuts
+
+Long press the app icon to go straight to **Send files**, **Receive files**, **Transfers** or **Change server**. Drag an entry to the Home screen to keep it as an icon of its own. From version 0.12.0 of the app; before, there was only **Change server**.
 
 ## Fingerprint
 
@@ -59,7 +69,11 @@ The app asks for confirmation if an upload is in progress, because it is stopped
 
 ## Updates
 
-The app does not update by itself. When a new one is out, and once the server is updated, a notice in **Send** and an entry in **More** open the release page. Download the new APK from the release page and install it over the old one: your address and session stay.
+When a new app is out, and once the server is updated, a notice appears in **Send** and an entry in **More**. Your address and session always stay.
+
+**From version 0.12.0 of the app** tap **Update the app**: it downloads the APK from the release page on GitHub, checks its checksum and signature, and opens the confirmation of Android. The app closes when the installation ends: open it again from its icon. The first time, Android asks you to allow EasySend to install apps: allow it, go back and tap **Update the app** again. The update does not start while an upload is not finished, because it would stop it.
+
+**With an earlier app** the notice opens the release page: download the new APK and install it over the old one. Do the same if the update from the app fails.
 
 ## Older servers
 
@@ -67,4 +81,4 @@ With a server older than 0.9.0 the app works as a browser would: you can upload,
 
 ## What is not there
 
-No Play Store, no iOS app, no automatic update.
+No Play Store, no iOS app, no update without your confirmation.

@@ -22,6 +22,11 @@ class Prefs(context: Context) {
         get() = preferences.getBoolean("lock", false)
         set(value) = preferences.edit { putBoolean("lock", value) }
 
+    /** The uploads wait while the network is metered. */
+    var wifiOnly: Boolean
+        get() = preferences.getBoolean("wifiOnly", false)
+        set(value) = preferences.edit { putBoolean("wifiOnly", value) }
+
     var notificationsAsked: Boolean
         get() = preferences.getBoolean("notificationsAsked", false)
         set(value) = preferences.edit { putBoolean("notificationsAsked", value) }

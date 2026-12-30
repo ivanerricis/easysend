@@ -1,6 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
+        android:shortcutId="send"
+        android:icon="@drawable/ic_shortcut_send"
+        android:shortcutShortLabel="@string/shortcut_send"
+        android:shortcutLongLabel="@string/shortcut_send">
+        <!-- A page of the server, whatever its address: see MainActivity.openLink. -->
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="easysend://open?u=/"
+            android:targetClass="io.github.ivanerricis.easysend.MainActivity"
+            android:targetPackage="io.github.ivanerricis.easysend" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="requests"
+        android:icon="@drawable/ic_shortcut_requests"
+        android:shortcutShortLabel="@string/shortcut_requests"
+        android:shortcutLongLabel="@string/shortcut_requests">
+        <!-- A page of the server, whatever its address: see MainActivity.openLink. -->
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="easysend://open?u=/requests"
+            android:targetClass="io.github.ivanerricis.easysend.MainActivity"
+            android:targetPackage="io.github.ivanerricis.easysend" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="transfers"
+        android:icon="@drawable/ic_shortcut_transfers"
+        android:shortcutShortLabel="@string/shortcut_transfers"
+        android:shortcutLongLabel="@string/shortcut_transfers">
+        <!-- A page of the server, whatever its address: see MainActivity.openLink. -->
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="easysend://open?u=/transfers"
+            android:targetClass="io.github.ivanerricis.easysend.MainActivity"
+            android:targetPackage="io.github.ivanerricis.easysend" />
+    </shortcut>
+    <shortcut
         android:shortcutId="change_server"
         android:icon="@drawable/ic_shortcut_server"
         android:shortcutShortLabel="@string/shortcut_server"

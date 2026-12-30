@@ -11,7 +11,7 @@ import io.github.ivanerricis.easysend.R
 import io.github.ivanerricis.easysend.engine.UploadStatus
 
 /** Every notification of the app. */
-class Notifications(private val context: Context) {
+class Notifications(private val context: Context, private val wifi: WifiGate) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     init {
@@ -34,6 +34,7 @@ class Notifications(private val context: Context) {
         val percent = percent(status.sentBytes, status.totalBytes)
         val finishing = status.phase == "processing" || status.phase == "finalizing"
         val text = when {
+            wifi.isClosed && !finishing -> context.getString(R.string.notification_waiting_wifi)
             status.waitingForNetwork -> context.getString(R.string.notification_waiting)
             finishing -> context.getString(R.string.notification_finishing, files)
             else -> context.getString(R.string.notification_progress, files, percent)
@@ -53,11 +54,13 @@ class Notifications(private val context: Context) {
         outcome(title, context.getString(R.string.notification_open))
     }
 
-    /** The job was stopped because the network is gone: the system starts it again. */
+    /** The job was stopped, or not started, for want of a network it can use: the system starts it. */
     fun waitingForNetwork() {
         val notification = builder(PROGRESS)
             .setContentTitle(context.getString(R.string.notification_uploading))
-            .setContentText(context.getString(R.string.notification_waiting))
+            .setContentText(
+                context.getString(if (wifi.isClosed) R.string.notification_waiting_wifi else R.string.notification_waiting),
+            )
             .build()
         manager.notify(OUTCOME_ID, notification)
     }

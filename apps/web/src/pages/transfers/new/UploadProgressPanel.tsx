@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PAGE_BOUND_PHASES } from '@/features/upload/useUploadSession';
 import { LeaveUploadGuard } from './LeaveUploadGuard';
+import { Notice } from '@/components/common/Notice';
+import { useAppWifi } from '@/hooks/use-app-wifi';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -248,6 +250,7 @@ export function UploadProgressPanel({
 }: UploadProgressPanelProps) {
   const { t, i18n } = useTranslation();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const wifi = useAppWifi();
   const announcement = useProgressAnnouncement(state);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -288,6 +291,8 @@ export function UploadProgressPanel({
   const busy =
     state.phase === 'processing' || state.phase === 'finalizing' || state.phase === 'creating';
   const canControl = state.phase === 'uploading' || state.phase === 'paused';
+  // On mobile data the app may not run at all, whatever is left to do.
+  const waitingForWifi = wifi?.waiting === true && (busy || uploading);
   const hasDraft = state.transferId !== null;
   const toPick =
     state.phase === 'error' ? state.files.filter((f) => f.status === 'error' && f.needsPick) : [];
@@ -322,6 +327,15 @@ export function UploadProgressPanel({
             {rateLimitedFor ? ` ${t('errors.retryAfterSeconds', { count: rateLimitedFor })}` : ''}
           </AlertDescription>
         </Alert>
+      ) : null}
+
+      {waitingForWifi ? (
+        <Notice tone="info" title={t('transfers.progress.wifi.title')}>
+          <p>{t('transfers.progress.wifi.text')}</p>
+          <Button type="button" variant="outline" onClick={() => wifi.enable(false)}>
+            {t('transfers.progress.wifi.useMobile')}
+          </Button>
+        </Notice>
       ) : null}
 
       <div className="space-y-2">
@@ -393,7 +407,7 @@ export function UploadProgressPanel({
             )}
           </>
         ) : null}
-        {canControl ? (
+        {canControl || (waitingForWifi && state.phase === 'creating') ? (
           <>
             {state.phase === 'paused' ? (
               <Button type="button" onClick={onResume}>

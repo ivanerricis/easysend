@@ -17,6 +17,7 @@ import { Link, Navigate } from 'react-router';
 import { useSession } from '@/app/providers/SessionProvider';
 import { LOCALE_NAMES, LocaleRadioGroup } from '@/components/LocaleRadioGroup';
 import { ThemeRadioGroup } from '@/components/ThemeRadioGroup';
+import { ExternalLink } from '@/components/common/ExternalLink';
 import { PageHeader } from '@/components/common/PageHeader';
 import { MyQuotaMeter } from '@/components/common/QuotaMeter';
 import { ADMIN_NAV, SETTINGS_NAV } from '@/components/layout/nav';
@@ -28,6 +29,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useAppUpdate } from '@/hooks/use-app-update';
 import { useUpdateStatus } from '@/hooks/use-update-status';
 import { useLocale } from '@/i18n/LocaleProvider';
 import { APP_DOWNLOAD_URL, appUpdateAvailable, nativeApp } from '@/lib/native-app';
@@ -76,6 +78,50 @@ function ChoiceRow({
           {children}
         </DropdownMenuContent>
       </DropdownMenu>
+    </li>
+  );
+}
+
+/** A newer app: it installs it by itself, or an old one opens the page to download it. */
+function AppUpdateRow() {
+  const { t } = useTranslation();
+  const update = useAppUpdate();
+  const arrow = (
+    <ChevronRight aria-hidden="true" className="text-muted-foreground size-4.5 shrink-0" />
+  );
+  if (!update) {
+    return (
+      <li>
+        <a href={APP_DOWNLOAD_URL} target="_blank" rel="noreferrer" className={ROW}>
+          <Smartphone aria-hidden="true" className={ICON} />
+          <span className="min-w-0 flex-1">{t('common.appUpdate.title')}</span>
+          <span className="sr-only">({t('common.opensInNewTab')})</span>
+          {arrow}
+        </a>
+      </li>
+    );
+  }
+  return (
+    <li>
+      <button
+        type="button"
+        className={ROW}
+        onClick={update.start}
+        disabled={update.pending}
+        aria-busy={update.pending}
+      >
+        <Smartphone aria-hidden="true" className={ICON} />
+        <span className="min-w-0 flex-1">
+          {t(update.pending ? 'common.appUpdate.updating' : 'common.appUpdate.update')}
+        </span>
+        {arrow}
+      </button>
+      {update.problem ? (
+        <div className="space-y-2 border-b py-3 text-sm">
+          <p role="alert">{t(`common.appUpdate.problem.${update.problem}`)}</p>
+          <ExternalLink href={APP_DOWNLOAD_URL}>{t('common.appUpdate.download')}</ExternalLink>
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -129,19 +175,7 @@ export default function MorePage() {
             </Link>
           </li>
         ) : null}
-        {appUpdateAvailable() ? (
-          <li>
-            <a href={APP_DOWNLOAD_URL} target="_blank" rel="noreferrer" className={ROW}>
-              <Smartphone aria-hidden="true" className={ICON} />
-              <span className="min-w-0 flex-1">{t('common.appUpdate.title')}</span>
-              <span className="sr-only">({t('common.opensInNewTab')})</span>
-              <ChevronRight
-                aria-hidden="true"
-                className="text-muted-foreground size-4.5 shrink-0"
-              />
-            </a>
-          </li>
-        ) : null}
+        {appUpdateAvailable() ? <AppUpdateRow /> : null}
         <ChoiceRow
           icon={SunMoon}
           label={t('common.userMenu.theme')}

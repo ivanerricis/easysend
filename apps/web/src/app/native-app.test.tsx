@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useSession } from '@/app/providers/SessionProvider';
 import { RecoveryCodes } from '@/components/common/RecoveryCodes';
+import * as nativeAppModule from '@/lib/native-app';
 import { APP_CHANGED_IN } from '@/lib/native-app';
 import { emulateApp } from '@/test/native-app';
 import { emulatePhone } from '@/test/phone';
@@ -86,6 +87,27 @@ describe('new version of the app', () => {
     userAgent(`Mozilla/5.0 Chrome/140 EasySendApp/${APP_CHANGED_IN}`);
     await openMore();
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+  });
+});
+
+describe('update from the app', () => {
+  it('starts it, tells how it goes and keeps the link when it fails', async () => {
+    // From 0.12.0 the app can do it; this one is newer than the page expects, so pretend it is old.
+    const app = emulateApp({ version: '0.12.0' });
+    vi.spyOn(nativeAppModule, 'appUpdateAvailable').mockReturnValue(true);
+    await openMore();
+    fireEvent.click(screen.getByRole('button', { name: 'Update the app' }));
+    expect(app.sentOf('update')).toEqual([{ type: 'update' }]);
+    expect(screen.getByRole('button', { name: 'Downloading…' })).toBeDisabled();
+    app.emit({ type: 'update', state: 'confirming' });
+    expect(screen.getByRole('button', { name: 'Update the app' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    app.emit({ type: 'update', state: 'busy' });
+    expect(screen.getByRole('alert')).toHaveTextContent('An upload is not over');
+    // A state of a later app.
+    app.emit({ type: 'update', state: 'something' });
+    expect(screen.getByRole('alert')).toHaveTextContent('The update failed');
+    expect(screen.getByRole('link', { name: /^Download the app/ })).toBeInTheDocument();
   });
 });
 

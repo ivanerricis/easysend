@@ -7,6 +7,7 @@
     <string name="notification_progress">%1$s, %2$d%%</string>
     <string name="notification_finishing">%1$s, finishing</string>
     <string name="notification_waiting">Waiting for the network</string>
+    <string name="notification_waiting_wifi">Waiting for Wi-Fi</string>
     <string name="notification_sent">Sent</string>
     <string name="notification_sign_in">Sign in to continue</string>
     <string name="notification_stopped">Upload stopped</string>
@@ -24,6 +25,9 @@
     <string name="server_change_title">Change server?</string>
     <string name="server_change_message">The current upload will be stopped and forgotten.</string>
     <string name="server_change_confirm">Change</string>
+    <string name="shortcut_send">Send files</string>
+    <string name="shortcut_requests">Receive files</string>
+    <string name="shortcut_transfers">Transfers</string>
     <string name="shortcut_server">Change server</string>
     <string name="error_title">The page did not load</string>
     <string name="error_unreachable">The server does not answer. Check your connection and try again.</string>
