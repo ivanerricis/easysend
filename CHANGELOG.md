@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/ivanerricis/easysend/compare/v0.11.0...v0.12.0) (2026-12-30)
+
+
+### Features
+
+* update from the app, uploads only over wi-fi and icon shortcuts on android ([#176](https://github.com/ivanerricis/easysend/issues/176)) ([f2ff5c3](https://github.com/ivanerricis/easysend/commit/f2ff5c3f569b7e057087dbf750e6c75637aad8c6))
+
 ## [0.11.0](https://github.com/ivanerricis/easysend/compare/v0.10.0...v0.11.0) (2026-12-29)
 
 
