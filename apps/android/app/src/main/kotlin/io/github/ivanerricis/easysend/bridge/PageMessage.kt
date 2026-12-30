@@ -43,6 +43,12 @@ sealed interface PageMessage {
     /** Asks for the state of the lock; [enable] changes it first. */
     data class Lock(val enable: Boolean?) : PageMessage
 
+    /** Asks for the state of "only over Wi-Fi", now and at every change; [enable] changes it first. */
+    data class Wifi(val enable: Boolean?) : PageMessage
+
+    /** Installs the latest release. */
+    data object Update : PageMessage
+
     companion object {
         private const val MAX_TEXT_BYTES = 100 * 1024
         private val requestToken = Regex("^[A-Za-z0-9_-]{1,200}$")
@@ -73,6 +79,8 @@ sealed interface PageMessage {
                 "passkeyCreate" -> passkey(json, ::PasskeyCreate)
                 "passkeyGet" -> passkey(json, ::PasskeyGet)
                 "passkeyForget" -> (json.opt("credentialId") as? String)?.let(::PasskeyForget)
+                "wifi" -> Wifi(json.opt("enable") as? Boolean)
+                "update" -> Update
                 "lock" -> Lock(json.opt("enable") as? Boolean)
                 else -> null
             }

@@ -19,12 +19,21 @@ class UploadForegroundService : Service() {
     private var wifiLock: WifiManager.WifiLock? = null
     private var lastStartId = 0
 
+    /** Waiting for Wi-Fi can last all day: the phone may sleep. The network wakes it. */
+    private val onWifi: () -> Unit = {
+        if (uploads.isActive(run)) {
+            if (uploads.wifi.isClosed) releaseLocks() else if (wakeLock == null) acquireLocks()
+            uploads.refreshProgress()
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     // Already here, so that stopping the service before its first command does not crash the app.
     override fun onCreate() {
         super.onCreate()
         goForeground()
+        uploads.wifi.addListener(onWifi)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -35,7 +44,7 @@ class UploadForegroundService : Service() {
             return START_NOT_STICKY
         }
         if (!uploads.isActive(run)) {
-            acquireLocks()
+            if (!uploads.wifi.isClosed) acquireLocks()
             var started: Uploads.Run? = null
             started = uploads.startRun {
                 if (run === started) {
@@ -51,6 +60,7 @@ class UploadForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        uploads.wifi.removeListener(onWifi)
         uploads.stop(run)
         releaseLocks()
         super.onDestroy()

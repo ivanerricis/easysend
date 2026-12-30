@@ -138,6 +138,11 @@
       "error": "Il trasferimento si è interrotto.",
       "fileDone": "{{name}} caricato.",
       "percent": "{{percent}}% caricato."
+    },
+    "wifi": {
+      "title": "In attesa del Wi-Fi",
+      "text": "Ora sei su una rete a consumo e hai scelto di inviare solo con il Wi-Fi. L'upload riprende da solo.",
+      "useMobile": "Usa anche la rete mobile"
     }
   },
   "success": {

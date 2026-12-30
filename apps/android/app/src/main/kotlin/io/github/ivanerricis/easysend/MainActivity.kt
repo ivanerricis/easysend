@@ -41,6 +41,7 @@ import io.github.ivanerricis.easysend.ui.isNight
 import io.github.ivanerricis.easysend.ui.padForSystemBars
 import io.github.ivanerricis.easysend.ui.styleSystemBars
 import io.github.ivanerricis.easysend.ui.toast
+import io.github.ivanerricis.easysend.update.Updater
 import io.github.ivanerricis.easysend.web.CheckedDownloads
 import io.github.ivanerricis.easysend.web.ChromeClient
 import io.github.ivanerricis.easysend.web.Downloads
@@ -74,7 +75,7 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     private var origin: String? = null
     private var lastUrl: String? = null
 
-    /** Address of a link to open, until the server is known. */
+    /** Address of a link to open, or only its path (icon shortcuts), until the server is known. */
     private var pendingLink: String? = null
     private var errorShown = false
     private var errorMessage = R.string.error_unreachable
@@ -83,6 +84,8 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     private var unlockAsked = false
     private var unlocking = false
     private val prompt = Prompt(this)
+    private var onUpdate: (String) -> Unit = {}
+    private lateinit var updater: Updater
     private val passkeys by lazy { Passkeys(this, app.passkeys) }
 
     /** Background and darkness the page asked for. */
@@ -106,6 +109,7 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
         hideFromRecents()
         showPanels()
         bridge = Bridge(app, this)
+        updater = Updater(this) { onUpdate(it.code) }
         onBackPressedDispatcher.addCallback(this, back)
 
         if (app.uploads.manager.status() == null && app.files.isEmpty()) {
@@ -184,11 +188,13 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
     }
 
     override fun onDestroy() {
+        updater.close()
         chooser.cancel()
         picker.close()
         downloads.close()
         reader.shutdown()
         destroyWebView()
+        bridge.close()
         super.onDestroy()
     }
 
@@ -258,9 +264,12 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
 
     /** Opens the page of "Open in the app", once there is a server. */
     private fun openLink() {
-        val url = pendingLink ?: return
+        val link = pendingLink ?: return
         val server = origin ?: return
         pendingLink = null
+        val url = if (link.startsWith("/")) server + link else link
+        // Already loading: twice would only be slower.
+        if (url == (web?.url ?: lastUrl ?: "$server/")) return
         if (PagePolicy.isLinkable(url, server)) web?.loadUrl(url) else toast(R.string.link_other_server)
     }
 
@@ -356,6 +365,11 @@ class MainActivity : ComponentActivity(), BridgeHost, PageEvents {
 
     override fun chooseFiles(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams) =
         chooser.show(callback, params)
+
+    override fun update(onState: (String) -> Unit) {
+        onUpdate = onState
+        updater.start()
+    }
 
     override fun createPasskey(options: JSONObject, origin: String, onAnswer: (PasskeyAnswer) -> Unit) =
         passkeys.create(options, origin, onAnswer)

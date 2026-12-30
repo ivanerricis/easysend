@@ -23,7 +23,13 @@ Scrivi l'indirizzo del tuo server, lo stesso che usi nel browser (per esempio `s
 
 In **Invia file** scegli i file o una cartella e crea il link. L'upload procede in background con una notifica che ne mostra l'avanzamento; da Android 13 l'app chiede di mostrare le notifiche al primo upload, e carica anche se rifiuti. Senza rete aspetta e poi riprende. Se Android chiude l'app, l'upload riparte da solo. Dopo un riavvio del telefono, o se forzi l'arresto dell'app, riaprila: l'upload riprende dal punto in cui era. I file arrivati dal menu Condividi vanno però scelti di nuovo, perché Android ritira il permesso di leggerli.
 
-Vale anche per chi apre nell'app il link di una [richiesta di file](./receiving-files): l'invio prosegue in background, ma va finito entro 12 ore. L'app fa un invio alla volta.
+### Solo con il Wi-Fi
+
+Attiva **Altro → Profilo → Upload solo con il Wi-Fi** per non consumare i dati mobili (dalla versione 0.12.0 di server e app). Su rete mobile l'upload aspetta, la notifica e la pagina lo dicono, e riprende da solo quando torna il Wi-Fi. Per non aspettare, tocca **Usa anche la rete mobile** nella pagina dell'upload: spegne l'opzione. Un hotspot che Android considera a consumo vale come rete mobile. I download e le pagine non sono limitati.
+
+### Richieste di file
+
+L'upload in background vale anche per chi apre nell'app il link di una [richiesta di file](./receiving-files): l'invio prosegue in background, ma va finito entro 12 ore. L'app fa un invio alla volta.
 
 ## Aprire i link nell'app
 
@@ -34,6 +40,10 @@ I link del server si aprono nel browser. In fondo alle pagine di download, di «
 Da qualsiasi app (galleria, file, registratore) seleziona i file, tocca **Condividi** e scegli **EasySend**: si apre **Invia file** con i file già in elenco. Se non hai effettuato l'accesso, fallo prima.
 
 Potresti avere anche EasySend [installata da Chrome](./sending-files#dal-menu-condividi-di-android). Quella è l'app web, un'altra cosa: durante l'upload la sua pagina deve restare aperta, e nel menu Condividi compaiono due voci di nome EasySend. Tienine una sola.
+
+## Scorciatoie dall'icona
+
+Tieni premuta l'icona dell'app per andare subito a **Invia file**, **Ricevi file**, **Trasferimenti** o **Cambia server**. Trascina una voce sulla schermata Home per averla come icona a parte. Dalla versione 0.12.0 dell'app; prima c'era solo **Cambia server**.
 
 ## Impronta
 
@@ -59,7 +69,11 @@ Se c'è un upload in corso l'app chiede conferma, perché viene interrotto e dim
 
 ## Aggiornamenti
 
-L'app non si aggiorna da sola. Quando ne esce una nuova, dopo l'aggiornamento del server un avviso in **Invia** e una voce in **Altro** aprono la pagina della release. Scarica il nuovo APK dalla pagina della release e installalo sopra il vecchio: indirizzo e sessione restano.
+Quando esce una nuova app, dopo l'aggiornamento del server compaiono un avviso in **Invia** e una voce in **Altro**. Indirizzo e sessione restano sempre.
+
+**Dalla versione 0.12.0 dell'app** tocca **Aggiorna l'app**: scarica l'APK dalla pagina della release su GitHub, ne controlla checksum e firma e apre la conferma di Android. A fine installazione l'app si chiude: riaprila dall'icona. La prima volta Android ti chiede di consentire a EasySend di installare app: consentilo, torna indietro e tocca di nuovo **Aggiorna l'app**. Con un upload non finito l'aggiornamento non parte, perché lo interromperebbe.
+
+**Con un'app precedente** l'avviso apre la pagina della release: scarica il nuovo APK e installalo sopra il vecchio. Fai così anche se l'aggiornamento dall'app non riesce.
 
 ## Server meno recenti
 
@@ -67,4 +81,4 @@ Con un server precedente alla 0.9.0 l'app si comporta come un browser: puoi cari
 
 ## Cosa non c'è
 
-Niente Play Store, niente app per iOS, nessun aggiornamento automatico.
+Niente Play Store, niente app per iOS, nessun aggiornamento senza la tua conferma.

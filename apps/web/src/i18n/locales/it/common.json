@@ -156,7 +156,17 @@
     "title": "Nuova versione dell’app",
     "text": "Scarica il file APK dalla pagina che si apre e installalo sopra questa: indirizzo e accesso restano.",
     "download": "Scarica l’app",
-    "dismiss": "Non ora"
+    "dismiss": "Non ora",
+    "textInApp": "L'app la scarica e Android ti chiede di confermare. Poi riaprila: indirizzo e accesso restano.",
+    "update": "Aggiorna l'app",
+    "updating": "Download in corso…",
+    "problem": {
+      "busy": "C'è un upload non finito: aggiorna quando è terminato.",
+      "permission": "Consenti a EasySend di installare app nella schermata che si è aperta, poi premi di nuovo «Aggiorna l'app».",
+      "current": "L'app è già all'ultima versione disponibile.",
+      "network": "Il download non è riuscito. Riprova tra poco, oppure scarica il file dalla pagina della release.",
+      "failed": "L'aggiornamento non è riuscito. Puoi scaricare il file dalla pagina della release."
+    }
   },
   "appBusy": {
     "title": "C’è già un invio in corso",

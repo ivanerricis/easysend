@@ -107,5 +107,10 @@
     "description": "Chiede l'impronta, il volto o il PIN del telefono quando apri l'app o ci torni dopo un minuto. Gli upload in corso continuano.",
     "label": "Chiedi all'apertura",
     "unavailable": "Imposta prima un blocco schermo nelle impostazioni del telefono."
+  },
+  "appWifi": {
+    "title": "Upload solo con il Wi-Fi",
+    "description": "Con la rete mobile gli upload aspettano e riprendono da soli quando torna il Wi-Fi. Un hotspot segnato come rete a consumo vale come rete mobile.",
+    "label": "Invia solo con il Wi-Fi"
   }
 }

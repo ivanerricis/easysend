@@ -26,7 +26,8 @@ class Uploads(private val app: App) {
         internal var again = false
     }
 
-    val notifications = Notifications(app)
+    val wifi get() = app.wifi
+    val notifications = Notifications(app, app.wifi)
     val permissions = ReadPermissions(app.contentResolver)
 
     private val main = Handler(Looper.getMainLooper())
@@ -42,6 +43,11 @@ class Uploads(private val app: App) {
             .also { it.setStatusListener(::onStatus) }
     }
 
+    init {
+        // A job stopped for want of a network waits for Wi-Fi only once mobile data has taken over.
+        app.wifi.addListener { if (app.wifi.isClosed) showWaiting() }
+    }
+
     /** With the session of the WebView. */
     val client: OkHttpClient by lazy {
         val userAgent = WebSettings.getDefaultUserAgent(app)
@@ -50,6 +56,7 @@ class Uploads(private val app: App) {
             .addInterceptor { chain ->
                 chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
             }
+            .addInterceptor(wifi.interceptor)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS)
             .writeTimeout(120, TimeUnit.SECONDS)
@@ -72,13 +79,34 @@ class Uploads(private val app: App) {
             }
         }
         scheduler.schedule(manager)
+        main.post(::showWaiting)
     }
+
+    /** The setting of [wifi] has changed: the system has to know which network the job needs. */
+    fun wifiChanged() = command {
+        if (!isRunning()) return@command
+        if (scheduler.hasJobs || synchronized(lock) { active == null }) scheduler.schedule(this)
+        main.post(::showWaiting)
+    }
+
+    /** True from the start of an upload to its end, also when it is paused or has to be tried again. */
+    fun isUnfinished(): Boolean = manager.status().let { it != null && it.phase != "done" }
+
+    /** A job that cannot start yet has no notification of its own. */
+    fun showWaiting() {
+        val idle = synchronized(lock) { active == null }
+        if (idle && wifi.isClosed && manager.isRunning()) notifications.waitingForNetwork() else notifications.cancelOutcome()
+    }
+
+    fun refreshProgress() = onStatus(manager.status())
+
+    private fun UploadManager.isRunning() = status()?.phase in RUNNING_PHASES
 
     /** Called when the app is on screen: takes up an upload that lost its job or service. */
     fun onVisible() {
-        notifications.cancelOutcome()
+        showWaiting()
         command {
-            val running = status()?.phase in RUNNING_PHASES
+            val running = isRunning()
             val idle = synchronized(lock) { active == null }
             if (running && idle && !scheduler.isPending()) scheduler.schedule(this)
         }
@@ -164,12 +192,13 @@ class Uploads(private val app: App) {
 
     private class UploadScheduler(private val app: App, private val permissions: ReadPermissions) {
         private val jobs = app.getSystemService(JobScheduler::class.java)
+        val hasJobs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
         fun schedule(manager: UploadManager) {
             val status = manager.status() ?: return
             val uris = permissions.notPersisted(manager.pendingFiles().map { it.uri }.distinct())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                UploadJobService.schedule(app, jobs, uris, status.totalBytes - status.sentBytes)
+                UploadJobService.schedule(app, jobs, uris, status.totalBytes - status.sentBytes, app.wifi.isEnabled)
             } else {
                 UploadForegroundService.start(app, uris)
             }

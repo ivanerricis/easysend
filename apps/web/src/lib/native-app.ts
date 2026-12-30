@@ -107,6 +107,19 @@ const passkeyErrorSchema = z
   .enum(['cancelled', 'duplicate', 'address', 'none', 'unavailable', 'other'])
   .catch('other');
 
+const updateStateSchema = z
+  .enum([
+    'downloading',
+    'confirming',
+    'cancelled',
+    'busy',
+    'permission',
+    'current',
+    'network',
+    'failed',
+  ])
+  .catch('failed');
+
 const appMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('state'),
@@ -129,6 +142,8 @@ const appMessageSchema = z.discriminatedUnion('type', [
     credential: optional(z.unknown()),
     error: optional(passkeyErrorSchema),
   }),
+  z.object({ type: z.literal('wifi'), enabled: z.boolean(), waiting: z.boolean() }),
+  z.object({ type: z.literal('update'), state: updateStateSchema }),
   z.object({ type: z.literal('lock'), available: z.boolean(), enabled: z.boolean() }),
 ]);
 
@@ -138,6 +153,9 @@ export type AppMessage = z.infer<typeof appMessageSchema>;
 export type AppRunnerEvent = z.infer<typeof runnerEventSchema>;
 export type AppBusy = z.infer<typeof busySchema>;
 export type AppLockState = Pick<Extract<AppMessage, { type: 'lock' }>, 'available' | 'enabled'>;
+/** `waiting`: the network is metered, so an upload would wait. */
+export type AppWifiState = Pick<Extract<AppMessage, { type: 'wifi' }>, 'enabled' | 'waiting'>;
+export type AppUpdateState = z.infer<typeof updateStateSchema>;
 export type PickKind = 'files' | 'folder';
 
 export type PageMessage =
@@ -158,7 +176,8 @@ export type PageMessage =
   | { type: 'passkeyCreate'; request: string; options: unknown }
   | { type: 'passkeyGet'; request: string; options: unknown }
   | { type: 'passkeyForget'; credentialId: string }
-  | { type: 'lock'; enable?: boolean }
+  | { type: 'lock' | 'wifi'; enable?: boolean }
+  | { type: 'update' }
   | { type: 'theme'; background: string; dark: boolean };
 
 /** The message the app sent, or null when it is malformed or unknown. */
@@ -251,7 +270,7 @@ export function nativeApp(): NativeApp | null {
  * The last version whose Android app differs from the one before: older apps are told to update.
  * Raise it to the next release together with every change to the app that people should get.
  */
-export const APP_CHANGED_IN = '0.11.0';
+export const APP_CHANGED_IN = '0.12.0';
 export const APP_DOWNLOAD_URL = 'https://github.com/ivanerricis/easysend/releases/latest';
 
 /** Version of the app that shows this page. 0.9.0 was the only one that did not say it. */
@@ -267,10 +286,13 @@ export function nativeAppForRequests(): NativeApp | null {
 const olderThan = (version: string) =>
   (appVersion() ?? '0.9.0').localeCompare(version, 'en', { numeric: true }) < 0;
 
-/** The app, when it has its own passkeys and can lock itself. */
-export function nativeAppForPasskeys(): NativeApp | null {
-  return olderThan('0.11.0') ? null : nativeApp();
+/** The app, unless it is older than `version`, which brought what the caller needs. */
+export function nativeAppSince(version: string): NativeApp | null {
+  return olderThan(version) ? null : nativeApp();
 }
+
+/** The app, when it has its own passkeys and can lock itself. */
+export const nativeAppForPasskeys = () => nativeAppSince('0.11.0');
 
 /** True inside an app older than `APP_CHANGED_IN`. */
 export function appUpdateAvailable(): boolean {

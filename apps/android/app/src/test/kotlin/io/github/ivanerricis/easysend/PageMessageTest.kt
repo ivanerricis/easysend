@@ -27,6 +27,8 @@ class PageMessageTest {
         assertEquals("YQ", (create as PageMessage.PasskeyCreate).options.getString("challenge"))
         assertEquals(PageMessage.PasskeyForget("a"), PageMessage.parse("""{"type":"passkeyForget","credentialId":"a"}"""))
         assertNull(PageMessage.parse("""{"type":"passkeyGet","request":"1"}"""))
+        assertEquals(PageMessage.Wifi(false), PageMessage.parse("""{"type":"wifi","enable":false}"""))
+        assertEquals(PageMessage.Update, PageMessage.parse("""{"type":"update","url":"https://evil.example"}"""))
         assertEquals(PageMessage.Lock(null), PageMessage.parse("""{"type":"lock"}"""))
         assertEquals(PageMessage.Lock(true), PageMessage.parse("""{"type":"lock","enable":true}"""))
     }

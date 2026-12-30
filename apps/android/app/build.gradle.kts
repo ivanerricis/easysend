@@ -41,7 +41,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // For the tests: a debug build could not install a release anyway, whose signature is another.
+            buildConfigField("String", "RELEASES_URL", "\"http://localhost:18099/releases\"")
+        }
         release {
+            buildConfigField("String", "RELEASES_URL", "\"https://github.com/ivanerricis/easysend/releases\"")
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -71,6 +76,7 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.okhttp)
     testImplementation(libs.junit)
+    testImplementation(libs.mockwebserver)
     // Android's own org.json is only a stub in unit tests.
     testImplementation(libs.json)
 }

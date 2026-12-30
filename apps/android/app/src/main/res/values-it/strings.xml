@@ -6,6 +6,7 @@
     <string name="notification_progress">%1$s, %2$d%%</string>
     <string name="notification_finishing">%1$s, quasi finito</string>
     <string name="notification_waiting">In attesa della rete</string>
+    <string name="notification_waiting_wifi">In attesa del Wi-Fi</string>
     <string name="notification_sent">Inviato</string>
     <string name="notification_sign_in">Accedi per continuare</string>
     <string name="notification_stopped">Invio interrotto</string>
@@ -23,6 +24,9 @@
     <string name="server_change_title">Cambiare server?</string>
     <string name="server_change_message">L\'invio in corso verrà interrotto e dimenticato.</string>
     <string name="server_change_confirm">Cambia</string>
+    <string name="shortcut_send">Invia file</string>
+    <string name="shortcut_requests">Ricevi file</string>
+    <string name="shortcut_transfers">Trasferimenti</string>
     <string name="shortcut_server">Cambia server</string>
     <string name="error_title">La pagina non si è caricata</string>
     <string name="error_unreachable">Il server non risponde. Controlla la connessione e riprova.</string>

@@ -38,6 +38,9 @@ interface BridgeHost {
 
     fun forgetPasskey(credentialId: String, origin: String)
 
+    /** [onState] is called more than once, with the codes of PROTOCOL.md. */
+    fun update(onState: (String) -> Unit)
+
     /** Null only asks. [onState] tells whether the phone can lock the app and whether it does. */
     fun lock(enable: Boolean?, onState: (available: Boolean, enabled: Boolean) -> Unit)
 }
@@ -49,6 +52,10 @@ class Bridge(private val app: App, private val host: BridgeHost) {
 
     /** Grows when the page is replaced: answers for an old one are dropped. */
     private var page = 0
+
+    /** The page that wants to know about the Wi-Fi. */
+    private var wifiListener: JavaScriptReplyProxy? = null
+    private val onWifi: () -> Unit = { wifiListener?.let(::sendWifi) }
 
     /** Set between `hello` and `bye`. */
     private var listener: JavaScriptReplyProxy? = null
@@ -63,6 +70,7 @@ class Bridge(private val app: App, private val host: BridgeHost) {
     /** Before the first load. Without the feature the pages work as in a browser. */
     fun attach(webView: WebView, serverOrigin: String) {
         origin = serverOrigin
+        app.wifi.addListener(onWifi)
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         WebViewCompat.addWebMessageListener(webView, "easysendApp", setOf(serverOrigin)) {
                 _: WebView, message: WebMessageCompat, source: Uri, isMainFrame: Boolean, reply: JavaScriptReplyProxy ->
@@ -76,6 +84,7 @@ class Bridge(private val app: App, private val host: BridgeHost) {
     /** The page is replaced or gone. */
     fun pageGone() {
         page++
+        wifiListener = null
         detach()
     }
 
@@ -104,7 +113,10 @@ class Bridge(private val app: App, private val host: BridgeHost) {
             }
             is PageMessage.Pick -> pick(message, reply)
             is PageMessage.Start -> start(message)
-            PageMessage.Pause -> own { pause() }
+            PageMessage.Pause -> own {
+                pause()
+                main.post(uploads::showWaiting)
+            }
             PageMessage.Resume -> own { if (resume()) uploads.start() }
             is PageMessage.Retry -> retry(message)
             PageMessage.Cancel -> forget { cancel() }
@@ -121,6 +133,21 @@ class Bridge(private val app: App, private val host: BridgeHost) {
             is PageMessage.PasskeyCreate -> host.createPasskey(message.options, origin, answer(message.request, reply))
             is PageMessage.PasskeyGet -> host.getPasskey(message.options, origin, answer(message.request, reply))
             is PageMessage.PasskeyForget -> host.forgetPasskey(message.credentialId, origin)
+            is PageMessage.Wifi -> {
+                wifiListener = reply
+                val changed = message.enable != null && message.enable != app.wifi.isEnabled
+                if (changed) {
+                    // Tells the page too.
+                    app.wifi.isEnabled = message.enable == true
+                    uploads.wifiChanged()
+                } else {
+                    sendWifi(reply)
+                }
+            }
+            PageMessage.Update -> {
+                val current = page
+                host.update { state -> if (current == page) reply.send(message("update").put("state", state)) }
+            }
             is PageMessage.Lock -> {
                 val current = page
                 host.lock(message.enable) { available, enabled ->
@@ -203,6 +230,15 @@ class Bridge(private val app: App, private val host: BridgeHost) {
         if (listener == null) return
         listener = null
         uploads.manager.setSink(null)
+    }
+
+    private fun sendWifi(reply: JavaScriptReplyProxy) =
+        reply.send(message("wifi").put("enabled", app.wifi.isEnabled).put("waiting", app.wifi.isClosed))
+
+    /** The activity is gone. */
+    fun close() {
+        pageGone()
+        app.wifi.removeListener(onWifi)
     }
 
     private fun answer(request: String, reply: JavaScriptReplyProxy): (PasskeyAnswer) -> Unit {
